@@ -244,3 +244,22 @@ test('concurrent wakes keep separate controllers', async () => {
   assert.deepEqual(results.map(r => r.ok), [true, false]);
   assert.equal(e.calls.length, 1);
 });
+
+test('a task given with no agreement is work of its own: nothing above it is read or required', async () => {
+  const f = fixture();
+  f.setTask('task-own', { agreementId: undefined });
+  const r = await f.controller.beforeTool(research, { q: 'a', taskId: 'task-own' });
+  assert.deepEqual(r.binding, { agreementId: null, taskId: 'task-own' });
+  assert.equal(f.reads.agreements, 0);
+  assert.equal(f.controller.currentAgreementId, null);
+  // It lends no agreement's authority either.
+  await assert.rejects(
+    f.controller.beforeTool(research, { q: 'a', taskId: 'task-own', underAgreementId: 'agreement-a' }),
+    /AGREEMENT_SCOPE_MISMATCH/,
+  );
+  // Still not runnable once stopped, and still only for the agent it is assigned to.
+  f.setTask('task-own', { agreementId: undefined, control: { action: 'stop', status: 'applied' } } as Partial<Task>);
+  await assert.rejects(f.controller.beforeTool(research, { q: 'a', taskId: 'task-own' }), /TASK_NOT_RUNNABLE/);
+  f.setTask('task-theirs', { agreementId: undefined, assigneeId: 'someone-else' });
+  await assert.rejects(f.controller.beforeTool(research, { q: 'a', taskId: 'task-theirs' }), /TASK_NOT_HELD/);
+});

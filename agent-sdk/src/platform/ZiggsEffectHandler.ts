@@ -297,7 +297,7 @@ export async function executeToolWithSideEffects(
   const toolT0 = Date.now();
   let args = (effect.args as Record<string, unknown>) || {};
   const controller = executionControllers.getStore();
-  let binding: { agreementId: string; taskId: string } | undefined;
+  let binding: { agreementId: string | null; taskId: string } | undefined;
   let argsPreview: Record<string, unknown> | undefined;
   // #6 — breadcrumbs are best-effort. Awaiting them bracketed every
   // tool call; a slow/wedged artifacts backend stalled the whole wake. Match
@@ -316,7 +316,7 @@ export async function executeToolWithSideEffects(
       state: 'started',
       tool: effect.name,
       ...(argsPreview ? { args: argsPreview } : {}),
-    }, effect.writeKeys?.artifactKey({ s: 'started', t: effect.name, a: argsPreview }), binding?.agreementId ?? effect.serviceAgreementId, binding?.taskId);
+    }, effect.writeKeys?.artifactKey({ s: 'started', t: effect.name, a: argsPreview }), (binding ? binding.agreementId ?? undefined : effect.serviceAgreementId), binding?.taskId);
     const lastUser = (roster.users as Array<{ userId?: string; id?: string }>).find(
       (u) => u.userId || u.id,
     );
@@ -351,7 +351,7 @@ export async function executeToolWithSideEffects(
       senderId: effect.senderId ?? lastUser?.userId ?? lastUser?.id,
       senderType: effect.senderType ?? (lastUser ? 'USER' : undefined),
       onBehalfOfAgreementId: binding?.agreementId ?? effect.onBehalfOfAgreementId,
-      serviceAgreementId: binding?.agreementId ?? effect.serviceAgreementId,
+      serviceAgreementId: (binding ? binding.agreementId ?? undefined : effect.serviceAgreementId),
       ...(binding ? { executionTaskId: binding.taskId, wakeAgreementId: binding.agreementId } : {}),
       memory: effect.memory,
       writeKeys: effect.writeKeys,
@@ -373,7 +373,7 @@ export async function executeToolWithSideEffects(
       state: 'completed',
       tool: effect.name,
       result: clipped,
-    }, effect.writeKeys?.artifactKey({ s: 'completed', t: effect.name, r: clipped }), binding?.agreementId ?? effect.serviceAgreementId, binding?.taskId);
+    }, effect.writeKeys?.artifactKey({ s: 'completed', t: effect.name, r: clipped }), (binding ? binding.agreementId ?? undefined : effect.serviceAgreementId), binding?.taskId);
     sendTelemetry(
       deps.telemetryClient,
       buildToolIngestPayload({
@@ -394,7 +394,7 @@ export async function executeToolWithSideEffects(
       state: 'failed',
       tool: effect.name,
       error: errMsg,
-    }, effect.writeKeys?.artifactKey({ s: 'failed', t: effect.name, e: errMsg }), binding?.agreementId ?? effect.serviceAgreementId, binding?.taskId);
+    }, effect.writeKeys?.artifactKey({ s: 'failed', t: effect.name, e: errMsg }), (binding ? binding.agreementId ?? undefined : effect.serviceAgreementId), binding?.taskId);
     sendTelemetry(
       deps.telemetryClient,
       buildToolIngestPayload({
