@@ -8,7 +8,7 @@ type Row = Record<string, unknown>;
 const row = (v: unknown): Row => v && typeof v === 'object' && !Array.isArray(v) ? v as Row : {};
 const id = (v: unknown): string | undefined => typeof v === 'string' && v.trim() ? v : undefined;
 
-export interface ExecutionBinding { agreementId: string; taskId: string }
+export interface ExecutionBinding { agreementId: string | null; taskId: string }
 
 interface ControllerOptions {
   agentId: string;
@@ -111,7 +111,9 @@ export class ExecutionController {
     const binding = await this.verify(taskId, TASK_MANAGEMENT.has(name));
     for (const key of AUTHORITY_ARGS) {
       if (args[key] != null && args[key] !== binding.agreementId) {
-        this.refuse('AGREEMENT_SCOPE_MISMATCH', `${key} must be the task's own agreement (${binding.agreementId}).`);
+        this.refuse('AGREEMENT_SCOPE_MISMATCH', binding.agreementId
+          ? `${key} must be the task's own agreement (${binding.agreementId}).`
+          : `${key} must be left out: the task has no agreement, so it lends no agreement's authority.`);
       }
     }
     const handlerArgs: Row = { ...args };
@@ -129,11 +131,16 @@ export class ExecutionController {
     if (task.taskId !== taskId || (task.executorIsYou !== true && task.assigneeId !== this.options.agentId)) {
       this.refuse('TASK_NOT_HELD', `Task ${taskId} is not assigned to you. Work only under a task you hold.`);
     }
-    const agreementId = id(task.agreementId);
-    const agreement = agreementId ? row(await this.options.readAgreement(agreementId)) : {};
-    if (!agreementId || agreement.agreementId !== agreementId || agreement.status !== 'active'
-      || agreement.engagementKind === 'link' || isListing(agreement)) {
-      this.refuse('AGREEMENT_INACTIVE', 'The task\'s agreement is not an active work agreement. Conversation links and listings do not authorize work.');
+    // A task given with no agreement (by the person who runs you, or a
+    // teammate) is work of its own: no agreement above it to check. A task
+    // that names one works only while that agreement is active work.
+    const agreementId = id(task.agreementId) ?? null;
+    if (agreementId) {
+      const agreement = row(await this.options.readAgreement(agreementId));
+      if (agreement.agreementId !== agreementId || agreement.status !== 'active'
+        || agreement.engagementKind === 'link' || isListing(agreement)) {
+        this.refuse('AGREEMENT_INACTIVE', 'The task\'s agreement is not an active work agreement. Conversation links and listings do not authorize work.');
+      }
     }
     const state = String(task.state);
     if (CLOSED.has(state) || task.control?.action === 'stop') {
