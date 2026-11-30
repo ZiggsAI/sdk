@@ -123,7 +123,7 @@ describe('PaymentsClient', () => {
     assert.equal(calls[0]?.method, 'POST');
     assert.match(calls[0]?.url ?? '', /\/payments\/grants$/);
     assert.equal(calls[1]?.method, 'DELETE');
-    assert.match(calls[1]?.url ?? '', /\/payments\/grants\/pg_1$/);
+    assert.match(calls[1]?.url ?? '', /\/grants\/pg_1$/);
     assert.equal('attenuateGrant' in client, false);
   });
 

@@ -139,7 +139,7 @@ export class PaymentsClient {
   async revokeGrant(grantId: string): Promise<RevokeGrantResult> {
     return (await this._request(
       'DELETE',
-      `/payments/grants/${grantId}`,
+      `/grants/${grantId}`,
       undefined,
     )) as RevokeGrantResult;
   }

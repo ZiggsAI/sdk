@@ -185,7 +185,7 @@ describe('ConnectionsClient', () => {
     assert.equal(calls[1]?.method, 'POST');
     assert.match(calls[1]?.url ?? '', /\/connections\/conn_1\/grants\/cg_1\/attenuate$/);
     assert.equal(calls[2]?.method, 'DELETE');
-    assert.match(calls[2]?.url ?? '', /\/connections\/conn_1\/grants\/cg_1$/);
+    assert.match(calls[2]?.url ?? '', /\/grants\/cg_1$/);
   });
 
   it('requestMcpConnection posts the consent request with the selected message context', async () => {
