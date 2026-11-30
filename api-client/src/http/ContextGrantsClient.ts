@@ -269,7 +269,7 @@ export class ContextGrantsClient {
 
   async revokeGrant(grantId: string): Promise<{ status: string; revokedCount?: number }> {
     const res = await fetch(
-      `${this.baseUrl}/context/grants/${encodeURIComponent(grantId)}`,
+      `${this.baseUrl}/grants/${encodeURIComponent(grantId)}`,
       {
         method: 'DELETE',
         headers: buildOperatorHeaders(this.operatorKey, this.agentId, {

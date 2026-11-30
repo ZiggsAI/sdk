@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.42.19
+
+- Taking a grant back uses `DELETE /grants/:grantId`.
+
 ## 0.42.18
 
 ## 0.42.17

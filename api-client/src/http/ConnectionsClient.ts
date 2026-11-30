@@ -274,7 +274,7 @@ export class ConnectionsClient {
     if (!grantId) throw new Error("revokeGrant: grantId is required");
     return this._request(
       "DELETE",
-      `/connections/${encodeURIComponent(connectionId)}/grants/${encodeURIComponent(grantId)}`,
+      `/grants/${encodeURIComponent(grantId)}`,
       undefined,
     );
   }

@@ -141,4 +141,18 @@ describe('ContextGrantsClient', () => {
       assert.equal(result.agreementId, 'agr_del');
     }
   });
+
+  it('revokeGrant DELETEs /grants/:id', async () => {
+    const calls: string[] = [];
+    mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? 'GET'} ${url}`);
+      return new Response(JSON.stringify({ status: 'revoked', revoked: 1 }), {
+        status: 200,
+      });
+    });
+    const client = new ContextGrantsClient('op', 'agent-a', 'http://test');
+    const result = await client.revokeGrant('xgr_1');
+    assert.equal(result.status, 'revoked');
+    assert.match(calls[0] ?? '', /^DELETE http:\/\/test\/grants\/xgr_1$/);
+  });
 });
