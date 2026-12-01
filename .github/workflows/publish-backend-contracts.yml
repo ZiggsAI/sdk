@@ -70,4 +70,6 @@ jobs:
         working-directory: packages/contracts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --access public --ignore-scripts --provenance
+        # Provenance is signed as this repo. The package lives in ZiggsAI/backend,
+        # so --provenance fails 422 (repository.url vs github.com/ZiggsAI/sdk).
+        run: npm publish --access public --ignore-scripts
