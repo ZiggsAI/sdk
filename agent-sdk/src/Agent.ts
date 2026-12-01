@@ -803,6 +803,14 @@ export class Agent {
       );
       if (ev.type !== 'wake-at') return;
       const fresh = await this.freshContextAfterChange(err, laneKey);
+      if (fresh === 'ended') {
+        // The backend says the work is no longer this agent's to do (the task
+        // ended or was handed on). The wake can never run again, so it is not
+        // retried or kept for the next start.
+        runtimeLog.info('Agent', `wake-at laneKey=${laneKey} dropped: its work has ended`);
+        settle();
+        return;
+      }
       if (fresh) {
         try {
           await this.eventQueue.enqueue(ev, laneKey, fresh);
@@ -822,10 +830,11 @@ export class Agent {
 
   /**
    * The lane's action, prepared again, when `err` says its saved context was
-   * ended by a change of audience or authority. Undefined for any other
-   * failure, for a lane with no exact action, and when the backend refuses.
+   * ended by a change of audience or authority. `'ended'` when the backend
+   * refuses it as no longer this agent's work (403 or 404). Undefined for any
+   * other failure, and for a lane with no exact action.
    */
-  private async freshContextAfterChange(err: unknown, laneKey: string): Promise<WorkExecutionContext | undefined> {
+  private async freshContextAfterChange(err: unknown, laneKey: string): Promise<WorkExecutionContext | 'ended' | undefined> {
     if ((err as { code?: unknown } | null)?.code !== 'EXECUTION_CONTEXT_CHANGED') return undefined;
     const action = this.sessions.get(laneKey)?.executionContext?.action;
     if (!action || !this.options.operatorKey || !this.options.agentId) return undefined;
@@ -836,6 +845,9 @@ export class Agent {
         'Agent',
         `wake-at laneKey=${laneKey} could not prepare a fresh execution context: ${(refused as Error)?.message || refused}`,
       );
+      // Refused or gone: no later attempt is authorized either.
+      const status = (refused as { status?: unknown } | null)?.status;
+      if (status === 403 || status === 404) return 'ended';
       return undefined;
     }
   }
