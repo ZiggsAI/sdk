@@ -1,0 +1,72 @@
+# @ziggs-ai/contracts ships from ZiggsAI/backend. This repo holds the npm
+# publish token. When the backend tag publish has no token, run this by hand
+# against backend main so the unpublished manifest version still goes out.
+name: Publish backend contracts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-backend-contracts
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: ZiggsAI/backend
+          ref: main
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: npm for provenance
+        run: npm install -g npm@11.5.1
+
+      - name: Select version release
+        id: release
+        run: |
+          manifest="$(node -p "require('./packages/contracts/package.json').version")"
+          echo "version=$manifest" >> "$GITHUB_OUTPUT"
+          if [ -n "$(npm view "@ziggs-ai/contracts@$manifest" version 2>/dev/null)" ]; then
+            echo "@ziggs-ai/contracts@$manifest is already published; nothing to do"
+          else
+            echo "publishing @ziggs-ai/contracts@$manifest"
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup pnpm
+        if: steps.release.outputs.publish == 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+          run_install: false
+
+      - name: Install dependencies
+        if: steps.release.outputs.publish == 'true'
+        run: pnpm install --frozen-lockfile --config.minimumReleaseAge=0
+
+      - name: Verify generated contracts and build
+        if: steps.release.outputs.publish == 'true'
+        run: |
+          pnpm run verify:contracts-generated
+          pnpm --filter @ziggs-ai/contracts typecheck
+          pnpm --filter @ziggs-ai/contracts build
+
+      - name: Publish
+        if: steps.release.outputs.publish == 'true'
+        working-directory: packages/contracts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public --ignore-scripts --provenance
