@@ -80,6 +80,19 @@ describe("an agent's own wake after the work's audience changed", () => {
     assert.deepEqual(seen.done, []);
   });
 
+  it('drops a wake whose work has ended, instead of retrying it', async () => {
+    const { seen, run } = makeHost({
+      enqueue: async () => { throw changed; },
+      prepare: async () => {
+        throw Object.assign(new Error('Task is no longer assigned executable work'), { status: 403 });
+      },
+    });
+    await run();
+    assert.deepEqual(seen.ranUnder, [undefined], 'the wake is not run without authority');
+    assert.equal(seen.retried, 0, 'not retried, and not kept for the next start');
+    assert.deepEqual(seen.done, ['wake-1']);
+  });
+
   it('falls back to the usual retry when the fresh run fails too', async () => {
     const { seen, run } = makeHost({
       enqueue: async () => { throw changed; },
