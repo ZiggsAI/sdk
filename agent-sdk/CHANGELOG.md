@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.48.24
+
 ## 0.48.23
 
 - Hosted agents get `page` with the default bucket tools, beside `page_guide`.
