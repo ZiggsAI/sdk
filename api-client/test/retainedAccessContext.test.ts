@@ -36,10 +36,10 @@ test('an opaque reference resolved as a room never exposes owner content or acti
  assert.equal(fetch.mock.callCount(),2);
 });
 
-test('access requests reject retired scope, reply/history and output destination choices before HTTP',async t=>{
+test('access requests reject reply/history and output destination choices before HTTP',async t=>{
  const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json({}));
  const request={scopeKind:'artifact',scopeId:'file',reason:'Review',holders:[{kind:'agent',id:'agent'}]};
- for(const extra of [{scopeKind:'address'},{scopeKind:'person',permission:'read'},{scopeKind:'person',permission:'list'},{permission:'reply'},{permission:'list'},{temporal:'from-now'},{contributionTo:{kind:'address',id:'old'}}]) await assert.rejects(accessRequestCapability.handler({...request,...extra},env));
+ for(const extra of [{permission:'reply'},{permission:'list'},{temporal:'from-now'},{contributionTo:{kind:'address',id:'old'}}]) await assert.rejects(accessRequestCapability.handler({...request,...extra},env));
  for(const scopeKind of ['address','person']) await assert.rejects(contextDelegateCapability.handler({parentGrantId:'grant',holderId:'agent',scopeKind,scopeId:'old',temporal:'from-start'},env));
  assert.equal(fetch.mock.callCount(),0);
 });

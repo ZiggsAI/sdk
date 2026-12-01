@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.42.20
+
+- `access_request` takes its `scopeKind` list from `@ziggs-ai/contracts` `ACCESS_REQUEST_SCOPE_KINDS`, and passes `connectionTools` (a connection) and `spendingMaxAmount` (a wallet, hundredths of a point) through.
+
 ## 0.42.19
 
 - Taking a grant back uses `DELETE /grants/:grantId`.

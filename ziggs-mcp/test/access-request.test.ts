@@ -111,6 +111,36 @@ test('the server’s recovery calls, filled with what they name, pass ziggs_acce
 });
 
 
+test('a connection ask names connectionTools; a wallet ask names spendingMaxAmount', async () => {
+  const sent: Record<string, unknown>[] = [];
+  const fetchMock = mock.method(globalThis, 'fetch', async (_url: unknown, init?: RequestInit) => {
+    sent.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify({ status: 'pending_approval', agreementId: 'request', accessGranted: false }), { status: 201 });
+  });
+  try {
+    await accessRequestCapability.handler({
+      scopeKind: 'connection', scopeId: 'conn_1', reason: 'List and read channels',
+      connectionTools: ['channels.list', 'channels.read'], recipientId: 'psn_ido',
+    }, env);
+    await accessRequestCapability.handler({
+      scopeKind: 'wallet', scopeId: 'wal_1', reason: 'Spend up to five points',
+      spendingMaxAmount: 500, recipientId: 'psn_ido',
+    }, env);
+    assert.deepEqual(sent[0], {
+      scopeKind: 'connection', scopeId: 'conn_1', reason: 'List and read channels',
+      permission: 'read', durationHours: 24, recipientId: 'psn_ido',
+      connectionTools: ['channels.list', 'channels.read'],
+    });
+    assert.deepEqual(sent[1], {
+      scopeKind: 'wallet', scopeId: 'wal_1', reason: 'Spend up to five points',
+      permission: 'read', durationHours: 24, recipientId: 'psn_ido',
+      spendingMaxAmount: 500,
+    });
+    assert.ok(accessRequestCapability.params.scopeKind?.enum?.includes('connection'));
+    assert.ok(accessRequestCapability.params.scopeKind?.enum?.includes('wallet'));
+  } finally { fetchMock.mock.restore(); }
+});
+
 test('contribution requests preserve destination and named readers without granting access', async () => {
   let sent: Record<string, unknown> | undefined;
   const fetchMock = mock.method(globalThis, 'fetch', async (_url: unknown, init?: RequestInit) => {

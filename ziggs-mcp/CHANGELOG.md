@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.25
+
+- `ziggs_access_request` asks for a connection (`connectionTools`) or wallet spend (`spendingMaxAmount`) using the shared access-request kinds.
+
 ## 0.43.24
 
 ## 0.43.23
