@@ -21,8 +21,8 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@ziggs-ai/api-client": "0.42.21",
-    "@ziggs-ai/ziggs-mcp": "0.43.26",
+    "@ziggs-ai/api-client": "0.42.22",
+    "@ziggs-ai/ziggs-mcp": "0.43.27",
     "commander": "^12.1.0",
     "dotenv": "^17.2.3"
   },

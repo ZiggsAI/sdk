@@ -354,8 +354,9 @@ const BRIEFS: Record<string, BriefEntry> = {
   },
   // Buckets: pointers to items and people; access is computed from the items' grants.
   ziggs_bucket_create: {
-    does: 'Creates a bucket (a brain, in the app): people and the things they share on one subject, with items if given.',
+    does: 'Creates a bucket: people or a workspace (everyone in it). Empty is only you.',
     changes: 'creates it with what fits',
+    returns: 'who can read it, by name',
   },
   ziggs_bucket_list: {
     does: 'Lists the buckets you are in.',
@@ -394,8 +395,9 @@ const BRIEFS: Record<string, BriefEntry> = {
     changes: 'posts it; they are told',
   },
   ziggs_bucket_send: {
-    does: "Sends inside a bucket, to its people and the readers of replyTo.",
+    does: 'Sends inside a bucket, to its people and the readers of replyTo.',
     changes: 'sends it',
+    returns: 'who can read it, by name',
   },
   ziggs_bucket_rename: {
     does: 'Renames a bucket. Its creator does this.',

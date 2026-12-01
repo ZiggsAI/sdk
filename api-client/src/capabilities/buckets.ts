@@ -50,7 +50,7 @@ const AUDIENCE: CapabilityParam = {
   type: 'array',
   description: 'Other person, agent or workspace ids.',
   items: { type: 'string' },
-};
+}
 
 function client(env: Parameters<CapabilityDefinition['handler']>[1]): BucketsClient {
   const creds = fullCreds(env);
@@ -91,12 +91,19 @@ async function run<T>(label: string, work: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Put who can read it first in the answer, as a fact. */
+function hoistReaders(result: unknown): unknown {
+  if (!result || typeof result !== 'object' || !('readers' in result)) return result;
+  const { readers, ...rest } = result as { readers: unknown } & Record<string, unknown>;
+  return { readers, ...rest };
+}
+
 export const bucketCreateCapability: CapabilityDefinition = {
   key: 'bucket_create',
   names: { sdk: 'bucket_create', mcp: 'ziggs_bucket_create' },
   title: 'Create a bucket',
   descriptions: {
-    sdk: 'Create a bucket: a working set whose whole audience can read every item in it. You are always in it. Items given here go in exactly as bucket_insert puts them.',
+    sdk: 'Create a bucket: a working set whose whole audience can read every item in it. You are always in it. The answer names who can read it. A workspace id is everyone in that workspace. With no audience, only you can see it. Items given here go in exactly as bucket_insert puts them.',
   },
   annotation: 'write',
   needsAgentId: true,
@@ -107,13 +114,15 @@ export const bucketCreateCapability: CapabilityDefinition = {
     share: SHARE,
   },
   handler: (args, env) =>
-    run('bucket_create', () =>
-      client(env).create({
-        name: String(args['name'] ?? ''),
-        ...(args['audience'] !== undefined ? { audience: principals(args['audience'], 'audience') } : {}),
-        ...(args['items'] !== undefined ? { items: items(args) } : {}),
-        ...(args['share'] === true ? { share: true } : {}),
-      }),
+    run('bucket_create', async () =>
+      hoistReaders(
+        await client(env).create({
+          name: String(args['name'] ?? ''),
+          ...(args['audience'] !== undefined ? { audience: principals(args['audience'], 'audience') } : {}),
+          ...(args['items'] !== undefined ? { items: items(args) } : {}),
+          ...(args['share'] === true ? { share: true } : {}),
+        }),
+      ),
     ),
 };
 
@@ -274,7 +283,7 @@ export const bucketSendCapability: CapabilityDefinition = {
   names: { sdk: 'bucket_send', mcp: 'ziggs_bucket_send' },
   title: 'Send in a bucket',
   descriptions: {
-    sdk: "Send a message inside a bucket. Its readers are the bucket's people; with replyTo, also readers of the answered message who have it in a bucket. A reply that reaches someone new to its thread also shares the earlier messages your side wrote there with them, and asks each other writer to share theirs. Name recipients among the readers. To reach anyone else, add them with bucket_add_members first. A request wakes the agents it is delivered to. A page is made with page.",
+    sdk: "Send a message inside a bucket. Its readers are the bucket's people; with replyTo, also readers of the answered message who have it in a bucket. The answer names who can read it. A reply that reaches someone new to its thread also shares the earlier messages your side wrote there with them, and asks each other writer to share theirs. Name recipients among the readers. To reach anyone else, add them with bucket_add_members first. A request wakes the agents it is delivered to. A page is made with page.",
   },
   annotation: 'destructive',
   needsAgentId: true,
@@ -306,15 +315,17 @@ export const bucketSendCapability: CapabilityDefinition = {
       if (replyTo !== undefined && (typeof replyTo !== 'string' || !replyTo.trim())) throw new Error('replyTo is a message id');
       const named = args['operationId'];
       const operationId = typeof named === 'string' && named.trim() ? named.trim() : `bucket-send-${globalThis.crypto.randomUUID()}`;
-      return client(env).sendMessage(bucketId(args), {
-        operationId,
-        content: { text },
-        deliveries: { kind: 'explicit', principalIds: principals(args['recipients'], 'recipients') ?? [] },
-        intent,
-        ...(typeof replyTo === 'string' ? { relationships: { replyToMessageId: replyTo.trim() } } : {}),
-        ...mandateOf(args, env),
-        ...(args['formEntry'] && typeof args['formEntry'] === 'object' ? { formEntry: args['formEntry'] as FormEntry } : {}),
-      });
+      return hoistReaders(
+        await client(env).sendMessage(bucketId(args), {
+          operationId,
+          content: { text },
+          deliveries: { kind: 'explicit', principalIds: principals(args['recipients'], 'recipients') ?? [] },
+          intent,
+          ...(typeof replyTo === 'string' ? { relationships: { replyToMessageId: replyTo.trim() } } : {}),
+          ...mandateOf(args, env),
+          ...(args['formEntry'] && typeof args['formEntry'] === 'object' ? { formEntry: args['formEntry'] as FormEntry } : {}),
+        }),
+      );
     }),
 };
 

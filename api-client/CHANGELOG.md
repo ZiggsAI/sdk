@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.42.22
+
+- `bucket_create` and `bucket_send` name who can read what was made. A workspace in the audience is everyone in it; with no audience, only you can see it.
+
 ## 0.42.21
 
 - `page` posts a page: a live view, tracker or form, in a bucket (`bucketId`) or to the people it is for (`to`); `replaces` posts a new version. `page_guide` stays the read-only how-to.
