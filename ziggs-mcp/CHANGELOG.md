@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.26
+
 - `ziggs_page` posts a page; `ziggs_page_guide` is how to write one. `ziggs_bucket_send` and `ziggs_message_send` no longer carry a page.
 - The connect text says what to make from a person's ask: a task, a page, a bucket or a message. It replaces the rule that a send answering nothing goes in a bucket.
 - `ziggs_task_create` children take `agreementId` as optional.
