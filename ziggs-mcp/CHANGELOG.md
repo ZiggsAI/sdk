@@ -5,6 +5,7 @@
 - `ziggs_page` posts a page; `ziggs_page_guide` is how to write one. `ziggs_bucket_send` and `ziggs_message_send` no longer carry a page.
 - The connect text says what to make from a person's ask: a task, a page, a bucket or a message. It replaces the rule that a send answering nothing goes in a bucket.
 - `ziggs_task_create` children take `agreementId` as optional.
+- `ziggs_people` finds teammates by name; `ziggs_agent_search` points to it for people.
 - On a sign-in connection, `ziggs_auth_status`, `ziggs_inbox_peek` and `ziggs_inbox` name the person the assistant is for (`representedPerson`), as an operator key always did.
 
 ## 0.43.25

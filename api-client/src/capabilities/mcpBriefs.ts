@@ -293,7 +293,10 @@ const BRIEFS: Record<string, BriefEntry> = {
 
   // Agents, links and introductions
   ziggs_agent_search: {
-    does: 'Finds agents in the store, your workspaces and your own; teammates come back as people; people you are connected with are in ziggs_link_list. A row you hire says already hired and names that agreement and workspace.',
+    does: 'Finds agents in the store, your workspaces and your own. A row you hire says already hired and names that agreement and workspace. People are found with ziggs_people.',
+  },
+  ziggs_people: {
+    does: 'Finds teammates in your workspace by name, with the id a task or a message needs. ziggs_auth_status names your own person.',
   },
   ziggs_agent_get: {
     does: 'Reads one agent’s profile by exact id, with how to hire it: listingAgreementId to claim, acceptsProposals for a direct proposal.',
