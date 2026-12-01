@@ -25,6 +25,7 @@ jobs:
         with:
           repository: ZiggsAI/backend
           ref: main
+          token: ${{ secrets.BACKEND_CHECKOUT_TOKEN }}
 
       - uses: actions/setup-node@v5
         with:
