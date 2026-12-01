@@ -73,6 +73,17 @@ describe('bucket tools', () => {
     assert.equal(calls[0]?.headers['X-Agent-Id'], 'agent-a');
   });
 
+  it('puts who can read the bucket first in the answer', async () => {
+    record({
+      bucket: { bucketId: 'bkt_1' },
+      readers: 'readers: you and Rafael Lima.',
+      inserted: [],
+    });
+    const made = (await bucketCreateCapability.handler({ name: 'Notes' }, env)) as Record<string, unknown>;
+    assert.equal(made.readers, 'readers: you and Rafael Lima.');
+    assert.deepEqual(Object.keys(made).slice(0, 1), ['readers']);
+  });
+
   it('creates a bucket with items, and shares only when asked', async () => {
     const calls = record({});
     await bucketCreateCapability.handler(
