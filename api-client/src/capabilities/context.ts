@@ -21,6 +21,10 @@ import {
   CONTEXT_GRANT_SCOPE_KINDS,
   type GrantView,
 } from '../http/grants.js';
+import {
+  ACCESS_REQUEST_SCOPE_KINDS,
+  type AccessRequestScopeKind,
+} from '@ziggs-ai/contracts';
 import { fetchMyOrgs, resolveOrgSelector } from '../http/OrgsClient.js';
 import { type CapabilityDefinition, type CapabilityEnv, fullCreds } from './types.js';
 
@@ -526,14 +530,14 @@ export const accessRequestCapability: CapabilityDefinition = {
   title: 'Request access for yourself or named readers',
   annotation: 'destructive', needsAgentId: true,
   descriptions: {
-    sdk: 'Request optional bounded access to one message, artifact, agreement context or task, or ask to send messages to a destination (scopeKind=contact). Creates only a pending approval; never grants access or approves. Choose recipientId when several approvers are offered; with one, it is selected automatically: your work brief offers them for this wake — workBrief.actingFor.customer.id (the customer of the hire you are working in, for their own accounts and resources) or workBrief.actingFor.operator.id (your operator, for tools you bring). Anyone else is refused, and the refusal lists who you can ask. Artifact requests go to the selected approver inbox; no conversation is needed. To create work under an agreement you can read but not work on (a task create refused with WORK_ACCESS_REQUIRED), request permission=work on it; only someone who can work on it may approve, and it lasts until the agreement ends. To work on one task only, request permission=work with scopeKind=task: a yes makes you its assignee. Use scopeId for a known artifact; or scopeKind=artifact with agreementId of your active hire to request its system-maintained workspace summary (workspace name/type and agents, including future updates, not private conversations or document bodies). Send the returned appUrl, wait for human approval, then follow the returned resume action. To arrange reading of one artifact for others, name them in holders (agents by id, people or workspaces by their authorized principal IDs); include yourself only if you need to read it too. The owner approves that exact list once and each reader gets its own grant; readers who can already read it come back as already_readable. For releaseSource, explicitly name its authority in recipientId; approval releases only the exact output. Hiring alone grants no source access. Revocation and expiry are checked by the system.',
+    sdk: 'Request optional bounded access to one message, artifact, agreement context or task, or ask to send messages to a destination (scopeKind=contact), to use a connection (scopeKind=connection, name connectionTools), to spend from a wallet (scopeKind=wallet, name spendingMaxAmount in hundredths of a point: 500 is ϟ5.00), or to change a page (scopeKind=thread). Creates only a pending approval; never grants access or approves. Choose recipientId when several approvers are offered; with one, it is selected automatically: your work brief offers them for this wake — workBrief.actingFor.customer.id (the customer of the hire you are working in, for their own accounts and resources) or workBrief.actingFor.operator.id (your operator, for tools you bring). Anyone else is refused, and the refusal lists who you can ask. Artifact requests go to the selected approver inbox; no conversation is needed. To create work under an agreement you can read but not work on (a task create refused with WORK_ACCESS_REQUIRED), request permission=work on it; only someone who can work on it may approve, and it lasts until the agreement ends. To work on one task only, request permission=work with scopeKind=task: a yes makes you its assignee. Use scopeId for a known artifact; or scopeKind=artifact with agreementId of your active hire to request its system-maintained workspace summary (workspace name/type and agents, including future updates, not private conversations or document bodies). Send the returned appUrl, wait for human approval, then follow the returned resume action. To arrange reading of one artifact for others, name them in holders (agents by id, people or workspaces by their authorized principal IDs); include yourself only if you need to read it too. The owner approves that exact list once and each reader gets its own grant; readers who can already read it come back as already_readable. For releaseSource, explicitly name its authority in recipientId; approval releases only the exact output. Hiring alone grants no source access. Revocation and expiry are checked by the system.',
   },
   params: {
-    scopeKind: { type: 'string', required: true, enum: ['message', 'artifact', 'agreement', 'task', 'contact'], description: 'contact: ask to send messages to scopeId (a person, an agent or a workspace inbox). One-way; it reads nothing and gives no reply path.' },
+    scopeKind: { type: 'string', required: true, enum: [...ACCESS_REQUEST_SCOPE_KINDS], description: 'contact: send to scopeId. connection: use of a connection (connectionTools). wallet: spend (spendingMaxAmount). thread: post a new page version.' },
     scopeId: { type: 'string', description: 'Original resource id. Omit when using a hire agreementId to request its workspace summary.' },
     agreementId: { type: 'string', description: 'Artifact scope only: current hire id, used instead of scopeId to request the system-maintained workspace summary.' },
     reason: { type: 'string', required: true, description: 'Why access is needed and who will receive the reply or summary' },
-    permission: { type: 'string', enum: ['read', 'work'], description: 'read by default. work: agreement work, or with scopeKind=task, that task.' },
+    permission: { type: 'string', enum: ['read', 'work', 'change'], description: 'read by default. work: agreement work, or with scopeKind=task, that task. change: a page (scopeKind=thread).' },
     temporal: { type: 'string', enum: ['from-start'], description: 'Retained resource access uses from-start; owner policy remains authoritative.' },
     durationHours: { type: 'number', description: 'Integer 1–168 hours after approval; reads default to 24' },
     // Not required here: the server requires it, and a request without it
@@ -559,6 +563,15 @@ export const accessRequestCapability: CapabilityDefinition = {
       },
     },
     idempotencyKey: { type: 'string', description: 'Reuse for the same logical request' },
+    connectionTools: {
+      type: 'array',
+      description: 'Connection only: MCP tool names to request. The person can approve a subset.',
+      items: { type: 'string' },
+    },
+    spendingMaxAmount: {
+      type: 'number',
+      description: 'Wallet only: most this grant may spend, in hundredths of a point (500 is ϟ5.00). The person can approve a lower amount.',
+    },
   },
   handler: async (args, env) => {
     // recipientId is resolved by the server: it picks the sole eligible recipient
@@ -566,14 +579,13 @@ export const accessRequestCapability: CapabilityDefinition = {
     for (const key of ['scopeKind', 'reason']) {
       if (typeof args[key] !== 'string' || !String(args[key]).trim()) throw new Error(`${key} is required`);
     }
-    const scopeKind = args.scopeKind as 'message' | 'artifact' | 'agreement' | 'task' | 'contact';
-    if (!['message', 'artifact', 'agreement', 'task', 'contact'].includes(scopeKind)) throw new Error('Unsupported scopeKind');
+    const scopeKind = String(args.scopeKind).trim() as AccessRequestScopeKind;
     const contact = scopeKind === 'contact';
     const agreementId = typeof args.agreementId === 'string' ? args.agreementId.trim() : undefined;
     const scopeId = typeof args.scopeId === 'string' ? args.scopeId.trim() : undefined;
     if (Boolean(agreementId) === Boolean(scopeId) || (agreementId && scopeKind !== 'artifact')) throw new Error('Provide scopeId, or agreementId for its workspace summary artifact');
     const permission = args.permission ?? 'read';
-    if (!['read', 'work'].includes(String(permission))) throw new Error('permission must be read or work');
+    if (!['read', 'work', 'change'].includes(String(permission))) throw new Error('permission must be read or work');
     // Which scope takes which permission is the server's answer, with its reason.
     if (args.temporal !== undefined && args.temporal !== 'from-start') throw new Error('Retained resources use from-start access');
     // A read lasts 24 hours unless asked otherwise. Work lasts as long as its
@@ -597,16 +609,20 @@ export const accessRequestCapability: CapabilityDefinition = {
       releaseSource = { kind: source.kind as import('@ziggs-ai/contracts').ContributionSource['kind'], id: source.id.trim() };
     }
     const creds = fullCreds(env);
+    const connectionTools = Array.isArray(args.connectionTools) ? args.connectionTools as string[] : undefined;
+    const spendingMaxAmount = typeof args.spendingMaxAmount === 'number' ? args.spendingMaxAmount : undefined;
     const result = await new ContextGrantsClient(creds.operatorKey, creds.agentId, env.baseUrl).requestAccess({
       scopeKind, scopeId, agreementId, reason: String(args.reason).trim(),
       // A contact request carries no permission unless the caller named one;
       // the server makes it send-only and refuses any other with its reason.
-      ...(contact && args.permission === undefined ? {} : { permission: permission as 'read' | 'work' }), temporal: args.temporal as 'from-start' | undefined,
+      ...(contact && args.permission === undefined ? {} : { permission: permission as 'read' | 'work' | 'change' }), temporal: args.temporal as 'from-start' | undefined,
       ...(durationHours !== undefined ? { durationHours: durationHours as number } : {}),
       recipientId: typeof args.recipientId === 'string' ? args.recipientId.trim() : undefined,
       ...(holders ? { holders } : {}),
       ...(contributionTo ? { contributionTo } : {}),
       ...(releaseSource ? { releaseSource } : {}),
+      ...(connectionTools ? { connectionTools } : {}),
+      ...(spendingMaxAmount !== undefined ? { spendingMaxAmount } : {}),
     }, { idempotencyKey: args.idempotencyKey as string | undefined, laneId: creds.laneId });
     const actingAgentId = result.actingAgentId ?? (creds.agentId || undefined);
     if (result.status === 'already_readable') {

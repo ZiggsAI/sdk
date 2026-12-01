@@ -196,7 +196,7 @@ const BRIEFS: Record<string, BriefEntry> = {
     does: 'Lists grants you hold, or with role issuer the grants you caused. An empty list means no grants of your own, not no access.',
   },
   ziggs_access_request: {
-    does: 'Requests access to a specific resource. recipientId names the approver; refusals list eligible approvers. No conversation is needed.',
+    does: 'Requests access to a named resource, a connection (connectionTools), or wallet spend (spendingMaxAmount). recipientId names the approver; refusals list eligible approvers.',
     changes: 'creates a pending approval; grants nothing until approved',
   },
   ziggs_context_delegate: {

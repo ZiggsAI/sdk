@@ -71,7 +71,10 @@ export const BUDGET = {
   // directory 91,500 -> 92,300, compact 95,100 -> 95,800: ziggs_page_guide is listed next to bucket_send
   // so a client that is about to write a page can load the how-to without every wake paying for it.
   // compact 95,800 -> 96,300: ziggs_context_callers (~450 chars) matches GET /context/callers for assistants.
-  listChars: { directory: 92_300, compact: 96_300 } as Record<Door, number>,
+  // directory 92,300 -> 92,700, compact 96,300 -> 96,700: access_request names connectionTools and
+  // spendingMaxAmount (~350 chars together). Without them an assistant cannot ask for use of a
+  // connection or a spend, and is refused with no way on.
+  listChars: { directory: 92_700, compact: 96_700 } as Record<Door, number>,
 } as const;
 
 export function approxTokens(chars: number): number {

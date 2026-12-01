@@ -1,7 +1,10 @@
+import type { ResourceAction } from '@ziggs-ai/contracts';
 import { isRetiredRoomRef, looksLikeHandle, parseRef } from '../handles.js';
 import { getBackendUrl } from '../utils/urlUtils.js';
 import { pollSurfaceError } from '../shared/rateLimit.js';
 import { buildOperatorHeaders } from './operatorHeaders.js';
+
+export type { ResourceAction, ResourceActionCall } from '@ziggs-ai/contracts';
 
 export const CONTEXT_OPEN_KINDS = [
   'artifact',
@@ -29,24 +32,6 @@ export interface ContextOpenBody {
   /** An HTML page comes as its text; true returns the HTML as written. */
   html?: boolean;
 }
-
-/** Backend-evaluated action, scoped to a resource. Never a permission token. */
-export interface ResourceActionCall {
-  tool: string;
-  args: Record<string, unknown>;
-  required?: string[];
-  unavailableReason?: string;
-  approvers?: Array<{ id: string; name: string | null; role: string }>;
-}
-export interface ResourceAction extends Partial<ResourceActionCall> {
-  action: string;
-  state: 'available' | 'needs_decision' | 'unavailable' | 'not_evaluated';
-  reasonCode?: string;
-  reason?: unknown;
-  scope?: { kind: string; id: string; agreementId?: string };
-  recovery?: ResourceActionCall;
-}
-
 
 export interface ContextOpenAccess {
   summary: string;
