@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `ziggs_agreement_handoff` no longer refuses with "requires an updated server" when the server does not send `publishedService`; the server stopped sending it.
+
 ## 0.43.27
 
 - `ziggs_bucket_create` and `ziggs_bucket_send` name who can read what was made. A workspace in the audience is everyone in it; with no audience, only you can see it.

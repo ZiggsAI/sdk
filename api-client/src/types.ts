@@ -228,7 +228,6 @@ export interface AgreementApprovalEntry {
 }
 
 export interface Agreement {
-  publishedService?: boolean;
   approvalAction?: {
     state: 'available' | 'needs_decision' | 'unavailable';
     partyId?: string;
@@ -300,12 +299,6 @@ export interface Agreement {
    * resumed, and hires already sold from it keep running.
    */
   listingPausedAt?: string | null;
-  /**
-   * the provider slot is FIXED (a hand-off): claiming or
-   * approving this makes you the party the work is done FOR, not the worker —
-   * and, when priced, the payer.
-   */
-  providerPinned?: boolean;
   metadata?: Record<string, unknown>;
   createdAt?: string;
   updatedAt?: string;

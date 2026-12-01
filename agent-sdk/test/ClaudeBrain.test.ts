@@ -1428,8 +1428,8 @@ describe('ClaudeBrain required resource context', () => {
   it('skips the phantom seller greeting without running query or opening a room', async () => {
     const queryFn = okQuery();
     const effects: Effect[] = [];
-    const out = await makeAgent(queryFn, async (agreementId) => ({ agreementId, status: 'open', providerPinned: true,
-      parties: { provider: { actor: 'claude-test' }, payer: { principal: 'everyone' } },
+    const out = await makeAgent(queryFn, async (agreementId) => ({ agreementId, status: 'open', engagementKind: 'hire', claimSeats: { cap: null, taken: 0 },
+      parties: { provider: { actor: 'claude-test' }, payer: { principal: null, actor: null } },
     })).tick({
       event: { type: 'resource_changed', agreementId: 'agr_listing', resource: { kind: 'agreement', reason: 'approval:approved', agreementId: 'agr_listing' } },
       identity: { agentId: 'claude-test', sessionId: 'agrn-agr_listing', laneKey: 'claude-test:agrn-agr_listing' },

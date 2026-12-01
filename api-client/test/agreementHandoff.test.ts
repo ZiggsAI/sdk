@@ -15,7 +15,7 @@ for (const surface of ['sdk', 'mcp'] as const) {
           return Response.json({ agreement: { agreementId: 'shared' } });
         }
         return Response.json({ agreement: {
-          agreementId: 'parent', publishedService: false,
+          agreementId: 'parent',
           parties: { provider: { principal: 'psn_supplier', actor: 'psn_masked_agent' } },
           terms: { description: 'Support' },
         } });
@@ -34,14 +34,3 @@ for (const surface of ['sdk', 'mcp'] as const) {
     });
   }
 }
-test('an old server cannot silently turn a handoff into a work request', async () => {
-  const methods: string[] = [];
-  mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
-    methods.push(init?.method ?? 'GET');
-    return Response.json({ agreement: { agreementId: 'parent', parties: { provider: { actor: 'psn_agent' } } } });
-  });
-  await assert.rejects(agreementHandoffCapability.handler({ parentAgreementId: 'parent' }, {
-    creds: { operatorKey: 'test', agentId: 'owner-agent' }, surface: 'sdk', webUrl: 'http://localhost:1234',
-  }), /updated server/);
-  assert.deepEqual(methods, ['GET']);
-});

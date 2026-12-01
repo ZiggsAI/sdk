@@ -4,27 +4,28 @@ import { filterStandingOfferNotices, isOwnUnclaimedStandingOffer } from '../src/
 import type { RawEvent } from '../src/runtime/buildOutcome.js';
 
 const listing = {
-  agreementId: 'agr_listing', status: 'open', providerPinned: true,
-  parties: { provider: { actor: 'sales', principal: 'org_supplier' }, payer: { principal: 'everyone' }, proposedTo: { principal: 'org_supplier' } },
+  agreementId: 'agr_listing', status: 'open', engagementKind: 'hire', claimSeats: { cap: null, taken: 0 },
+  parties: { provider: { actor: 'sales', principal: 'org_supplier' }, payer: { principal: null, actor: null }, proposedTo: { principal: 'org_supplier' } },
 };
 const notice: RawEvent = { type: 'resource_changed', agreementId: 'agr_listing', resource: {
   kind: 'agreement', reason: 'approval:approved', agreementId: 'agr_listing', actorId: 'org_supplier',
 } };
 
-test('provider acceptance of an open pinned listing has no customer hire to greet', async () => {
+test('provider acceptance of an open seller listing has no customer hire to greet', async () => {
   assert.equal(isOwnUnclaimedStandingOffer(listing, 'agr_listing', 'sales'), true);
   const result = await filterStandingOfferNotices(notice, 'sales', async () => listing);
   assert.equal(result.event, undefined);
   assert.deepEqual(result.ignoredAgreementIds, ['agr_listing']);
 });
 
-test('active hires, direct approvals, stamped offers, other providers and requests are retained', async () => {
+test('active hires, direct approvals, hires taken from a listing, other providers and requests are retained', async () => {
   for (const row of [
     { ...listing, status: 'active' },
-    { ...listing, providerPinned: false },
+    { ...listing, claimSeats: null },
+    { ...listing, engagementKind: 'link' },
     { ...listing, parties: { ...listing.parties, payer: { principal: 'customer' } } },
     { ...listing, parties: { ...listing.parties, provider: { actor: 'other-agent' } } },
-    { ...listing, parties: { payer: { principal: 'customer' }, proposedTo: { principal: 'everyone' } } },
+    { ...listing, parties: { payer: { principal: 'customer' }, proposedTo: { principal: null, actor: null } } },
     { ...listing, agreementId: 'agr_different' },
     { agreementId: 'agr_listing', agreementStatus: 'open', proposedToId: 'org_supplier' },
     null,
@@ -44,8 +45,8 @@ test('mixed batch removes only the listing notice, preserves the customer messag
   assert.equal(result.event, message);
 });
 
-test('org-scoped listings have the same open buyer slot semantics', () => {
-  assert.equal(isOwnUnclaimedStandingOffer({ ...listing, parties: { ...listing.parties, payer: { principal: 'org' } } }, 'agr_listing', 'sales'), true);
+test('a paused listing is still a listing, but only an open one is skipped', () => {
+  assert.equal(isOwnUnclaimedStandingOffer({ ...listing, status: 'paused' }, 'agr_listing', 'sales'), false);
 });
 
 test('conflicting agreement references are not treated as proven listing bookkeeping', async () => {

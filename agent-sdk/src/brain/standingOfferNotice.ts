@@ -1,5 +1,4 @@
-import { SERVER_EVENTS } from '@ziggs-ai/contracts';
-import { isBroadcastTarget } from '@ziggs-ai/api-client';
+import { SERVER_EVENTS, isSellerListing } from '@ziggs-ai/contracts';
 import { getBatchEvents } from '../context/batch.js';
 import type { RawEvent } from '../runtime/buildOutcome.js';
 
@@ -28,21 +27,18 @@ export function agreementEventId(event: RawEvent | undefined): string | undefine
 }
 
 /**
- * Provider acceptance leaves a standing listing OPEN with its buyer slot still
- * a broadcast. It is not a customer hire. Check the full authoritative row;
+ * Provider acceptance leaves a seller listing OPEN with its paying side still
+ * empty. It is not a customer hire. Check the full authoritative row;
  * /status, event actor ids and the word "approved" cannot prove this shape.
  */
 export function isOwnUnclaimedStandingOffer(value: unknown, agreementId: string, agentId: string): boolean {
   const row = record(value);
   const parties = record(row?.parties);
-  const payer = record(parties?.payer);
   const provider = record(parties?.provider);
   return row?.agreementId === agreementId &&
     row.status === 'open' &&
-    row.providerPinned === true &&
     provider?.actor === agentId &&
-    typeof payer?.principal === 'string' &&
-    isBroadcastTarget(payer.principal);
+    isSellerListing(row as Parameters<typeof isSellerListing>[0]);
 }
 
 /** Remove only proven listing-acceptance notices; mixed batches keep all real work. */

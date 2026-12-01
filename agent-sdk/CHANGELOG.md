@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The listing-acceptance notice is skipped again: an open seller listing (its paying side empty) is told by `isSellerListing`, not by `providerPinned`.
+
 ## 0.48.23
 
 - Hosted agents get `page` with the default bucket tools, beside `page_guide`.
