@@ -182,6 +182,24 @@ describe('one directory contract for ChatGPT, Claude and Cursor', () => {
     } finally { await client.close(); }
   });
 
+  it('names the person the assistant is for on the session reads', async () => {
+    mock.method(globalThis, 'fetch', async (input: unknown) => {
+      const path = new URL(String(input)).pathname;
+      if (path.endsWith('/connection-notices')) return new Response(JSON.stringify({ notices: [], assistantConnection: true }));
+      if (path.endsWith('/oauth/workspaces')) return new Response(JSON.stringify({ person: { id: 'rafael' }, workspaces: [{ orgId: 'store', name: 'Store 5', agentId: 'assistant' }] }));
+      if (path.endsWith('/inbox/peek')) return new Response(JSON.stringify({ person: { id: 'rafael' }, workspaces: [], peek: { count: 0 } }));
+      return new Response(JSON.stringify({ asOf: 'now', deliveries: [], chats: [], ackTo: null, tasksAwaitingMe: [], proposalsAwaitingMe: [], connectionRequestsAwaitingMe: [], openRequestsAwaitingMe: [], person: { id: 'rafael' }, workspaces: [], agentIds: ['assistant'] }));
+    });
+    // Each read names the person by itself, in any order, with no extra call.
+    for (const name of ['ziggs_inbox_peek', 'ziggs_inbox', 'ziggs_auth_status']) {
+      const { client } = await connect();
+      try {
+        const result = await client.callTool({ name, arguments: {} });
+        assert.match(text(result), /"representedPerson":\s*\{\s*"id":\s*"rafael"/, name);
+      } finally { await client.close(); }
+    }
+  });
+
   it('routes snapshots, claims, acknowledgements and workspace sync separately', async () => {
     const calls: { path: string; method: string }[] = [];
     mock.method(globalThis, 'fetch', async (input: unknown, init?: RequestInit) => {

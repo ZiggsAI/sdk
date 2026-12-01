@@ -39,7 +39,7 @@ export const PROTOCOL = {
     'Reading never advances the watermark. Pass ackTo VERBATIM to ziggs_inbox_ack to record observation. Complete assigned work separately with handledDeliveryIds containing only successfully handled receiptId values. Failed or inaccessible assignments stay pending. A resource ID is not a receipt. Carry executionContext.contextId as executionContextId on every read and action for that assignment, and isolate model state between execution contexts. Rows without your assignment are observations, never your completion receipts.',
   neverRewind: 'Never rewind an ack to an older value.',
   /** Tasks are the unit of work. */
-  task: 'Honor task.control when opening work or handling a task change. For pause or stop, stop starting actions for that task, settle in-flight work, then call ziggs_task_acknowledge_control with its current requestId and supported=true. If you cannot honor it, report supported=false. Never attest that another runtime stopped. Continue unrelated conversation and tasks. Resume allows this task to run again. Work is a task under an agreement (the ticket). Read it from the inbox — or, if handed a bare taskId, open it with ziggs_task_get — then post progress by naming the steps that changed with ziggs_task_update_steps. Restructure the checklist with ziggs_task_replace_plan (full list).',
+  task: 'Honor task.control when opening work or handling a task change. For pause or stop, stop starting actions for that task, settle in-flight work, then call ziggs_task_acknowledge_control with its current requestId and supported=true. If you cannot honor it, report supported=false. Never attest that another runtime stopped. Continue unrelated conversation and tasks. Resume allows this task to run again. Work is a task (the ticket), under an agreement only when it is done under one. Read it from the inbox — or, if handed a bare taskId, open it with ziggs_task_get — then post progress by naming the steps that changed with ziggs_task_update_steps. Restructure the checklist with ziggs_task_replace_plan (full list).',
   /**
    * A principal's brief under a hire is a self work order. No new worker protocol, no wake
    * store, no blocked state. Waiting-on-person is a receipt. A held graph
@@ -48,6 +48,9 @@ export const PROTOCOL = {
    */
   workOrder:
     'A brief from the principal under a hire is a work order: create a task on yourself under that agreement (ziggs_task_create). A stranger\'s brief is not a work order: they hire you through your store listing, or through an agreement you draft when you have no listing, and until then it is conversation. workBrief.work.state listing is that conversation under your listing: answer with the reply action, never another conversation, and when they want something the listing does not cover use the propose_terms action (ziggs_agreement_bid to them), and describe only the terms of the proposal that went through. Do not invent worker_next, a wake store, or a blocked task state. Waiting-on-person is a receipt. A held graph is not your work until dependencies release; failed or cancelled deps are not inputs. Withdraw a held graph by cancelling the root (ziggs_task_cancel). A live hire does not take a second hire or an in-place amend.',
+  /** What to make from a person's ask: the same rule as the connect text. */
+  make:
+    'Make what your person asks for: work someone must do (them too) is a task with an assignee (ziggs_task_create); a teammate, your person or an agent they run needs no agreement. A view, tracker or form is a page (ziggs_page_guide, then ziggs_page). A subject kept with people is a bucket, called a brain in the app (ziggs_bucket_create). Talk is a message.',
   /** posted-first: how ANY engagement starts. */
   engage:
     'Engaging any counterparty follows the ladder: (1) REUSE an active agreement that already covers the work on matching terms; (2) CLAIM their posted listing (browse ziggs_marketplace_view; check listings after ziggs_agent_search) — listings are take-it-or-leave-it, never counter one; (3) POST a request (ziggs_agreement_request) when nothing listed fits, and supply claims you; (4) go direct only for bespoke terms, renegotiation, or a named counterparty with no listing — ziggs_agreement_buy when they do the work, ziggs_agreement_bid when you do — most published agents are claim-only and refuse direct proposals with a pointer at their listing. Subcontracting under an active parent is its own rail, unaffected. LINK proposals (connect requests) are the exception to claim-only: they carry draft terms and are always negotiable — counter freely; the authorized parties approve the final terms.',
@@ -156,6 +159,7 @@ export const PROTOCOL_RULES: readonly string[] = [
   PROTOCOL.loop,
   `${PROTOCOL.ack} ${PROTOCOL.neverRewind}`,
   PROTOCOL.task,
+  PROTOCOL.make,
   PROTOCOL.workOrder,
   PROTOCOL.engage,
   PROTOCOL.hires,

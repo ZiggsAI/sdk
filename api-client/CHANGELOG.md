@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `page` posts a page: a live view, tracker or form, in a bucket (`bucketId`) or to the people it is for (`to`); `replaces` posts a new version. `page_guide` stays the read-only how-to.
+- `bucket_send` and `message_send` no longer take `page`, `pageName` or `forms`. Post a page with `page`. `formEntry` (answering a page's form) stays on both.
+- `task_create` children take `agreementId` as optional, like the task itself. The tool text says who can be given a task without one.
+- `task_pass_on` says a task under no agreement goes to a teammate or an agent you run.
+- `AssistantConnectionClient.roster()` returns the connection's workspaces and the person it is for.
+
 ## 0.42.20
 
 - `access_request` takes its `scopeKind` list from `@ziggs-ai/contracts` `ACCESS_REQUEST_SCOPE_KINDS`, and passes `connectionTools` (a connection) and `spendingMaxAmount` (a wallet, hundredths of a point) through.

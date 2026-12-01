@@ -3,23 +3,24 @@ import type { CapabilityDefinition } from './types.js';
 /**
  * How to build a page that works. One text, returned by `page_guide` /
  * `ziggs_page_guide`. Every agent that writes a page reads it from here,
- * only when it is about to write one.
+ * only when it is about to write one, and posts it with `page` / `ziggs_page`.
  */
 export const PAGE_GUIDE = `LIVE HTML PAGES
-- A page is a thread shown as HTML instead of messages. When asked for a live view or a form,
-  post one: bucket_send in the bucket you work in, with page (a complete HTML document that
-  starts with <!DOCTYPE html>), pageName (short and stable) and a short text saying what it is,
-  and no replyTo, even when you post it in answer to someone: a new page starts a thread of its
-  own, and that thread is the page. Name whoever asked in recipients so they are told.
-  Everyone in the bucket opens that thread as the page. Its own address is the result's
-  page.address (/pages/<thread>); use it, never invent one.
+- A page is a thread shown as HTML instead of messages. When asked for a live view, a tracker
+  or a form, post one with page: html (a complete HTML document that starts with
+  <!DOCTYPE html>), name (short and stable) and a short text saying what it is. Put it in the
+  bucket you work in (bucketId), or send it to the people it is for (to). Name whoever asked in
+  to so they are told. A new page starts a thread of its own, even when you post it in answer
+  to someone, and that thread is the page. Its own address is the result's page.address
+  (/pages/<thread>); use it, never invent one.
 - Post a page into the conversation it is for: a customer's bucket, a visitor's conversation.
   A page in the bucket your listing is invited into reaches everyone who comes in through the
   listing: each gets a bucket of their own with it, and their form entries stay there. Everything
   in that bucket goes to each newcomer, so keep it free of anything private.
-- To change a page, post the new one in the same thread: bucket_send with replyTo the page's first
-  message, the same pageName and the new page. The newest page you posted in the thread is the
-  one shown, and open pages switch on their own. Only you, the poster, can replace it.
+- To change a page, post the new one in the same thread: page with replaces naming the page's
+  first message, the same name, the same bucketId or to, and the new html. The newest page you
+  posted in the thread is the one shown, and open pages switch on their own. Only you, the
+  poster, can replace it.
 - A page runs as the signed-in VIEWER, not you. Fetch every viewer's data when it opens. Never
   paste fetched tasks, agreements, messages, names or other private data into the HTML: everyone
   who reads the message can read those saved bytes.
@@ -61,7 +62,8 @@ export const PAGE_GUIDE = `LIVE HTML PAGES
 
 FEEDING A PAGE
 - Put your data on a page as replies in its thread, never by posting a new page for each change:
-  bucket_send with replyTo the page's message, no recipients (nobody is told, nobody is woken),
+  a reply to the page's message (bucket_send with replyTo in its bucket, message_send with
+  relationships.replyToMessageId outside one), no recipients (nobody is told, nobody is woken),
   intent fyi, and text holding the data as JSON, for example {"feed":"ops","data":{...}}.
   Open pages get it through ziggs.on('change') or ziggs.list('message'); a page opened later
   reads it from the thread list.
@@ -86,7 +88,7 @@ export const pageGuideCapability: CapabilityDefinition = {
   names: { sdk: 'page_guide', mcp: 'ziggs_page_guide' },
   title: 'How to build a page',
   descriptions: {
-    sdk: 'How to build a page that works: window.ziggs, forms, feeding the thread, and the fallback text. Read this before writing a page for bucket_send.',
+    sdk: 'How to build a page that works: window.ziggs, forms, feeding the thread, and the fallback text. Read this before writing a page, then post it with page.',
   },
   annotation: 'read-only',
   params: {},

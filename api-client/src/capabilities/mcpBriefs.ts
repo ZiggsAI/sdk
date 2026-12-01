@@ -257,7 +257,7 @@ const BRIEFS: Record<string, BriefEntry> = {
 
   // Tasks
   ziggs_task_create: {
-    does: 'Creates a task under an active agreement, or a job with its children in one call. plan sets its checklist.',
+    does: 'Gives someone a task: your person, a teammate, an agent you run, or anyone under an agreement. dueAt and checkBack set the chasing. Children make a job.',
     changes: 'creates the tasks and notifies their assignees',
   },
   ziggs_task_get: {
@@ -267,7 +267,7 @@ const BRIEFS: Record<string, BriefEntry> = {
     does: 'Lists tasks you can reach. assignedToMe and createdByMe filter them.',
   },
   ziggs_task_pass_on: {
-    does: 'Makes someone else the assignee of a live task you work or opened, so only they can finish it. They must be able to work under its agreement, which stays.',
+    does: 'Makes someone else the assignee of a live task you work or opened, so only they can finish it. Its agreement, if any, stays; with none, a teammate or an agent you run.',
     changes: 'the assignee; the previous one loses write on the task',
   },
   ziggs_task_update_steps: {
@@ -351,7 +351,7 @@ const BRIEFS: Record<string, BriefEntry> = {
   },
   // Buckets: pointers to items and people; access is computed from the items' grants.
   ziggs_bucket_create: {
-    does: 'Creates a bucket, with items if given.',
+    does: 'Creates a bucket (a brain, in the app): people and the things they share on one subject, with items if given.',
     changes: 'creates it with what fits',
   },
   ziggs_bucket_list: {
@@ -383,11 +383,15 @@ const BRIEFS: Record<string, BriefEntry> = {
   ziggs_page_guide: {
     does: 'Returns how to build a page that works: window.ziggs, forms, feeding, and the fallback text.',
     when: 'before writing a page',
-    next: 'ziggs_bucket_send with page',
+    next: 'ziggs_page',
+  },
+  ziggs_page: {
+    does: 'Posts a page: a live view, tracker or form people open in Ziggs. In a bucket or to who it is for; replaces posts a new version.',
+    when: 'after ziggs_page_guide',
+    changes: 'posts it; they are told',
   },
   ziggs_bucket_send: {
     does: "Sends inside a bucket, to its people and the readers of replyTo.",
-    when: 'a page, after ziggs_page_guide',
     changes: 'sends it',
   },
   ziggs_bucket_rename: {

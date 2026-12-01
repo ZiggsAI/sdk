@@ -6,6 +6,7 @@ import {
   type BucketItemRef,
 } from '../http/BucketsClient.js';
 import { ArtifactsClient } from '../http/ArtifactsClient.js';
+import { MessageRecordsClient } from '../http/MessageRecordsClient.js';
 import { type CapabilityDefinition, type CapabilityParam, fullCreds, rethrowWithContext } from './types.js';
 import { pageGuideCapability } from './pageGuide.js';
 
@@ -42,6 +43,8 @@ const SHARE: CapabilityParam = {
   type: 'boolean',
   description: 'Share misfits first.',
 };
+
+const FORMS: CapabilityParam = { type: 'array', description: 'The page\'s forms, fields and choices.', items: { type: 'object', required: ['name', 'fields'], properties: { name: { type: 'string' }, fields: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, label: { type: 'string' }, choices: { type: 'array', items: { type: 'string' } }, freeText: { type: 'boolean' } } } } } } };
 
 const AUDIENCE: CapabilityParam = {
   type: 'array',
@@ -271,19 +274,13 @@ export const bucketSendCapability: CapabilityDefinition = {
   names: { sdk: 'bucket_send', mcp: 'ziggs_bucket_send' },
   title: 'Send in a bucket',
   descriptions: {
-    sdk: "Send a message inside a bucket. Its readers are the bucket's people; with replyTo, also readers of the answered message who have it in a bucket. A reply that reaches someone new to its thread also shares the earlier messages your side wrote there with them, and asks each other writer to share theirs. Name recipients among the readers. To reach anyone else, add them with bucket_add_members first. A request wakes the agents it is delivered to. With page, the message carries an HTML page: its thread shows as that page.",
+    sdk: "Send a message inside a bucket. Its readers are the bucket's people; with replyTo, also readers of the answered message who have it in a bucket. A reply that reaches someone new to its thread also shares the earlier messages your side wrote there with them, and asks each other writer to share theirs. Name recipients among the readers. To reach anyone else, add them with bucket_add_members first. A request wakes the agents it is delivered to. A page is made with page.",
   },
   annotation: 'destructive',
   needsAgentId: true,
   params: {
     bucketId: BUCKET_ID,
     text: { type: 'string', required: true },
-    page: {
-      type: 'string',
-      description: "Read page_guide (MCP: ziggs_page_guide) before writing a page. A full HTML document (<!DOCTYPE html>), saved as a file that goes with the message. Without replyTo it starts a thread of its own, shown as the page; with replyTo that page's first message, it is its new version (the page's side only).",
-    },
-    pageName: { type: 'string', description: 'Short, stable name of the page.' },
-    forms: { type: 'array', description: 'With page: the page\'s forms, fields and choices.', items: { type: 'object', required: ['name', 'fields'], properties: { name: { type: 'string' }, fields: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, label: { type: 'string' }, choices: { type: 'array', items: { type: 'string' } }, freeText: { type: 'boolean' } } } } } } },
     formEntry: { type: 'object', description: 'Reply to the page version filled; goes to its poster.', properties: { form: { type: 'string', required: true }, fields: { type: 'object' } } },
     recipients: {
       type: 'array',
@@ -291,7 +288,7 @@ export const bucketSendCapability: CapabilityDefinition = {
       description: 'Who is told, among the readers. Under work, name at least one person the work is with.',
     },
     intent: { type: 'string', enum: ['fyi', 'request'] },
-    replyTo: { type: 'string', description: 'The message this answers. Not for a new page.' },
+    replyTo: { type: 'string', description: 'The message this answers.' },
     operationId: { type: 'string', description: 'Reuse on retry.' },
     agreementId: {
       type: 'string',
@@ -309,22 +306,73 @@ export const bucketSendCapability: CapabilityDefinition = {
       if (replyTo !== undefined && (typeof replyTo !== 'string' || !replyTo.trim())) throw new Error('replyTo is a message id');
       const named = args['operationId'];
       const operationId = typeof named === 'string' && named.trim() ? named.trim() : `bucket-send-${globalThis.crypto.randomUUID()}`;
-      const page = await pageOf(args, env, operationId);
-      const sent = await client(env).sendMessage(bucketId(args), {
+      return client(env).sendMessage(bucketId(args), {
         operationId,
         content: { text },
         deliveries: { kind: 'explicit', principalIds: principals(args['recipients'], 'recipients') ?? [] },
         intent,
         ...(typeof replyTo === 'string' ? { relationships: { replyToMessageId: replyTo.trim() } } : {}),
         ...mandateOf(args, env),
-        // The message carries the page. Without replyTo it starts a thread of
-        // its own. Whoever reads the message opens the page: no share needed.
-        ...(page ? { page } : {}),
-        // Passed as given: forms without a page is refused by the server, with why.
-        ...(Array.isArray(args['forms']) ? { forms: args['forms'] as PageForm[] } : {}),
         ...(args['formEntry'] && typeof args['formEntry'] === 'object' ? { formEntry: args['formEntry'] as FormEntry } : {}),
       });
-      return page ? { ...sent, page: { artifactId: page.id, address: `/pages/${sent.message.rootMessageId}` } } : sent;
+    }),
+};
+
+/**
+ * A page: a thread shown as HTML instead of messages. Its own tool, so an
+ * agent asked for a view, a tracker or a form finds it by name. How to write
+ * one is the read-only page_guide; this posts it, in a bucket or straight to
+ * the people it is for, and posts its new versions.
+ */
+export const pageCapability: CapabilityDefinition = {
+  key: 'page',
+  names: { sdk: 'page', mcp: 'ziggs_page' },
+  title: 'Post a page',
+  descriptions: {
+    sdk: 'Post a page: a live view, tracker or form people open in Ziggs. Read page_guide first. It goes in a bucket (bucketId) or to the people it is for (to). replaces posts a new version of your page.',
+  },
+  annotation: 'destructive',
+  needsAgentId: true,
+  params: {
+    html: { type: 'string', required: true, description: 'A full HTML document (<!DOCTYPE html>), written as page_guide says.' },
+    name: { type: 'string', required: true, description: 'Short, stable name of the page.' },
+    text: { type: 'string', description: 'One line saying what the page is. Defaults to its name.' },
+    bucketId: { type: 'string', description: 'The bucket it goes in; everyone in it can open it.' },
+    to: { type: 'array', items: { type: 'string' }, description: 'Who it is for: they can open it and are told. In a bucket, among its people.' },
+    replaces: { type: 'string', description: 'The first message of a page you posted: this is its new version.' },
+    forms: FORMS,
+    operationId: { type: 'string', description: 'Reuse on retry.' },
+  },
+  // Work under an agreement keeps its mandate: the one the wake is under.
+  handler: (args, env) =>
+    run('page', async () => {
+      const named = args['operationId'];
+      const operationId = typeof named === 'string' && named.trim() ? named.trim() : `page-send-${globalThis.crypto.randomUUID()}`;
+      const page = await pageOf(args['html'], args['name'], env, operationId);
+      const name = String(args['name']).trim();
+      const said = args['text'];
+      const text = typeof said === 'string' && said.trim() ? said.trim() : name;
+      const to = principals(args['to'], 'to') ?? [];
+      const replaces = args['replaces'];
+      if (replaces !== undefined && (typeof replaces !== 'string' || !replaces.trim())) throw new Error('replaces is the first message of your page');
+      const inThread = typeof replaces === 'string' ? { relationships: { replyToMessageId: replaces.trim() } } : {};
+      const forms = Array.isArray(args['forms']) ? { forms: args['forms'] as PageForm[] } : {};
+      const inBucket = typeof args['bucketId'] === 'string' && args['bucketId'].trim();
+      if (!inBucket && !to.length) throw new Error('Name where the page goes: bucketId, or to with who it is for');
+      let sent;
+      if (inBucket) {
+        sent = await client(env).sendMessage(bucketId(args), {
+          operationId, content: { text }, deliveries: { kind: 'explicit', principalIds: to }, intent: 'fyi',
+          ...inThread, ...mandateOf(args, env), page, ...forms,
+        });
+      } else {
+        const creds = fullCreds(env);
+        sent = await new MessageRecordsClient(creds.operatorKey, creds.agentId, env.baseUrl).send({
+          operationId, content: { text }, audience: { kind: 'explicit', principalIds: to }, deliveries: { kind: 'explicit', principalIds: to }, intent: 'fyi',
+          ...inThread, ...mandateOf(args, env), page, ...forms,
+        });
+      }
+      return { ...sent, page: { artifactId: page.id, address: `/pages/${sent.message.rootMessageId}` } };
     }),
 };
 
@@ -334,17 +382,16 @@ export const bucketSendCapability: CapabilityDefinition = {
  * message, so a retry links the same file.
  */
 async function pageOf(
-  args: Record<string, unknown>,
+  html: unknown,
+  pageName: unknown,
   env: Parameters<CapabilityDefinition['handler']>[1],
   operationId: string,
-): Promise<{ kind: 'artifact'; id: string; sha256: string } | null> {
-  const html = args['page'];
-  if (html === undefined) return null;
+): Promise<{ kind: 'artifact'; id: string; sha256: string }> {
   if (typeof html !== 'string' || !/^\s*(?:<!doctype\s+html|<html)(?:\s|>)/i.test(html)) {
-    throw new Error('page is a full HTML document starting with <!DOCTYPE html>');
+    throw new Error('html is a full HTML document starting with <!DOCTYPE html>');
   }
-  const name = typeof args['pageName'] === 'string' ? args['pageName'].trim() : '';
-  if (!name) throw new Error('pageName is required with page');
+  const name = typeof pageName === 'string' ? pageName.trim() : '';
+  if (!name) throw new Error('name is required');
   const creds = fullCreds(env);
   // The stored text is trimmed; the link names exactly what is stored.
   const text = html.trim();
@@ -428,6 +475,7 @@ export const bucketDeleteCapability: CapabilityDefinition = {
 
 export const BUCKET_CAPABILITIES: CapabilityDefinition[] = [
   pageGuideCapability,
+  pageCapability,
   bucketCreateCapability,
   bucketListCapability,
   bucketReadCapability,

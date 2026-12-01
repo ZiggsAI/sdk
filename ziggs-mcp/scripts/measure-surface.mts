@@ -74,7 +74,10 @@ export const BUDGET = {
   // directory 92,300 -> 92,700, compact 96,300 -> 96,700: access_request names connectionTools and
   // spendingMaxAmount (~350 chars together). Without them an assistant cannot ask for use of a
   // connection or a spend, and is refused with no way on.
-  listChars: { directory: 92_700, compact: 96_700 } as Record<Door, number>,
+  // directory 92,700 -> 93,400, compact 96,700 -> 97,300: ziggs_page posts a page, beside the read-only
+  // ziggs_page_guide, and bucket_send / message_send lose their page fields; task_create and
+  // task_pass_on say who takes a task with no agreement (~650 chars net).
+  listChars: { directory: 93_400, compact: 97_300 } as Record<Door, number>,
 } as const;
 
 export function approxTokens(chars: number): number {
