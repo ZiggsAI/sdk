@@ -72,8 +72,13 @@ export class AssistantConnectionClient {
 
   /** Read existing enabled assistant hires. Provisioning is an explicit sync action. */
   async workspaces(): Promise<AssistantWorkspace[]> {
-    return (await this.request<{ workspaces: AssistantWorkspace[] }>('workspaces'))
-      .workspaces;
+    return (await this.roster()).workspaces;
+  }
+
+  /** The workspaces, and the person the connection's assistant is for (null from a server that does not say). */
+  async roster(): Promise<{ person: { id: string } | null; workspaces: AssistantWorkspace[] }> {
+    const read = await this.request<{ person?: { id: string }; workspaces: AssistantWorkspace[] }>('workspaces');
+    return { person: read.person?.id ? { id: read.person.id } : null, workspaces: read.workspaces };
   }
 
   /** Which of the connection's assistants is on an existing thing. */

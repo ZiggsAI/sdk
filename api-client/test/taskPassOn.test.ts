@@ -44,7 +44,7 @@ test('the tool says what it does, who may call it and who it can go to', () => {
   assert.equal(passTaskOnCapability.annotation, 'destructive');
   assert.match(text, /only they can finish it/);
   assert.match(text, /a task you work or one you opened/);
-  assert.match(text, /must be able to work under the task's agreement/);
+  assert.match(text, /Under an agreement, the new assignee must be able to work under it/);
   assert.deepEqual(
     Object.entries(passTaskOnCapability.params).filter(([, p]) => p.required).map(([k]) => k),
     ['taskId', 'assigneeId'],

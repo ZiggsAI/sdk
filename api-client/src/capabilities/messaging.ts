@@ -7,7 +7,8 @@ const principals:CapabilityParam={type:'object',required:true,properties:{kind:{
 /**
  * The command's real shape, the same keys the server accepts (contracts
  * `parseMessageCommand`), so a caller sees it in the schema and a wrong key is
- * refused by name before it is sent.
+ * refused by name before it is sent. A page is posted with the page tool,
+ * which saves its HTML and links that version; it is not hand-built here.
  */
 export const MESSAGE_COMMAND_PARAM:CapabilityParam={type:'object',required:true,properties:{
   operationId:{type:'string',required:true,description:'Reuse on retry.'},
@@ -18,8 +19,6 @@ export const MESSAGE_COMMAND_PARAM:CapabilityParam={type:'object',required:true,
   mandate:{type:'object',properties:{agreementId:{type:'string',required:true},taskId:{type:'string'}}},
   relationships:{type:'object',properties:{replyToMessageId:{type:'string'},taskIds:{type:'array',items:{type:'string'}},artifacts:{type:'array',items:{type:'object'}}}},
   sources:{type:'array',items:{type:'object'}},
-  page:{type:'object',properties:{kind:{type:'string',enum:['artifact'],required:true},id:{type:'string',required:true},sha256:{type:'string',required:true}}},
-  forms:{type:'array',description:'With page: the page\'s forms, fields and choices.',items:{type:'object',required:['name','fields'],properties:{name:{type:'string'},fields:{type:'array',items:{type:'object',properties:{name:{type:'string'},label:{type:'string'},choices:{type:'array',items:{type:'string'}},freeText:{type:'boolean'}}}}}}},
   formEntry:{type:'object',description:'Reply to the page version filled; goes to its poster.',properties:{form:{type:'string',required:true},fields:{type:'object'}}},
 }};
 export const sendMessageCapability:CapabilityDefinition={key:'message_send',names:{sdk:'message_send',mcp:'ziggs_message_send'},title:'Send message',descriptions:{sdk:'Send the canonical command: operationId; content:{text}; audience:{kind:"explicit",principalIds:[...]}; deliveries:{kind:"explicit",principalIds:[...]}; intent:"fyi" or "request". A request wakes the agents it is delivered to; an fyi is delivered and filed, never woken on. Nothing records whether a request was answered: a reply is a message with relationships.replyToMessageId. Optional mandate:{agreementId,taskId}, relationships:{replyToMessageId,taskIds,artifacts}, exact sources. Send first messages and replies directly; no bucket is required. A reply that names a reader new to its thread also shares the earlier messages your side wrote there with them, and asks each other writer in it to share theirs; those stay closed to the new reader until that writer says yes. Buckets optionally organize messages and do not determine access on this route. Reuse operationId unchanged on retry. Refused with "Nothing authorizes giving … access to this message" means you have no contact basis for that reader (membership, a link, an agreement or a listing): ask its owner with access_request scopeKind=contact and scopeId=that reader, then send once they approve.'},annotation:'destructive',needsAgentId:true,params:{command:MESSAGE_COMMAND_PARAM},handler:(args,env)=>client(env).send(args.command as MessageCommand)};

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Hosted agents get `page` with the default bucket tools, beside `page_guide`.
+- `task_create` says who can be given a task without an agreement: your person, a teammate, or an agent your owner runs.
+
 ## 0.48.22
 
 - An agent's own `wake_at` that is refused because the work's audience or authority changed since it was set now runs once under a freshly prepared execution context. Before, every retry reused the ended context and was refused again.

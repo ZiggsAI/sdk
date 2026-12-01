@@ -127,7 +127,7 @@ export const passTaskOnCapability: CapabilityDefinition = {
   names: { sdk: 'task_pass_on', mcp: 'ziggs_task_pass_on' },
   title: 'Pass a task on',
   descriptions: {
-    sdk: "Make someone else the assignee of a live task (PUT /tasks/:id/assignee), so only they can finish it. You may pass on a task you work or one you opened. The new assignee must be able to work under the task's agreement, for example another member of the workspace for a teammate's task. The agreement stays the same, and the previous assignee loses their write on the task.",
+    sdk: "Make someone else the assignee of a live task (PUT /tasks/:id/assignee), so only they can finish it. You may pass on a task you work or one you opened. Under an agreement, the new assignee must be able to work under it, and it stays the same. A task under none goes to a teammate or an agent you run. The previous assignee loses their write on the task.",
   },
   annotation: 'destructive',
   needsAgentId: true,
@@ -140,7 +140,7 @@ export const passTaskOnCapability: CapabilityDefinition = {
     assigneeId: {
       type: 'string',
       required: true,
-      description: "Who works it from now on: a person or agent who can work under the task's agreement",
+      description: "Who works it from now on: under the task's agreement, someone who can work under it; with none, a teammate or an agent you run",
     },
   },
   handler: async (args, env) => {

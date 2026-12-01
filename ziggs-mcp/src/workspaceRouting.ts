@@ -126,6 +126,8 @@ export class WorkspaceRouter {
   readonly creds: Creds;
   private readonly client: AssistantConnectionClient;
   private roster: { readAt: number; list: AssistantWorkspace[] } | null = null;
+  /** Who the assistant is for, as the roster read last said. */
+  private person: { id: string } | null = null;
 
   constructor(base: Creds, private enabled = true, private directory = false) {
     this.client = new AssistantConnectionClient(base);
@@ -148,9 +150,24 @@ export class WorkspaceRouter {
     if (!fresh && this.roster && Date.now() - this.roster.readAt < WORKSPACES_TTL_MS) {
       return this.roster.list;
     }
-    const list = await this.client.workspaces();
+    const { person, workspaces: list } = await this.client.roster();
+    this.learnPerson(person);
     this.remember(list);
     return list;
+  }
+
+  /**
+   * The person this assistant is for, named the way the operator-key door
+   * names it, so a task or a page for them has an id to go to.
+   */
+  private representedPerson(): { representedPerson?: { id: string; kind: 'user' } } {
+    return this.person ? { representedPerson: { id: this.person.id, kind: 'user' } } : {};
+  }
+
+  /** The roster, inbox and peek reads each say who the connection is for. */
+  private learnPerson(person: unknown): void {
+    const id = (person as { id?: unknown } | null | undefined)?.id;
+    if (typeof id === 'string' && id) this.person = { id };
   }
 
   private remember(list: AssistantWorkspace[]): void {
@@ -293,7 +310,8 @@ export class WorkspaceRouter {
         });
       }
       if (name === 'ziggs_workspace_sync') {
-        const synced = await this.client.request<{ workspaces: AssistantWorkspace[] }>('workspaces/sync', {});
+        const synced = await this.client.request<{ person?: { id: string }; workspaces: AssistantWorkspace[] }>('workspaces/sync', {});
+        this.learnPerson(synced.person);
         this.remember(synced.workspaces);
         return result(synced);
       }
@@ -301,6 +319,7 @@ export class WorkspaceRouter {
         const inbox = await this.client.inbox(0, false);
         const workspaces = inbox.workspaces as AssistantWorkspace[] | undefined;
         if (Array.isArray(workspaces)) this.remember(workspaces);
+        this.learnPerson(inbox.person);
         const deliveryCount = Array.isArray(inbox.deliveries) ? inbox.deliveries.length : 0;
         return compactTextResult({ claimed: true, deliveryCount });
       }
@@ -308,6 +327,7 @@ export class WorkspaceRouter {
         const inbox = await this.client.inbox(Number(args.waitSeconds ?? 0), this.directory && name === 'ziggs_inbox');
         const workspaces = inbox.workspaces as AssistantWorkspace[] | undefined;
         if (Array.isArray(workspaces)) this.remember(workspaces);
+        this.learnPerson(inbox.person);
         const self = { agentId: '', agentIds: inbox.agentIds as string[] };
         const news = formatInboxToolResult(
           inbox as unknown as InboxEnvelope,
@@ -336,7 +356,7 @@ export class WorkspaceRouter {
           ...pending,
           ...(args.waitSeconds == null ? { rules: sessionRules('directory') } : {}),
           ...(note && typeof pending.notice === 'string' ? { notice: `${pending.notice} ${note}` } : {}),
-          session: { workspaces },
+          session: { ...this.representedPerson(), workspaces },
           instruction: `deliveries.forYou is your work; deliveries.forYourPerson is for your person to see. ${ASK_YOUR_HUMAN}`,
         }, { agentIds: self.agentIds ?? [] });
       }
@@ -345,6 +365,7 @@ export class WorkspaceRouter {
         const inbox = await this.client.inbox(0, true);
         const workspaces = inbox.workspaces as AssistantWorkspace[] | undefined;
         if (Array.isArray(workspaces)) this.remember(workspaces);
+        this.learnPerson(inbox.person);
         return inboxCardResult(
           formatPendingDecisionsPayload(inbox as unknown as InboxEnvelope, resolveWebAppOrigin(), {
             withSessionCard: true,
@@ -361,10 +382,12 @@ export class WorkspaceRouter {
         }));
       }
       if (name === 'ziggs_inbox_peek') {
-        return result(await this.client.request(`inbox/peek?wait=${Number(args.waitSeconds ?? 0)}`));
+        const { person, ...peek } = await this.client.request<Record<string, unknown>>(`inbox/peek?wait=${Number(args.waitSeconds ?? 0)}`);
+        this.learnPerson(person);
+        return result({ ...this.representedPerson(), ...peek });
       }
       const workspaces = await this.workspaces(true);
-      if (name === 'ziggs_auth_status') return result({ ok: true, workspaces });
+      if (name === 'ziggs_auth_status') return result({ ok: true, ...this.representedPerson(), workspaces });
       return result({ count: workspaces.length, orgs: workspaces });
     } catch (error) {
       if (

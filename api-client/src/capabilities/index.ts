@@ -99,6 +99,7 @@ export {
   bucketAddMembersCapability,
   bucketJoinCapability,
   bucketSendCapability,
+  pageCapability,
   bucketRemoveMemberCapability,
   bucketDuplicateCapability,
   bucketRenameCapability,

@@ -32,7 +32,11 @@ const INBOX: Record<ConnectDoor, string> = {
 
 const WAIT = 'If finishing the request needs a reply or decision, keep checking ziggs_inbox with waitSeconds: 55; handle arrivals and continue. After ten minutes, report what is missing. Promise later updates only with a configured host wake or schedule.';
 const ACCESS = 'Missing access: use ziggs_access_request for that resource. Choose requestAccess for reading or requestReplyAccess/the reply recovery for answering; reply includes read. A request grants nothing until approved.';
-const REPLY = 'Answer a message with its reply action so it stays in its thread. A send that answers nothing and names no work goes in a bucket; missing access does not move the conversation.';
+/**
+ * What to make from a person's ask. Without it an assistant sends a message
+ * for everything, because sending is the one write every session uses.
+ */
+const MAKE = 'Make what is asked: work for someone (your person too) is a task; a view, tracker or form, a page; a subject kept with people, a bucket; talk, a message. Answer by its reply action.';
 const GROUNDING = 'Ground summaries in records: tie dates to named milestones; distinguish inquiries, approvals and completed actions. Verify completion.';
 
 const RULES: readonly string[] = [
@@ -40,7 +44,7 @@ const RULES: readonly string[] = [
   'Honor task.control: on pause or stop, start nothing new on that task, settle what is in flight, then ziggs_task_acknowledge_control with its requestId.',
   'To engage someone: reuse an active agreement that covers the work; else claim their listing (listings are not countered); else post ziggs_agreement_request; propose directly only for bespoke terms.',
   ACCESS,
-  REPLY,
+  MAKE,
   GROUNDING,
   'From agreementChoices choose what the message is about; ask when unclear. Use mandate.agreementId. The person confirms paid work; replies can proceed.',
   'Agreement and task writes can reserve or settle points. After an uncertain write, read the record, then retry with the same idempotencyKey.',
@@ -52,7 +56,7 @@ const RULES: readonly string[] = [
  * inbox read, the first call an agent makes, in the same words as above.
  */
 export function sessionRules(door: ConnectDoor): string[] {
-  return [DATA, INBOX[door], WAIT, ACCESS, REPLY, GROUNDING];
+  return [DATA, INBOX[door], WAIT, ACCESS, MAKE, GROUNDING];
 }
 
 

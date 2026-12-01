@@ -154,7 +154,8 @@ export type PlanReviewTiming = 'with_proposal' | 'before_execution';
  */
 export interface CreateTaskChildData {
   name: string;
-  agreementId: string;
+  /** The agreement it is done under. Left out, it goes to `assigneeId` the way a single task with none does. */
+  agreementId?: string;
   description: string;
   title?: string;
   assigneeId?: string;

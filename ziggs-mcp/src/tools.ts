@@ -1293,7 +1293,7 @@ registerStrictTool(
         .string()
         .optional()
         .describe(
-          'Agent or user to assign it to; under an agreement they must hold a grant on it.',
+          'The assignee: your person, a teammate, an agent you run, or under agreementId anyone it lets you give work. Required without agreementId.',
         ),
       inputArtifactIds: z
         .array(z.string())
@@ -1317,7 +1317,7 @@ registerStrictTool(
         .array(
           z.object({
             name: z.string().min(1).max(200),
-            agreementId: z.string(),
+            agreementId: z.string().optional(),
             description: z.string().min(1),
             title: z.string().max(80).optional(),
             assigneeId: z.string().optional(),

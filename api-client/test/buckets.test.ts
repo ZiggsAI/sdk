@@ -14,6 +14,7 @@ import {
   bucketSendCapability,
   bucketReadCapability,
   bucketRemoveMemberCapability,
+  pageCapability,
 } from '../src/capabilities/buckets.js';
 import { mcpDescription } from '../src/capabilities/mcpBriefs.js';
 import { describeOperationError } from '../src/shared/operationError.js';
@@ -170,11 +171,11 @@ describe('bucket tools', () => {
     await assert.rejects(bucketSendCapability.handler({ bucketId: 'bkt_1', text: ' ' }, env), /text is required/);
   });
 
-  it('sends a page: saves the HTML and links that exact version, with no share', async () => {
+  it('posts a page in a bucket: saves the HTML and links that exact version, with no share', async () => {
     const calls = record({ artifactId: 'art_page', outcome: 'created', message: { messageId: 'msg_2', rootMessageId: 'msg_1' } });
     const html = '<!DOCTYPE html><html><body>Orders</body></html>';
-    const sent = await bucketSendCapability.handler(
-      { bucketId: 'bkt_1', text: 'Your order form', page: `  ${html}\n`, pageName: 'Orders', replyTo: 'msg_1', operationId: 'op-2' },
+    const sent = await pageCapability.handler(
+      { bucketId: 'bkt_1', text: 'Your order form', html: `  ${html}\n`, name: 'Orders', to: ['ben'], replaces: 'msg_1', operationId: 'op-2' },
       env,
     ) as { page?: { artifactId: string; address: string } };
     assert.match(calls[0]?.url ?? '', /\/artifacts$/);
@@ -183,13 +184,44 @@ describe('bucket tools', () => {
     });
     const { createHash } = await import('node:crypto');
     assert.match(calls[1]?.url ?? '', /\/buckets\/bkt_1\/send$/);
-    assert.deepEqual((calls[1]?.body as Record<string, unknown>)['relationships'], { replyToMessageId: 'msg_1' });
-    assert.deepEqual((calls[1]?.body as Record<string, unknown>)['page'], {
+    const body = calls[1]?.body as Record<string, unknown>;
+    assert.deepEqual(body['relationships'], { replyToMessageId: 'msg_1' });
+    assert.deepEqual(body['deliveries'], { kind: 'explicit', principalIds: ['ben'] });
+    assert.equal(body['intent'], 'fyi');
+    assert.deepEqual(body['page'], {
       kind: 'artifact', id: 'art_page', sha256: createHash('sha256').update(html).digest('hex'),
     });
     assert.deepEqual(sent.page, { artifactId: 'art_page', address: '/pages/msg_1' });
-    await assert.rejects(bucketSendCapability.handler({ bucketId: 'bkt_1', text: 'x', page: '<p>hi</p>', pageName: 'P' }, env), /full HTML document/);
-    await assert.rejects(bucketSendCapability.handler({ bucketId: 'bkt_1', text: 'x', page: html }, env), /pageName is required/);
+  });
+
+  it('posts a page to the people it is for, with no bucket', async () => {
+    const calls = record({
+      artifactId: 'art_page', outcome: 'created',
+      message: { messageId: 'msg_5', rootMessageId: 'msg_5', content: { text: 'Repairs' }, recipients: ['ana'], intent: 'fyi' },
+    });
+    const html = '<!DOCTYPE html><html><body>Repairs</body></html>';
+    const sent = await pageCapability.handler({ html, name: 'Repairs', to: ['ana'] }, env) as { page?: { address: string } };
+    assert.match(calls[1]?.url ?? '', /\/messaging\/messages$/);
+    const body = calls[1]?.body as Record<string, unknown>;
+    assert.deepEqual(body['content'], { text: 'Repairs' });
+    assert.deepEqual(body['audience'], { kind: 'explicit', principalIds: ['ana'] });
+    assert.deepEqual(body['deliveries'], { kind: 'explicit', principalIds: ['ana'] });
+    assert.equal((body['page'] as { id: string }).id, 'art_page');
+    assert.equal(sent.page?.address, '/pages/msg_5');
+  });
+
+  it('refuses a page that is not a whole document, has no name, or goes nowhere', async () => {
+    record({ artifactId: 'art_page' });
+    const html = '<!DOCTYPE html><html></html>';
+    await assert.rejects(pageCapability.handler({ bucketId: 'bkt_1', html: '<p>hi</p>', name: 'P' }, env), /full HTML document/);
+    await assert.rejects(pageCapability.handler({ bucketId: 'bkt_1', html }, env), /name is required/);
+    await assert.rejects(pageCapability.handler({ html, name: 'P' }, env), /bucketId, or to/);
+  });
+
+  it('bucket_send carries no page: a page is posted with page', () => {
+    assert.ok(!('page' in bucketSendCapability.params));
+    assert.ok(!('pageName' in bucketSendCapability.params));
+    assert.ok(!('forms' in bucketSendCapability.params));
   });
 
   it('keeps the work a send is under: named, else the agreement the wake is under', async () => {
