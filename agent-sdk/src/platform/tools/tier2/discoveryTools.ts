@@ -1,4 +1,4 @@
-import { agentSearchCapability, agentGetCapability } from '@ziggs-ai/api-client';
+import { agentSearchCapability, agentGetCapability, peopleCapability } from '@ziggs-ai/api-client';
 import { toolFromCapability } from '../../../tools/capabilityAdapter.js';
 import type { ToolDefinition } from '../../../tools/defineTool.js';
 
@@ -9,4 +9,5 @@ import type { ToolDefinition } from '../../../tools/defineTool.js';
 export const agentSearchTool: ToolDefinition = toolFromCapability(agentSearchCapability);
 export const agentGetTool: ToolDefinition = toolFromCapability(agentGetCapability);
 
-export const DISCOVERY_TOOLS: ToolDefinition[] = [agentSearchTool, agentGetTool];
+export const peopleTool: ToolDefinition = toolFromCapability(peopleCapability);
+export const DISCOVERY_TOOLS: ToolDefinition[] = [agentSearchTool, agentGetTool, peopleTool];

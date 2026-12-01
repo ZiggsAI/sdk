@@ -114,9 +114,39 @@ export const agentGetCapability: CapabilityDefinition = {
   },
 };
 
+/**
+ * Teammates by name. A person asks for "Ana", never for an id; without this
+ * an assistant had no way from the name to the id a task or a message needs,
+ * and asked its person for the id instead. The same match agent_search makes
+ * for teammates, on its own tool so it is found by what it does.
+ */
+export const peopleCapability: CapabilityDefinition = {
+  key: 'people',
+  names: { sdk: 'people', mcp: 'ziggs_people' },
+  title: 'Find people',
+  descriptions: {
+    sdk: 'Finds teammates in your workspace by name, with the id a task or a message needs. Your own person is not listed: the session read names them.',
+  },
+  annotation: 'read-only',
+  params: {
+    name: { type: 'string', required: true, description: 'All or part of their name.' },
+  },
+  needsAgentId: true,
+  handler: async (args, env) => {
+    const name = typeof args['name'] === 'string' ? args['name'].trim() : '';
+    if (!name) throw new Error('name is required');
+    const creds = fullCreds(env);
+    const result = await new AgentSearchClient(creds.operatorKey, creds.agentId).searchAgents(name, { limit: 1 });
+    if (!result.success) throw new Error(result.error ?? result.message ?? 'search failed');
+    const people = (result.people ?? []).map((p) => ({ id: p.userId, name: p.displayName }));
+    return people.length ? { people } : { people, note: `No teammate's name matches "${name}".` };
+  },
+};
+
 export const DISCOVERY_CAPABILITIES: CapabilityDefinition[] = [
   agentSearchCapability,
   agentGetCapability,
+  peopleCapability,
 ];
 
 function withHire(

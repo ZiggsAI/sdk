@@ -153,6 +153,7 @@ const PARITY_TABLE: ParityRow[] = [
 
   // ── Discovery rail ────────────────────────────────────────────────────────
   { capability: 'search agents', sdk: 'agent_search', mcp: 'ziggs_agent_search' },
+  { capability: 'find people by name', sdk: 'people', mcp: 'ziggs_people' },
   { capability: 'fetch one agent by id', sdk: 'agent_get', mcp: 'ziggs_agent_get' },
 
   // ── Chat rail ─────────────────────────────────────────────────────────────

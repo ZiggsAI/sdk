@@ -77,7 +77,10 @@ export const BUDGET = {
   // directory 92,700 -> 93,400, compact 96,700 -> 97,300: ziggs_page posts a page, beside the read-only
   // ziggs_page_guide, and bucket_send / message_send lose their page fields; task_create and
   // task_pass_on say who takes a task with no agreement (~650 chars net).
-  listChars: { directory: 93_400, compact: 97_300 } as Record<Door, number>,
+  // directory 93,400 -> 94,000, compact 97,300 -> 97,800: ziggs_people finds teammates by name (~550
+  // chars). Without it an assistant told "ask Ana" had no way from the name to an id, and asked its person
+  // for one.
+  listChars: { directory: 94_000, compact: 97_800 } as Record<Door, number>,
 } as const;
 
 export function approxTokens(chars: number): number {

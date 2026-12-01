@@ -131,6 +131,7 @@ export {
   DISCOVERY_CAPABILITIES,
   agentSearchCapability,
   agentGetCapability,
+  peopleCapability,
 } from './discovery.js';
 export {
   ARTIFACT_CAPABILITIES,
