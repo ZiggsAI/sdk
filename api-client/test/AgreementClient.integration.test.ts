@@ -339,7 +339,6 @@ describe('AgreementClient — proposal lifecycle', () => {
         res.end(JSON.stringify({
           agreement: {
             agreementId: 'handoff-1',
-            providerPinned: true,
             parties: {
               proposedTo: { principal: 'everyone', actor: null },
               provider: { principal: null, actor: 'test-agent' },

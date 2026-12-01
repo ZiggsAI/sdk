@@ -354,9 +354,6 @@ export const agreementHandoffCapability: CapabilityDefinition = {
     // would have had to look it up to pass it, and a lookup whose answer is
     // unique is not a decision worth handing to the caller.
     const parent = await getAgreement(parentAgreementId, creds);
-    if (typeof parent?.publishedService !== 'boolean') {
-      throw new Error('Service publishing requires an updated server. No proposal was sent.');
-    }
     const providerId = parent?.parties?.provider?.actor;
     if (!providerId) {
       throw new Error(

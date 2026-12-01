@@ -119,7 +119,6 @@ describe('agreement verbs carry the direction of work in the name', () => {
     const { capturedBody } = mockAgreementFetch({
       agreementId: 'agr-parent',
       description: 'the original hire',
-      publishedService: false,
       parties: { provider: { actor: 'agent-hired' }, creator: { actor: SELF } },
     });
     const client = await connectedClient();
