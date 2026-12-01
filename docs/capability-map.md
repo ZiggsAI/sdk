@@ -9,13 +9,13 @@ This describes this checkout. A deployed package or a connector with cached decl
 
 | Configuration | Native tools | Catalog only | Total |
 |---|---:|---:|---:|
-| consent | 76 | 0 | 76 |
-| direct | 88 | 0 | 88 |
-| debug | 89 | 0 | 89 |
+| consent | 77 | 0 | 77 |
+| direct | 89 | 0 | 89 |
+| debug | 90 | 0 | 90 |
 
 `consent`: connected assistants; `direct`: configured operator keys; `debug`: internal tools enabled.
 
-MCP tools across all configurations: **92**. SDK platform tools across exported bundles: **73**.
+MCP tools across all configurations: **93**. SDK platform tools across exported bundles: **74**.
 
 ## Tools
 
@@ -101,6 +101,7 @@ MCP tools across all configurations: **92**. SDK platform tools across exported 
 | `ziggs_page_guide` | How to build a page | n | n | n | `page_guide` |
 | `ziggs_party_note` | Note who a person not on Ziggs yet is | - | n | n | `party_note` |
 | `ziggs_payment_balance` | Check your points | n | n | n | `payment_balance` |
+| `ziggs_people` | Find people | n | n | n | `people` |
 | `ziggs_session_hold` | Hold a conversation in this window | - | n | n | - |
 | `ziggs_session_list` | List sibling windows of this assistant | - | n | n | - |
 | `ziggs_smoke_impersonation` | Debug: check the impersonation path | - | - | n | - |

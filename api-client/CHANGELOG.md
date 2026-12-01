@@ -7,6 +7,7 @@
 - `task_create` children take `agreementId` as optional, like the task itself. The tool text says who can be given a task without one.
 - `task_pass_on` says a task under no agreement goes to a teammate or an agent you run.
 - `AssistantConnectionClient.roster()` returns the connection's workspaces and the person it is for.
+- `people` finds teammates by name, with the id a task or a message needs.
 
 ## 0.42.20
 
