@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.48.23
+
 - Hosted agents get `page` with the default bucket tools, beside `page_guide`.
 - `people` (discovery tools) finds teammates by name.
 - `task_create` says who can be given a task without an agreement: your person, a teammate, or an agent your owner runs.
