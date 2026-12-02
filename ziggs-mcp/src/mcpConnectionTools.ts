@@ -1,18 +1,16 @@
 import { assistantRequestHeaders, decodeOperatorKeyClaims } from '@ziggs-ai/api-client';
 /**
- * Call a brokered MCP connection from the ziggs-mcp surface.
- *
- * Same door the SDK's `mcp_tool_call` / `mcp_tools_list` use
- * (`POST /connections/:id/mcp`). `ziggs_connection_proxy` cannot: it resolves
- * a named REST connector from `connection.provider`, and MCP rows are
- * `provider: 'mcp'`.
+ * This surface's door to an app that is an MCP server, lent to
+ * ziggs_app_list and ziggs_app_call (`POST /connections/:id/mcp`). The
+ * gateway injects the owner's token upstream and checks the grant on every
+ * frame.
  */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import {
-  ConnectionsClient,
   getBackendUrl,
   type Creds,
+  type McpGatewayDoor,
 } from '@ziggs-ai/api-client';
 
 export function resolveMcpGatewayTarget(opts: {
@@ -38,53 +36,6 @@ export function resolveMcpGatewayTarget(opts: {
       'x-grant-id': opts.grantId,
     },
   };
-}
-
-export async function resolveMcpConnectionTarget(
-  creds: Creds,
-  connectionId?: string,
-  grantId?: string,
-): Promise<{ connectionId: string; grantId: string }> {
-  if (connectionId && grantId) return { connectionId, grantId };
-  if (!creds.operatorKey) throw new Error('operatorKey is required');
-  if (!creds.agentId && !decodeOperatorKeyClaims(creds.operatorKey)?.connectionClientId) throw new Error('agentId is required');
-
-  // The lane matters here too: since the grant list answers for the party the
-  // wake acts for, a lane-less list comes back spanning every customer this
-  // agent serves — and this is the path that PICKS one when the caller named
-  // no connection. baseUrl was missing as well, so it only ever worked
-  // against the default backend.
-  const groups = await new ConnectionsClient(
-    creds.operatorKey,
-    creds.agentId,
-    getBackendUrl(),
-  ).listForHolder();
-  const live = groups.filter((g) => (g.grants ?? []).length > 0);
-
-  if (live.length === 0) {
-    throw new Error(
-      'No live connection grant. Ask the connection owner to issue one for this agent, then retry.',
-    );
-  }
-  const chosen = connectionId
-    ? live.find((g) => g.connectionId === connectionId)
-    : live.length === 1
-      ? live[0]
-      : undefined;
-  if (!chosen) {
-    throw new Error(
-      `Name the connection to use — grants exist on ${live
-        .map((g) => g.connectionId)
-        .join(', ')}`,
-    );
-  }
-  const grant = grantId
-    ? (chosen.grants ?? []).find((g) => g.grantId === grantId)
-    : (chosen.grants ?? [])[0];
-  if (!grant) {
-    throw new Error(`No live grant on ${chosen.connectionId} for this agent`);
-  }
-  return { connectionId: chosen.connectionId, grantId: grant.grantId };
 }
 
 /** Test seam — production always uses the StreamableHTTP client below. */
@@ -129,4 +80,22 @@ export async function withMcpGatewayClient<T>(
     agentId: creds.agentId,
   });
   return gatewayRunner(target, run);
+}
+
+/** The gateway door for these creds. Nothing connects until it is used. */
+export function mcpGatewayDoor(creds: Creds): McpGatewayDoor {
+  return {
+    listTools: (connectionId, grantId) =>
+      withMcpGatewayClient(creds, connectionId, grantId, async (c) =>
+        ((await c.listTools()).tools ?? []).map((tool) => ({
+          name: tool.name,
+          description: tool.description ?? null,
+          inputSchema: tool.inputSchema ?? null,
+        })),
+      ),
+    callTool: (connectionId, grantId, name, args) =>
+      withMcpGatewayClient(creds, connectionId, grantId, (c) =>
+        c.callTool({ name, arguments: args }),
+      ),
+  };
 }

@@ -30,24 +30,19 @@ const names = (tools: unknown[]) =>
   tools.map((t) => toolName(t as never)).filter(Boolean) as string[];
 
 describe('a declared need produces its tools (ZIG-1391)', () => {
-  it('an MCP connection need yields the gateway tools and the grant lister', () => {
+  it('an MCP connection need yields the app list and the app call', () => {
     const got = names(toolsForNeeds([{ connection: 'mcp' }]));
-    assert.deepEqual(
-      [...got].sort(),
-      ['connection_list_grants', 'mcp_tool_call', 'mcp_tools_list'],
-    );
+    assert.deepEqual([...got].sort(), ['app_call', 'app_list']);
   });
 
-  it('a named connector need yields the proxy, not the MCP gateway', () => {
-    // connection_proxy resolves a NAMED connector; it refuses an MCP connection
-    // with "Unknown provider: mcp", which was the janitor's second wall.
+  it('a named connector need yields the same two tools: the app call routes by the app', () => {
     const got = names(toolsForNeeds([{ connection: 'github' }]));
-    assert.deepEqual([...got].sort(), ['connection_list_grants', 'connection_proxy']);
+    assert.deepEqual([...got].sort(), ['app_call', 'app_list']);
   });
 
-  it('seeing the grant rides every need — the first failure was an agent that held one and could not notice', () => {
+  it('seeing the app rides every need — the first failure was an agent that held one and could not notice', () => {
     for (const connection of ['mcp', 'github', 'jira']) {
-      assert.ok(names(toolsForNeeds([{ connection }])).includes('connection_list_grants'));
+      assert.ok(names(toolsForNeeds([{ connection }])).includes('app_list'));
     }
   });
 
@@ -67,8 +62,8 @@ describe('a declared need produces its tools (ZIG-1391)', () => {
       ...parked,
     });
     const got = names(config.tools);
-    assert.ok(got.includes('mcp_tool_call'), 'derived tool missing');
-    assert.ok(got.includes('connection_list_grants'), 'derived tool missing');
+    assert.ok(got.includes('app_call'), 'derived tool missing');
+    assert.ok(got.includes('app_list'), 'derived tool missing');
     assert.ok(got.includes('artifact_record'), 'authored tool dropped');
   });
 

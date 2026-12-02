@@ -51,9 +51,9 @@ test('directory credentials keep their permitted surface and separate read from 
   t.after(() => op.close());
   const names = op.list().map(r => r.name);
   assert.ok(names.includes('ziggs_inbox_claim'));
-  assert.ok(!names.includes('ziggs_connection_proxy'));
+  assert.ok(!names.includes('ziggs_app_call'));
   assert.equal((op.describe('ziggs_inbox').annotations as {readOnlyHint: boolean}).readOnlyHint, true);
-  await assert.rejects(op.call('ziggs_connection_proxy', {}), /unavailable/);
+  await assert.rejects(op.call('ziggs_app_call', {}), /unavailable/);
 });
 
 test('an API refusal is returned as an error, never a success or an automatic retry', async t => {

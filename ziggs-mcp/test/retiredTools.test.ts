@@ -16,6 +16,8 @@ import { RETIRED_TOOLS } from '../src/retiredTools.js';
 
 const compact = { catalog: true } as unknown as ZiggsMcpConfig;
 const directory = { directConnection: false } as unknown as ZiggsMcpConfig;
+/** A connection the caller configured with their own key: it adds the app call. */
+const operatorKey = { catalog: true, directConnection: true } as unknown as ZiggsMcpConfig;
 
 async function connect(cfg: ZiggsMcpConfig, clientName = 'retired-test') {
   const server = createZiggsMcpServer({ operatorKey: 'op', agentId: 'agent-1' } as unknown as Creds, cfg);
@@ -130,8 +132,8 @@ describe('the table of removed tools', () => {
     readFileSync(new URL('./registered-tools.snapshot.json', import.meta.url), 'utf8'),
   ) as string[];
 
-  it('never lists a removed name in tools/list, on either door', async () => {
-    for (const cfg of [compact, directory]) {
+  it('never lists a removed name in tools/list, on any door', async () => {
+    for (const cfg of [compact, directory, operatorKey]) {
       const client = await connect(cfg);
       const listed = (await client.listTools()).tools.map((t) => t.name);
       assert.deepEqual(listed.filter((n) => n in RETIRED_TOOLS), []);
@@ -149,7 +151,7 @@ describe('the table of removed tools', () => {
 
   it('has a row for every tool removed since the snapshot (add the row when you remove a tool)', async () => {
     const live = new Set<string>();
-    for (const cfg of [compact, directory]) {
+    for (const cfg of [compact, directory, operatorKey]) {
       const client = await connect(cfg);
       for (const t of (await client.listTools()).tools) live.add(t.name);
       await client.close();

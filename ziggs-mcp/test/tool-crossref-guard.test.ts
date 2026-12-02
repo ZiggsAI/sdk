@@ -11,7 +11,7 @@ import {
   DISCOVERY_TOOLS,
   MARKETPLACE_TOOLS,
   PAYMENT_TOOLS,
-  CONNECTION_TOOLS,
+  APP_TOOLS,
   CONTEXT_TOOLS,
   GRANTS_TOOLS,
   LINK_TOOLS,
@@ -26,7 +26,7 @@ import { surfaceTools } from './support/surface.js';
 /**
  * ZIG-1025 — descriptions can only reference tools that exist.
  *
- * Tool descriptions hand-type sibling tool names ("see ziggs_connection_list",
+ * Tool descriptions hand-type sibling tool names ("see ziggs_app_list",
  * "close the task with ziggs_task_set_result") across both surfaces, plus the
  * server instructions and the PROTOCOL const. Every rename can orphan one
  * silently — the agent gets told to call a tool that no longer exists. This
@@ -49,7 +49,7 @@ const SDK_BUNDLES: ReadonlyArray<ReadonlyArray<SdkTool>> = [
   DISCOVERY_TOOLS,
   MARKETPLACE_TOOLS,
   PAYMENT_TOOLS,
-  CONNECTION_TOOLS,
+  APP_TOOLS,
   CONTEXT_TOOLS,
   GRANTS_TOOLS,
   LINK_TOOLS,
@@ -66,6 +66,7 @@ const SDK_RAIL_PREFIXES = [
   'agent_',
   'chat_',
   'artifact_',
+  'app_',
   'connection_',
   'link_',
   'org_',
@@ -264,7 +265,7 @@ describe('description cross-reference guard (ZIG-1025)', () => {
   it('every ziggs_* token in the published skill is a tool that exists', async () => {
     // The skill ships inside the stdio package, so its reader is on a
     // connection they configured themselves — which is the surface that carries
-    // the named-connector proxy. Checking it against the listed surface would
+    // the app call. Checking it against the listed surface would
     // flag a tool the skill's actual audience can call.
     // ZIG-2116: the plugins ship it on the OAuth door too, so a name either
     // door registers is real.

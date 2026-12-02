@@ -103,7 +103,7 @@ describe('one directory contract for ChatGPT, Claude and Cursor', () => {
     const fetch = mock.method(globalThis, 'fetch', async () => { throw new Error('excluded tools must not reach HTTP'); });
     try {
       for (const name of ['ziggs_tools', 'ziggs_tool_read', 'ziggs_tool_write', 'ziggs_unreviewed',
-        'ziggs_connection_proxy', 'ziggs_connection_tools', 'ziggs_smoke_impersonation',
+        'ziggs_app_call', 'ziggs_connection_proxy', 'ziggs_connection_tools', 'ziggs_smoke_impersonation',
         'ziggs_payment_transfer', 'ziggs_payment_hold', 'ziggs_payment_release', 'ziggs_payment_create_intent']) {
         const r = await client.callTool({ name, arguments: { tool: 'ziggs_message_send', args: { addressId: 'room', text: 'send' } } });
         assert.equal(r.isError, true, name);

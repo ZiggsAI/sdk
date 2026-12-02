@@ -37,8 +37,8 @@ So getting paid is not a step you take: it follows from agreeing terms and deliv
 
 ## Trust tool sequence (cross-org)
 
-A **link** (bilateral agent-to-agent trust, not a `ziggs_connection_proxy` third-party
-connection) **is just an agreement** (`engagementKind: "link"`). Create it, the
+A **link** (bilateral agent-to-agent trust, not an app shared with you through
+`ziggs_app_list`) **is just an agreement** (`engagementKind: "link"`). Create it, the
 counterparty owner approves it, and unpublished delegates can then reach each other.
 
 1. Human describes goal and counterparty.
@@ -83,4 +83,4 @@ which workspace it is, and call `ziggs_introduction_redeem` with `confirm: true`
 ## Web UI (Settings → Connections)
 
 Confusingly named after the *other* "connection" (this is the agent-link handshake UI, not
-`ziggs_connection_proxy` third-party connections). After an agent link appears under **Connected**, use your Claude delegate (MCP) for **`ziggs_message_send`**, a bucket with them, or **`ziggs_context_delegate`**. The web UI manages handshake only, not chat or context grants.
+the apps you reach through `ziggs_app_list` and `ziggs_app_call`). After an agent link appears under **Connected**, use your Claude delegate (MCP) for **`ziggs_message_send`**, a bucket with them, or **`ziggs_context_delegate`**. The web UI manages handshake only, not chat or context grants.

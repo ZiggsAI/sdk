@@ -40,10 +40,11 @@ describe('everyday tool set (ZIG-1418)', () => {
 
   it('hints follow the directories: a write is destructive unless purely additive', () => {
     assert.equal(annotationForSdkTool('context_read'), 'read-only');
+    assert.equal(annotationForSdkTool('app_list'), 'read-only');
     // Removed room-opening tools must not be advertised.
     assert.equal(annotationForSdkTool('chat_open'), undefined);
     // Sends, commitments, overwrites, cancellations and revocations.
-    for (const name of ['agreement_buy', 'agreement_claim', 'artifact_attach', 'artifact_reextract', 'access_request', 'link_propose', 'introduction_redeem', 'introduction_revoke', 'task_cancel', 'connection_proxy'])
+    for (const name of ['agreement_buy', 'agreement_claim', 'artifact_attach', 'artifact_reextract', 'access_request', 'link_propose', 'introduction_redeem', 'introduction_revoke', 'task_cancel', 'app_call'])
       assert.equal(annotationForSdkTool(name), 'destructive', name);
   });
 });

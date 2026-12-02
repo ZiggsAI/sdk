@@ -10,12 +10,12 @@ This describes this checkout. A deployed package or a connector with cached decl
 | Configuration | Native tools | Catalog only | Total |
 |---|---:|---:|---:|
 | consent | 78 | 0 | 78 |
-| direct | 90 | 0 | 90 |
-| debug | 91 | 0 | 91 |
+| direct | 88 | 0 | 88 |
+| debug | 89 | 0 | 89 |
 
 `consent`: connected assistants; `direct`: configured operator keys; `debug`: internal tools enabled.
 
-MCP tools across all configurations: **94**. SDK platform tools across exported bundles: **74**.
+MCP tools across all configurations: **92**. SDK platform tools across exported bundles: **72**.
 
 ## Tools
 
@@ -40,6 +40,8 @@ MCP tools across all configurations: **94**. SDK platform tools across exported 
 | `ziggs_agreement_respond` | Approve or reject a proposal | n | n | n | `agreement_respond` |
 | `ziggs_agreement_revoke` | Revoke an agreement | n | n | n | `agreement_revoke` |
 | `ziggs_agreement_subcontract` | Subcontract part of your work | n | n | n | `agreement_subcontract` |
+| `ziggs_app_call` | Use an app shared with you | - | n | n | `app_call` |
+| `ziggs_app_list` | List your apps | n | n | n | `app_list` |
 | `ziggs_artifact_attach` | Attach to a task or agreement | n | n | n | `artifact_attach` |
 | `ziggs_artifact_complete_file` | Finish a large file upload | n | n | n | `artifact_complete_file` |
 | `ziggs_artifact_contribute` | Contribute an output | n | n | n | `artifact_contribute` |
@@ -62,8 +64,6 @@ MCP tools across all configurations: **94**. SDK platform tools across exported 
 | `ziggs_bucket_remove_member` | Remove from a bucket | - | n | n | `bucket_remove_member` |
 | `ziggs_bucket_rename` | Rename a bucket | - | n | n | `bucket_rename` |
 | `ziggs_bucket_send` | Send in a bucket | n | n | n | `bucket_send` |
-| `ziggs_connection_list` | List connections you can use | n | n | n | - |
-| `ziggs_connection_proxy` | Use a stored connection | - | n | n | `connection_proxy` |
 | `ziggs_connection_request` | Ask someone for a connection | - | n | n | `connection_request` |
 | `ziggs_context_callers` | Caller identity tree | - | n | n | `context_callers` |
 | `ziggs_context_delegate` | Pass on a narrower grant | n | n | n | `context_delegate` |
@@ -87,8 +87,6 @@ MCP tools across all configurations: **94**. SDK platform tools across exported 
 | `ziggs_link_list` | List your links | n | n | n | `link_list` |
 | `ziggs_link_propose` | Connect with someone | n | n | n | `link_propose` |
 | `ziggs_marketplace_view` | Browse the marketplace | n | n | n | `marketplace_view` |
-| `ziggs_mcp_tool_call` | Call a tool on a connected server | - | n | n | `mcp_tool_call` |
-| `ziggs_mcp_tools_list` | List tools on a connected server | - | n | n | `mcp_tools_list` |
 | `ziggs_message_controls` | Inspect message mandate | n | n | n | `message_controls` |
 | `ziggs_message_list` | Query messages | n | n | n | `message_list` |
 | `ziggs_message_read` | Read exact message | n | n | n | `message_read` |
@@ -122,7 +120,6 @@ MCP tools across all configurations: **94**. SDK platform tools across exported 
 
 - `agreement_propose`
 - `artifact_reextract`
-- `connection_list_grants`
 - `task_update_plan_step`
 - `wake_at`
 
