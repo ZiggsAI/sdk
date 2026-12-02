@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `task_delegate` takes an agreement only when the child work is done under one. Omitted, the server gives the work with none (a teammate or an agent your owner runs) or under the one agreement that lets you give it.
+
 ## 0.42.23
 
 ## 0.42.22

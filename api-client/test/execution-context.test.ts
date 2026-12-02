@@ -3,6 +3,7 @@ import { ArtifactsClient } from '../src/http/ArtifactsClient.js';
 import { ContextGrantsClient } from '../src/http/ContextGrantsClient.js';
 import { reviewArtifactContributionCapability, contributeArtifactCapability } from '../src/capabilities/artifacts.js';
 import { accessRequestCapability } from '../src/capabilities/context.js';
+import { delegateTaskCapability } from '../src/capabilities/tasks.js';
 import { it, mock, afterEach } from 'node:test';
 import { validateWorkExecution } from '../src/http/ExecutionContextClient.js';
 import assert from 'node:assert/strict';
@@ -98,6 +99,22 @@ it('keeps the selected execution and stable key through recursive task operation
   assert.equal(calls[0].body.idempotencyKey, undefined);
   assert.deepEqual(calls[1].body, { artifactId: 'output' });
   assert.match(calls[2].url, /tasks\/parent\/readiness$/);
+});
+
+it('delegates with no agreement named: the body carries none, and the server decides', async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    bodies.push(JSON.parse(String(init.body)));
+    return Response.json({ taskId: 'child', agreementId: null, parentTaskId: 'parent' });
+  });
+  const env = { creds: { operatorKey: 'key', agentId: 'agent' } };
+  await withWorkExecution(context('parent'), async () => {
+    await delegateTaskCapability.handler({ action: 'create', taskId: 'parent', assigneeId: 'helper', instructionArtifactId: 'brief' }, env);
+    await delegateTaskCapability.handler({ action: 'create', taskId: 'parent', agreementId: 'hire', assigneeId: 'helper', instructionArtifactId: 'brief' }, env);
+  });
+  assert.equal('agreementId' in bodies[0], false);
+  assert.equal(bodies[1].agreementId, 'hire');
+  assert.equal(delegateTaskCapability.params.agreementId.required, undefined);
 });
 
 it('requests exact-output release without a room while preserving the source execution', async () => {

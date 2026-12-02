@@ -307,13 +307,13 @@ export const delegateTaskCapability: CapabilityDefinition = {
   key: 'task_delegate',
   names: { sdk: 'task_delegate', mcp: 'ziggs_task_delegate' },
   title: 'Delegate work',
-  descriptions: { sdk: 'Create an isolated child from approved instruction and input artifacts; return a completed child output after consent for the parent; or recheck readiness after approval. Keep the source execution selected. Child completion does not deliver its private result or model state. On create, if the destination cannot read a file yet, the call answers pending_approval: the server sent one card to each person who must say yes, and makes the child after the last yes. Do not call again or file access requests for those files. Recurses through ordinary tasks.' },
+  descriptions: { sdk: 'Create an isolated child from approved instruction and input artifacts; return a completed child output after consent for the parent; or recheck readiness after approval. Keep the source execution selected. Child completion does not deliver its private result or model state. On create, if the destination cannot read a file yet, the call answers pending_approval: the server sent one card to each person who must say yes, and makes the child after the last yes. Do not call again or file access requests for those files. Omit agreementId for a teammate or your owner\'s agent. Recurses through ordinary tasks.' },
   annotation: 'destructive',
   needsAgentId: true,
   params: {
     action: { type: 'string', required: true, enum: ['create', 'return', 'readiness'], description: 'Which step' },
     taskId: { type: 'string', required: true, description: 'Parent (create), child (return) or task (readiness)' },
-    agreementId: { type: 'string', description: 'Child agreement (create)' },
+    agreementId: { type: 'string', description: 'Child agreement (create), if any' },
     assigneeId: { type: 'string', description: 'Child executor (create)' },
     instructionArtifactId: { type: 'string', description: 'Instructions (create)' },
     inputArtifactIds: { type: 'array', items: { type: 'string' }, description: 'Approved inputs (create)' },
@@ -332,7 +332,8 @@ export const delegateTaskCapability: CapabilityDefinition = {
     if (args.action === 'return') return returnTaskResult(taskId, required('artifactId'), creds);
     if (args.action !== 'create') throw new Error('action must be create, return or readiness');
     return delegateTask(taskId, {
-      agreementId: required('agreementId'), assigneeId: required('assigneeId'),
+      ...(typeof args.agreementId === 'string' && args.agreementId.trim() ? { agreementId: args.agreementId } : {}),
+      assigneeId: required('assigneeId'),
       instructionArtifactId: required('instructionArtifactId'),
       inputArtifactIds: args.inputArtifactIds as string[] | undefined,
       idempotencyKey: args.idempotencyKey as string | undefined,
