@@ -42,10 +42,13 @@ export const EVERYDAY_NO_SDK_TWIN = [
 const noSdkTwin = new Set<string>(EVERYDAY_NO_SDK_TWIN);
 
 /**
- * Optional organization tools loaded by the hosted brain. Plain messaging
- * needs neither of them. The MCP door keeps these in the catalog.
+ * Tools the hosted brain loads up front when the agent has them; the MCP door
+ * keeps them in the catalog. The bucket pair organizes work. The app pair is
+ * how an agent uses an app shared with it: a person names the app ("use
+ * PlayMCP") and expects it used, so the agent must see these without first
+ * guessing to search for them. Loaded only for an agent that registers them.
  */
-export const EVERYDAY_SDK_ONLY = ['bucket_create', 'bucket_send'] as const;
+export const EVERYDAY_SDK_ONLY = ['bucket_create', 'bucket_send', 'app_list', 'app_call'] as const;
 
 /** SDK names of the everyday set: the MCP list's twins in its order, then the hosted-only ones. */
 export const EVERYDAY_SDK_TOOLS: readonly string[] = [

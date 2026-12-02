@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The hosted brain loads `app_list` and `app_call` up front for an agent that has them (`EVERYDAY_SDK_ONLY`), so an agent asked to use an app by name sees its app tools without first searching for them.
+
 ## 0.42.26
 
 - `app_list` and `app_call` replace `connection_proxy`. An app is an MCP server or a built-in connector shared with an agent: `app_list` lists them (name, kind, who gave it, limits) and, for one app, its tools; `app_call` runs one tool, routed by the app's kind, with the grant checked on every call and no task needed. `CapabilityEnv.mcpGateway` lends a surface's MCP gateway to them. `connectionProxyCapability` is removed; `boundMcpResult` and its limits move here from agent-sdk.
