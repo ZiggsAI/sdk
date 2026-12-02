@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.32
+
+- The page view's wrapper script stays whole in a host: an inner close tag no longer ends it, so the page draws instead of stopping at "Opening page…".
+
 ## 0.43.31
 
 ## 0.43.30

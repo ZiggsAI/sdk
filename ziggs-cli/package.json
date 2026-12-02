@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@ziggs-ai/api-client": "0.42.24",
-    "@ziggs-ai/ziggs-mcp": "0.43.31",
+    "@ziggs-ai/ziggs-mcp": "0.43.32",
     "commander": "^12.1.0",
     "dotenv": "^17.2.3"
   },
