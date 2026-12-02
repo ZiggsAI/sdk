@@ -12,7 +12,7 @@ import { callZiggsTool, surfaceTools } from './support/surface.js';
  * approvable card in the selected message context; the human approves it there like any
  * agreement, and on approval the server is connected (OAuth if needed) and the
  * agent is granted the tools. The old status-poll tool is gone — the agent
- * learns the outcome from ziggs_connection_list.
+ * learns the outcome from ziggs_app_list.
  */
 async function connectedClient(): Promise<Client> {
   const server = createZiggsMcpServer(

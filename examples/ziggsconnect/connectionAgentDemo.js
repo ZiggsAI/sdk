@@ -55,7 +55,7 @@ async function main() {
   const grants = await agent.listGrants({ connectionId: CONNECTION_ID });
   console.log('    grants:', grants.map((g) => g.grantId));
 
-  console.log('[3] Agent creates Jira issue via connection_proxy broker...');
+  console.log('[3] Agent creates Jira issue via the connection proxy...');
   const result = await agent.proxy({
     connectionId: CONNECTION_ID,
     grantId: grant.grantId,

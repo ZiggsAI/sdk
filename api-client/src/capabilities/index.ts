@@ -3,6 +3,7 @@ export {
   type CapabilityAnnotation,
   type CapabilityParam,
   type CapabilityEnv,
+  type McpGatewayDoor,
   type CapabilityDefinition,
   fullCreds,
   rethrowWithContext,
@@ -124,9 +125,16 @@ export {
 } from './context.js';
 export {
   CONNECTION_CAPABILITIES,
-  connectionProxyCapability,
   requestConnectionCapability,
 } from './connections.js';
+export {
+  APP_CAPABILITIES,
+  appListCapability,
+  appCallCapability,
+  boundMcpResult,
+  MAX_MCP_RESULT_CHARS,
+  MAX_MCP_TOOLS_LIST_CHARS,
+} from './apps.js';
 export {
   DISCOVERY_CAPABILITIES,
   agentSearchCapability,

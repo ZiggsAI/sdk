@@ -1,23 +1,17 @@
 const WAKE_LANE_HEADER = 'X-Ziggs-Lane';
 /**
- * ZIG-1774 — the SDK's gateway tools state the wake's lane.
+ * ZIG-1774 — the SDK's door to an MCP app states the wake's lane the way every
+ * other tool does.
  *
- * The regression they exist for: `withClient` read `ctx['laneId']`, a key
- * nothing in the executor sets, so this door sent no lane at all. The gateway
- * then resolved the wake to the agent's own operator and refused every grant a
- * CUSTOMER had given it — `mcp_tools_list` and `mcp_tool_call` were unusable
- * for the whole hired case, and silently: omitting a lane never errors, it
- * only narrows.
- *
- * Both requests are asserted, because both are fenced. The discovery read is
- * the one that PICKS a connection when the caller named none; lane-less, it
- * answers the agent's own grants and the tool reports "no live connection
- * grant" while the customer's is sitting there.
+ * The regression it exists for: `withClient` read `ctx['laneId']`, a key
+ * nothing in the executor sets, so this door sent no lane at all. Now
+ * `app_list` and `app_call` reach an MCP app through it, after reading the
+ * agent's own app list.
  */
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { configureApiClient } from '@ziggs-ai/api-client';
-import { mcpToolCallTool, mcpToolsListTool } from '../src/platform/tools/tier2/mcpConnectionTools.js';
+import { appCallTool, appListTool } from '../src/platform/tools/tier2/connectionTools.js';
 
 const BASE = 'https://api.example.test';
 
@@ -56,18 +50,23 @@ beforeEach(() => {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input.toString();
     seen.push({ url, headers: headersOf(init) });
-    if (url.includes('/grants')) {
+    if (url.includes('/connections/apps')) {
       return new Response(
         JSON.stringify({
-          items: [
+          apps: [
             {
+              app: 'con_acme',
               grantId: 'cgr_acme',
-              scope: { kind: 'connection', id: 'con_acme' },
-              status: 'active',
+              name: 'Acme MCP',
+              kind: 'mcp',
+              provider: 'mcp',
+              givenBy: { id: 'psn_owner', name: 'Owner' },
+              heldBy: 'you',
+              allowed: null,
+              resources: null,
+              endsAt: null,
             },
           ],
-          nextCursor: null,
-          hasMore: false,
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       );
@@ -89,39 +88,39 @@ const ctx = {
   addressId: 'chat_acme',
 };
 
-test('mcp_tool_call states the lane on the discovery read and on the gateway', async () => {
-  await mcpToolCallTool.handler({ tool: 'list_issues' }, ctx).catch(() => {});
+test('app_call reads the app list, then calls the MCP app through the gateway with its grant', async () => {
+  await appCallTool.handler({ app: 'con_acme', tool: 'list_issues' }, ctx).catch(() => {});
 
-  const discovery = seen.find((s) => s.url.includes('/grants'));
-  assert.ok(discovery, 'the tool asked for the agent’s connection grants');
+  const discovery = seen.find((s) => s.url.includes('/connections/apps'));
+  assert.ok(discovery, 'the tool read the agent’s app list');
   assert.equal(lane(discovery), undefined);
 
-  const gateway = seen.find((s) => s.url.includes('/connections/'));
+  const gateway = seen.find((s) => s.url.includes('/connections/con_acme/'));
   assert.ok(gateway, 'the tool called the gateway');
   assert.match(gateway.url, /\/connections\/con_acme\/mcp$/);
   assert.equal(lane(gateway), undefined);
   assert.equal(gateway.headers['x-grant-id'], 'cgr_acme');
 });
 
-test('mcp_tools_list states the lane the same way', async () => {
-  await mcpToolsListTool.handler({}, ctx).catch(() => {});
-  const gateway = seen.find((s) => s.url.includes('/connections/'));
+test('app_list, asked about one MCP app, reaches it the same way', async () => {
+  await appListTool.handler({ app: 'Acme MCP' }, ctx).catch(() => {});
+  const gateway = seen.find((s) => s.url.includes('/connections/con_acme/'));
   assert.ok(gateway);
   assert.equal(lane(gateway), undefined);
 });
 
 test('an agreement lane arrives as sessionId and is stated the same', async () => {
-  await mcpToolCallTool
-    .handler({ tool: 'x' }, { ...ctx, addressId: undefined, sessionId: 'agrn-agr_acme' })
+  await appCallTool
+    .handler({ app: 'con_acme', tool: 'x' }, { ...ctx, addressId: undefined, sessionId: 'agrn-agr_acme' })
     .catch(() => {});
-  const gateway = seen.find((s) => s.url.includes('/connections/'));
+  const gateway = seen.find((s) => s.url.includes('/connections/con_acme/'));
   assert.ok(gateway);
   assert.equal(lane(gateway), undefined);
 });
 
 test('no lane on the wake sends no lane header — absent means own org, not empty', async () => {
-  await mcpToolCallTool
-    .handler({ tool: 'x' }, { operatorKey: 'op_k', agentId: 'room-booker' })
+  await appCallTool
+    .handler({ app: 'con_acme', tool: 'x' }, { operatorKey: 'op_k', agentId: 'room-booker' })
     .catch(() => {});
   for (const entry of seen) assert.equal(lane(entry), undefined);
 });

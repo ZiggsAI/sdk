@@ -60,6 +60,33 @@ export interface ConnectionWithGrants {
   grants: GrantView[];
 }
 
+/** One app the agent can use, from GET /connections/apps. */
+export interface ConnectionApp {
+  /** The connection id: what app_call names. */
+  app: string;
+  grantId: string;
+  /** An MCP server's name, or a built-in connector's provider. */
+  name: string;
+  kind: "mcp" | "connector";
+  provider: string;
+  /** Who gave it, as the agent may see them. */
+  givenBy: { id: string | null; name: string | null };
+  /** Held by the agent, or by the person it was made under. */
+  heldBy: "you" | "your person";
+  /** Tools (MCP) or actions (connector) the grant allows; null = all. */
+  allowed: string[] | null;
+  resources: string[] | null;
+  endsAt: string | null;
+}
+
+/** A provider the backend can connect, with its actions (GET /connections/providers). */
+export interface ConnectionProviderDescriptor {
+  provider: string;
+  actions: string[];
+  label?: string;
+  [key: string]: unknown;
+}
+
 export interface McpConnectionRequestParams {
   serverUrl: string;
   tools: string[];
@@ -210,6 +237,28 @@ export class ConnectionsClient {
     const result = [...byConnection.values()];
     assertNoLeakedConnectionSecret(JSON.stringify(result));
     return result;
+  }
+
+  /**
+   * The apps this agent can use, one row per app: a grant it holds, or one
+   * the person it was made under holds. Names and limits only; what an app
+   * can do is asked of that app.
+   */
+  async listApps(): Promise<ConnectionApp[]> {
+    const res = (await this._request("GET", "/connections/apps", undefined)) as {
+      apps?: ConnectionApp[];
+    };
+    const apps = res.apps ?? [];
+    assertNoLeakedConnectionSecret(JSON.stringify(apps));
+    return apps;
+  }
+
+  /** The providers the backend can connect, with each one's actions. */
+  async listProviders(): Promise<ConnectionProviderDescriptor[]> {
+    const res = (await this._request("GET", "/connections/providers", undefined)) as {
+      providers?: ConnectionProviderDescriptor[];
+    };
+    return res.providers ?? [];
   }
 
   /** Issue a connection grant to an agent holder (connection owner side). */

@@ -173,8 +173,11 @@ integration, inbox delivery, polls and effect handlers. `src/mcp/` composes
 external MCP tools into SDK agents.
 
 Protocol tools are managed through `taskTools` (default `'all'`). Optional
-capability bundles include `DISCOVERY_TOOLS`, `CONTEXT_TOOLS`, `CONNECTION_TOOLS`,
-`MCP_CONNECTION_TOOLS`, `PAYMENT_TOOLS` and `ARTIFACT_TOOLS`.
+capability bundles include `DISCOVERY_TOOLS`, `CONTEXT_TOOLS`, `APP_TOOLS`,
+`PAYMENT_TOOLS` and `ARTIFACT_TOOLS`. `APP_TOOLS` gives an agent the apps shared
+with it, MCP servers and built-in connectors alike: `app_list` lists them and,
+for one app, its tools; `app_call` runs one tool, and Ziggs checks the grant on
+every call.
 Use `defineTool` for your own tools. Declared `needs` provide their access tools
 and enforce missing grants at task start.
 

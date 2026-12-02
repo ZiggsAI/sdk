@@ -221,13 +221,12 @@ describe('a rare capability is found through the catalog, not made native', () =
     await client.close();
   });
 
-  it('connection proxy and payment movement stay off the listed door', async () => {
+  it('the app call and payment movement stay off the listed door', async () => {
     const client = await connectedClient();
     const names = await surfaceToolNames(client);
     for (const banned of [
-      'ziggs_connection_proxy',
+      'ziggs_app_call',
       'ziggs_connection_request',
-      'ziggs_mcp_tool_call',
       'ziggs_payment_transfer',
       'ziggs_payment_hold',
       'ziggs_payment_release',
@@ -236,20 +235,22 @@ describe('a rare capability is found through the catalog, not made native', () =
     }
     assert.ok(names.includes('ziggs_payment_balance'), 'balance read stays findable');
 
-    const proxySearch = await search(client, 'connection_proxy');
+    assert.ok(names.includes('ziggs_app_list'), 'the app list stays findable');
+
+    const callSearch = await search(client, 'app_call');
     assert.ok(
-      !proxySearch.includes('ziggs_connection_proxy'),
-      'search must not invent the excluded proxy',
+      !callSearch.includes('ziggs_app_call'),
+      'search must not invent the excluded app call',
     );
 
     const dispatch = callJson<{ error?: string }>(
       await client.callTool({
         name: 'ziggs_tool_write',
-        arguments: { tool: 'ziggs_connection_proxy', args: {} },
+        arguments: { tool: 'ziggs_app_call', args: {} },
       }),
     );
     const text = JSON.stringify(dispatch);
-    assert.match(text, /No such tool|ziggs_connection_proxy/, text);
+    assert.match(text, /No such tool|ziggs_app_call/, text);
     assert.doesNotMatch(text, /disabled/i);
 
     await client.close();

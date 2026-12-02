@@ -18,7 +18,6 @@ import {
   revokeAgreement,
   counterAgreement,
   fulfillAgreement,
-  ConnectionsClient,
   ContextReadClient,
   GrantsClient,
   InboxClient,
@@ -59,7 +58,8 @@ import {
   uploadArtifactUrlCapability,
   completeArtifactFileCapability,
   downloadArtifactCapability,
-  connectionProxyCapability,
+  appListCapability,
+  appCallCapability,
   requestConnectionCapability,
   agreementClaimCapability,
   agreementSubcontractCapability,
@@ -101,10 +101,6 @@ import {
   formatPendingDecisionsPayload,
   resolveWebAppOrigin,
 } from './pendingDecisions.js';
-import {
-  resolveMcpConnectionTarget,
-  withMcpGatewayClient,
-} from './mcpConnectionTools.js';
 
 import { readOnly, write, destructive } from './toolAnnotations.js';
 import { registerStrictTool } from './strictParams.js';
@@ -328,134 +324,21 @@ function registerConnectionTools(
   creds: Creds,
   cfg: ZiggsMcpConfig,
 ): void {
+  // Two tools for every app shared with the caller, MCP server or built-in
+  // connector alike: ziggs_app_list says what it has (and, for one app, what
+  // that app can do); ziggs_app_call runs one tool, routed by the app's kind,
+  // with the grant checked on every call.
+  //
   // A tool that takes a target name plus a freeform payload is the shape store
   // reviewers reject: nothing in its definition says what it will do or which
   // API it calls, and one annotation cannot cover reads and writes at once.
-  // The connection rail is that shape three times over (the named-connector
-  // proxy and the brokered-MCP pair), and asking a person for a grant the
-  // caller could never use here would be a trap. So on the listed surface (a
-  // connected assistant, see ZiggsMcpConfig.directConnection) the rail is the
-  // read-only lister and nothing else, while a caller who configured this
-  // server with their own operator key keeps it whole. Nothing is lost on the
-  // listed side: the rail exists so hosted agents can borrow a person's
-  // connection under limits, and an assistant already has its own connectors.
-  if (cfg.directConnection) {
-    registerCapability(server, connectionProxyCapability, creds);
-  }
-
-  registerStrictTool(
-    server,
-    'ziggs_connection_list',
-    {},
-    readOnly('List connections you can use'),
-    async () => {
-      try {
-        const connections = await new ConnectionsClient(
-          creds.operatorKey,
-          creds.agentId,
-          undefined,
-        ).listForHolder();
-        return textResult({ connections });
-      } catch (e) {
-        return toolError(e);
-      }
-    },
-  );
-
-  // Everything below uses or asks for a connection; see the note at the top.
+  // So on the listed surface (a connected assistant, see
+  // ZiggsMcpConfig.directConnection) the app rail is the read-only list and
+  // nothing else, while a caller who configured this server with their own
+  // operator key keeps it whole. An assistant already has its own connectors.
+  registerCapability(server, appListCapability, creds);
   if (!cfg.directConnection) return;
-
-  // Brokered MCP connections (provider: mcp). Not connection_proxy.
-  registerStrictTool(
-    server,
-    'ziggs_mcp_tools_list',
-    {
-      connectionId: z
-        .string()
-        .optional()
-        .describe(
-          'Connection to inspect. Omit when you hold a grant on exactly one.',
-        ),
-      grantId: z
-        .string()
-        .optional()
-        .describe('Grant to use. Omit to use the live grant on that connection.'),
-    },
-    readOnly('List tools on a connected server'),
-    async ({ connectionId, grantId }) => {
-      try {
-        const t = await resolveMcpConnectionTarget(creds, connectionId, grantId);
-        const tools = await withMcpGatewayClient(
-          creds,
-          t.connectionId,
-          t.grantId,
-          async (c) => {
-            const res = await c.listTools();
-            return (res.tools ?? []).map((tool) => ({
-              name: tool.name,
-              description: tool.description ?? null,
-            }));
-          },
-        );
-        return textResult({
-          connectionId: t.connectionId,
-          grantId: t.grantId,
-          tools,
-        });
-      } catch (e) {
-        return toolError(e);
-      }
-    },
-  );
-
-  registerStrictTool(
-    server,
-    'ziggs_mcp_tool_call',
-    {
-      tool: z
-        .string()
-        .describe('Tool name on the connected MCP server, e.g. list_issues.'),
-      args: z
-        .record(z.unknown())
-        .optional()
-        .describe("Arguments for that tool, as the server's schema defines them."),
-      connectionId: z
-        .string()
-        .optional()
-        .describe(
-          'Connection to call through. Omit when you hold a grant on exactly one.',
-        ),
-      grantId: z
-        .string()
-        .optional()
-        .describe('Grant to use. Omit to use the live grant on that connection.'),
-    },
-    destructive('Call a tool on a connected server'),
-    async ({ tool, args, connectionId, grantId }) => {
-      try {
-        if (!tool) throw new Error('tool is required');
-        const t = await resolveMcpConnectionTarget(creds, connectionId, grantId);
-        const result = await withMcpGatewayClient(
-          creds,
-          t.connectionId,
-          t.grantId,
-          (c) =>
-            c.callTool({
-              name: tool,
-              arguments: args ?? {},
-            }),
-        );
-        return textResult({
-          connectionId: t.connectionId,
-          tool,
-          result,
-        });
-      } catch (e) {
-        return toolError(e);
-      }
-    },
-  );
-
+  registerCapability(server, appCallCapability, creds);
   registerCapability(server, requestConnectionCapability, creds);
 }
 

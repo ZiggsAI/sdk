@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CONNECTION_TOOLS,
+  APP_TOOLS,
   requestConnectionTool,
 } from '../src/platform/tools/tier2/connectionTools.js';
 
@@ -36,9 +36,9 @@ function stubFetch(
 
 const CTX = { operatorKey: 'op_test', agentId: 'agent_7' };
 
-test('CONNECTION_TOOLS includes connection_request (ZIG-897)', () => {
-  const names = CONNECTION_TOOLS.map((tool) => tool.schema.function['name']);
-  assert.deepEqual(names, ['connection_proxy', 'connection_list_grants', 'connection_request']);
+test('APP_TOOLS includes connection_request (ZIG-897)', () => {
+  const names = APP_TOOLS.map((tool) => tool.schema.function['name']);
+  assert.deepEqual(names, ['app_list', 'app_call', 'connection_request']);
 });
 
 test('connection_request validates its inputs before any request', async () => {
@@ -94,7 +94,7 @@ test('connection_request opens the consent request in the selected message conte
   // ZIG-2011 — the note says who got the card, as the server answered.
   assert.match(String(out['note']), /^Sent to Ido\. Ido approves it in their inbox\./);
   assert.doesNotMatch(String(out['note']), /your principal/);
-  assert.match(String(out['note']), /grant_list/);
+  assert.match(String(out['note']), /app_list/);
 
   const call = calls[0]!;
   assert.equal(call.opts.method, 'POST');

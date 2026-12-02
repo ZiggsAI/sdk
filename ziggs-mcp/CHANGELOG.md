@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `ziggs_app_list` and `ziggs_app_call` replace `ziggs_connection_list`, `ziggs_connection_proxy`, `ziggs_mcp_tools_list` and `ziggs_mcp_tool_call`. An app is an MCP server or a built-in connector shared with you: list your apps, name one to see its tools, call one tool; Ziggs routes it and checks the grant. A connected assistant gets only `ziggs_app_list`; a connection configured with an operator key also gets `ziggs_app_call`. A call to an old name says which tool replaces it.
+
 ## 0.43.34
 
 - A page view lists tasks with `assignedTo` and sends form entries with the viewer's workspace, so My tasks and Submit work on a connection that has more than one.

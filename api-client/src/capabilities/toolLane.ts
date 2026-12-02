@@ -8,6 +8,7 @@ import {
 } from './agreementVerbs.js';
 import { ARTIFACT_CAPABILITIES } from './artifacts.js';
 import { CONNECTION_CAPABILITIES } from './connections.js';
+import { APP_CAPABILITIES } from './apps.js';
 import { CONTEXT_CAPABILITIES } from './context.js';
 import { DISCOVERY_CAPABILITIES } from './discovery.js';
 import { GRANTS_CAPABILITIES } from './grants.js';
@@ -26,6 +27,7 @@ const CAPABILITIES: CapabilityDefinition[] = [
   ...LISTING_DOOR_CAPABILITIES,
   ...ARTIFACT_CAPABILITIES,
   ...CONNECTION_CAPABILITIES,
+  ...APP_CAPABILITIES,
   ...CONTEXT_CAPABILITIES,
   ...DISCOVERY_CAPABILITIES,
   ...GRANTS_CAPABILITIES,

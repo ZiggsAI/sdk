@@ -2,6 +2,7 @@ import { defineTool, type ToolDefinition } from './defineTool.js';
 import { laneFromToolContext } from './toolCreds.js';
 import type { CapabilityDefinition, CapabilityEnv } from '@ziggs-ai/api-client';
 import { resolveBackendUrl } from '../shared/backendUrl.js';
+import { mcpGatewayDoor } from '../platform/tools/tier2/mcpConnectionTools.js';
 
 type Ctx = Record<string, unknown>;
 
@@ -39,6 +40,9 @@ export function toolFromCapability(cap: CapabilityDefinition): ToolDefinition {
         baseUrl: resolveBackendUrl(),
         webUrl: process.env.ZIGGS_WEB_URL,
         surface: 'sdk',
+        // An app that is an MCP server is reached through this SDK's own
+        // gateway client; nothing connects unless the capability uses it.
+        mcpGateway: mcpGatewayDoor(ctx as Ctx, cap.names.sdk),
         serviceAgreementId: typeof (ctx as Ctx).serviceAgreementId === 'string' ? (ctx as Ctx).serviceAgreementId as string : undefined,
       };
       return cap.handler(args, env);

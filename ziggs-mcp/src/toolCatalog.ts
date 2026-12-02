@@ -20,8 +20,8 @@ import type { TitledAnnotations } from './toolAnnotations.js';
  * wrongly.
  *
  * MCP has no name-only tool: every entry in `tools/list` carries a schema. So
- * the catalog is a dispatcher — the shape `ziggs_mcp_tools_list` /
- * `ziggs_mcp_tool_call` already use for proxied external MCP, and the one that
+ * the catalog is a dispatcher — the shape `ziggs_app_list` /
+ * `ziggs_app_call` use for apps, and the one that
  * needs no cooperation from any client. Two of them, one per annotation lane
  * (`ziggs_tool_read`, `ziggs_tool_write`): a host and a store reviewer read
  * what a tool is from its annotation, and one dispatcher cannot be read-only

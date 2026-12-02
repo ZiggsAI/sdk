@@ -52,6 +52,26 @@ export interface CapabilityEnv {
   /** Web-app origin for human-facing URLs (claim links etc.). */
   webUrl?: string;
   surface: CapabilitySurface;
+  /**
+   * The surface's door to the Ziggs MCP gateway, for apps that are MCP
+   * servers. api-client speaks no MCP itself; each surface lends
+   * the client it already has, and the gateway checks the grant on every call.
+   */
+  mcpGateway?: McpGatewayDoor;
+}
+
+/** One app's MCP server, reached through the Ziggs gateway under a grant. */
+export interface McpGatewayDoor {
+  listTools(
+    connectionId: string,
+    grantId: string,
+  ): Promise<Array<{ name: string; description?: string | null; inputSchema?: unknown }>>;
+  callTool(
+    connectionId: string,
+    grantId: string,
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<unknown>;
 }
 
 export interface CapabilityDefinition {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `app_list` and `app_call` replace `connection_proxy`. An app is an MCP server or a built-in connector shared with an agent: `app_list` lists them (name, kind, who gave it, limits) and, for one app, its tools; `app_call` runs one tool, routed by the app's kind, with the grant checked on every call and no task needed. `CapabilityEnv.mcpGateway` lends a surface's MCP gateway to them. `connectionProxyCapability` is removed; `boundMcpResult` and its limits move here from agent-sdk.
+
 ## 0.42.25
 
 - `connection_proxy` says what decides its use: a grant this agent holds, or one its own person holds, within that grant's limits. No agreement or reviewed readers.

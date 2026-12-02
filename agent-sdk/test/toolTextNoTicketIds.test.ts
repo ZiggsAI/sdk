@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   ARTIFACT_TOOLS,
-  CONNECTION_TOOLS,
+  APP_TOOLS,
   CONTEXT_TOOLS,
   DISCOVERY_TOOLS,
   GRANTS_TOOLS,
@@ -30,7 +30,7 @@ import type { ToolDefinition } from '../src/tools/defineTool.js';
 const BUNDLES: Array<[string, ToolDefinition[]]> = [
   ['PROTOCOL_TOOLS', PROTOCOL_TOOLS],
   ['PAYMENT_TOOLS', PAYMENT_TOOLS],
-  ['CONNECTION_TOOLS', CONNECTION_TOOLS],
+  ['APP_TOOLS', APP_TOOLS],
   ['DISCOVERY_TOOLS', DISCOVERY_TOOLS],
   ['MARKETPLACE_TOOLS', MARKETPLACE_TOOLS],
   ['CONTEXT_TOOLS', CONTEXT_TOOLS],
