@@ -91,6 +91,13 @@ describe('a page in the chat (MCP Apps)', () => {
       assert.ok(content.text.includes('ziggs-page-v1'));
       assert.ok(content.text.includes('ziggs_message_send'));
       assert.ok(content.text.includes('ziggs_task_list'));
+      assert.ok(content.text.includes('assignedTo: filters.assignedTo || filters.assigneeId'));
+      assert.doesNotMatch(
+        content.text,
+        /callTool\("ziggs_task_list", \{[^}]*\bassigneeId:/,
+        'ziggs_task_list rejects assigneeId; the view must send assignedTo',
+      );
+      assert.ok(content.text.includes('orgId: page.viewer'));
       assert.ok(content.text.includes('formEntry'));
       assert.ok(content.text.includes('Filled in '));
       assert.ok(content.text.includes('replyToMessageId'));
