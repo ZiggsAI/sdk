@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.35
+
 - `ziggs_app_list` and `ziggs_app_call` replace `ziggs_connection_list`, `ziggs_connection_proxy`, `ziggs_mcp_tools_list` and `ziggs_mcp_tool_call`. An app is an MCP server or a built-in connector shared with you: list your apps, name one to see its tools, call one tool; Ziggs routes it and checks the grant. A connected assistant gets only `ziggs_app_list`; a connection configured with an operator key also gets `ziggs_app_call`. A call to an old name says which tool replaces it.
 
 ## 0.43.34

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.48.27
+
 - `APP_TOOLS` (`app_list`, `app_call`, `connection_request`) replaces `CONNECTION_TOOLS` and `MCP_CONNECTION_TOOLS`. `app_list` lists the apps shared with the agent, MCP servers and built-in connectors alike, and one app's tools; `app_call` runs one tool, routed by the app's kind, with the grant checked on every call. `connection_proxy`, `connection_list_grants`, `mcp_tools_list` and `mcp_tool_call` are removed.
 
 ## 0.48.26
