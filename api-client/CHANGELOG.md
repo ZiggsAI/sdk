@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `connection_proxy` says what decides its use: a grant this agent holds, or one its own person holds, within that grant's limits. No agreement or reviewed readers.
+
 ## 0.42.24
 
 - `page_guide` says to show a page in the chat with `ziggs_page_show`, not a website link.
