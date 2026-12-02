@@ -4,6 +4,7 @@ import { Agent } from '../src/Agent.js';
 import { claudeBrain } from '../src/brain/index.js';
 import { defineTool, toolName } from '../src/tools/defineTool.js';
 import { ARTIFACT_TOOLS } from '../src/platform/tools/tier2/artifactTools.js';
+import { appCallTool, appListTool } from '../src/platform/tools/tier2/connectionTools.js';
 import type { TickInput, TickOutput } from '../src/brain/ZiggsBrain.js';
 
 function host(t: TestContext, executionControl?: boolean) {
@@ -107,4 +108,46 @@ test('a custom tool names the task it holds; the host verifies it in this lane, 
   assert.equal(f.calls.length, 2);
   assert.equal(f.results[2].ok, true);
   assert.equal(f.network.filter(r => r.method === 'POST' && new URL(r.url).pathname.endsWith('/tasks')).length, 0);
+});
+
+test('an app shared with the agent is used in a chat with no task: app_list and app_call are not work', async t => {
+  t.mock.method(globalThis, 'fetch', async (url: unknown) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith('/connections/apps')) {
+      return new Response(JSON.stringify({ apps: [{
+        app: 'con_a', grantId: 'cgr_a', name: 'roeto', kind: 'connector', provider: 'roeto',
+        givenBy: { id: 'psn_owner', name: 'Owner' }, heldBy: 'you', allowed: null, resources: null, endsAt: null,
+      }] }));
+    }
+    if (path.endsWith('/connections/con_a/proxy')) return new Response(JSON.stringify({ result: { clients: [] } }));
+    return new Response(JSON.stringify({ ok: true }));
+  });
+  const results: Array<Record<string, unknown>> = [];
+  const agent = new Agent({
+    agentId: 'worker', operatorKey: 'test-key', brain: claudeBrain({ anthropicKey: 'test-key' }),
+    initial: 'idle', states: { idle: { kind: 'parked', transitions: [] } },
+    inboxCatchUp: false, telemetryIngest: false,
+    tools: [appListTool, appCallTool],
+  });
+  agent.brain = { workflow: agent.brain.workflow, tick: async ({ eff }: TickInput): Promise<TickOutput> => {
+    results.push(await eff({ kind: 'tool-call', sessionId: 'room-a', name: 'app_list', args: {} }) as Record<string, unknown>);
+    results.push(await eff({ kind: 'tool-call', sessionId: 'room-a', name: 'app_call', args: { app: 'roeto', tool: 'clients.search', args: {} } }) as Record<string, unknown>);
+    return { ctx: {}, state: 'idle', parked: true, stateTimeoutUnhandled: false };
+  } } as Agent['brain'];
+  const internal = agent as unknown as {
+    wakeSuppression: unknown; dropStaleCancelledAgreementSession: unknown;
+    sessions: Map<string, Record<string, unknown>>; _processEvent(event: unknown, laneKey: string): Promise<void>;
+    toolManager: { getTool(name: string): { workTaskParam?: boolean } | null };
+  };
+  internal.wakeSuppression = async () => null;
+  internal.dropStaleCancelledAgreementSession = async () => {};
+  internal.sessions.set('worker:room-a', { sessionId: 'room-a', ownAgentId: 'worker', state: 'idle' });
+  t.after(() => agent.disconnect());
+
+  assert.equal(internal.toolManager.getTool('app_list')?.workTaskParam, undefined);
+  assert.equal(internal.toolManager.getTool('app_call')?.workTaskParam, undefined);
+  await internal._processEvent({ type: 'message', messageId: 'message-a', text: 'use roeto' }, 'worker:room-a');
+  assert.equal(results.length, 2);
+  for (const result of results) assert.notEqual(result.errorCode, 'TASK_REQUIRED');
+  assert.equal(results[1].ok, true);
 });
