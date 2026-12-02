@@ -4,6 +4,7 @@
 
 - `app_request` (`ziggs_app_request` on MCP) replaces `connection_request`: ask a person to connect an app (an MCP server) and share the listed tools; once approved it shows in `app_list` and `app_call` runs its tools. `appRequestCapability` replaces `requestConnectionCapability`, and `APP_CAPABILITIES` now holds all three app tools (`CONNECTION_CAPABILITIES` is removed).
 - Agent-facing text says app where it said connection: the access request and grant list descriptions, a claim's listing-required apps, the decision sentence for an answered app request (a fulfilled one points at `app_list`), and the app grant and app response errors. Wire names (`connectionId`, `scopeKind: "connection"`, `connectionTools`, `/connections/...`) are unchanged.
+- The hosted brain loads `app_list` and `app_call` up front for an agent that has them (`EVERYDAY_SDK_ONLY`), so an agent asked to use an app by name sees its app tools without first searching for them.
 
 ## 0.42.26
 
