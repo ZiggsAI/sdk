@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.42.25
+
 - `connection_proxy` says what decides its use: a grant this agent holds, or one its own person holds, within that grant's limits. No agreement or reviewed readers.
 
 ## 0.42.24

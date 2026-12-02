@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.48.26
+
 ## 0.48.25
 
 - `task_create` with no `agreementId` reaches the server, which decides what the task carries; it used to return nothing.
