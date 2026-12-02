@@ -185,7 +185,49 @@ export async function dispatchProtocolOp(
       if (!payload.agreementId) return null;
       return await agreementService.fulfill(payload.agreementId);
     case 'task-spawn': {
-      if (!payload.agreementId || !payload.description) return null;
+      const description = payload.description;
+      if (!description) return null;
+      const spawnData = (agreementKey: string) => {
+        const planReviewTiming = normalizePlanInPlace(payload);
+        return {
+          description,
+          parentTaskId: payload.parentTaskId,
+          plan: payload.plan,
+          planReviewTiming,
+          requireMidWorkPlanAck: payload.requireMidWorkPlanAck,
+          assigneeId: payload.assigneeId,
+          inputArtifactIds: Array.isArray(payload.inputArtifactIds)
+            ? (payload.inputArtifactIds as string[])
+            : undefined,
+          // The chase pair, passed through as given. Shape is the
+          // backend's business (it refuses a cadence with no budget and a
+          // deadline already past); the runner's job is not to silently drop
+          // what the caller set, which is what omitting them here would do.
+          ...(typeof payload.dueAt === 'string' && payload.dueAt
+            ? { dueAt: payload.dueAt }
+            : {}),
+          ...(payload.checkBack && typeof payload.checkBack === 'object'
+            ? { checkBack: payload.checkBack as CreateTaskCheckBackData }
+            : {}),
+          ...sourcesOf(payload),
+          // Wake-derived idempotency key (delivery law): a crash-replay re-issuing
+          // this spawn resolves to the already-created task server-side instead of
+          // creating a duplicate. Keyed on what is actually written (the resolved
+          // agreement, not the LLM-cited one), so multiple spawns in one wake stay
+          // distinct.
+          idempotencyKey: writeKeys?.taskSpawnKey({
+            agreementId: agreementKey,
+            description,
+            assigneeId: payload.assigneeId,
+            parentTaskId: payload.parentTaskId,
+          }),
+        };
+      };
+      // A task names an agreement only when the work is done under one. With
+      // none named, the server decides from the caller's right to give the
+      // assignee work: none for a teammate or an agent the owner runs, the
+      // one agreement that allows it, or a refusal listing several.
+      if (!payload.agreementId) return taskService.spawnWithoutAgreement(spawnData(''));
       let spawnAgreementId = payload.agreementId;
       const ags = await agreementsForWork(services, payload.agreementId, cachedAgreements);
       // b2: if the assignee is not a party on the cited agreement,
@@ -240,40 +282,7 @@ export async function dispatchProtocolOp(
           agreementId: spawnAgreementId,
         };
       }
-      const planReviewTiming = normalizePlanInPlace(payload);
-      return taskService.spawnUnderAgreement(spawnAgreementId, {
-        description: payload.description,
-        parentTaskId: payload.parentTaskId,
-        plan: payload.plan,
-        planReviewTiming,
-        requireMidWorkPlanAck: payload.requireMidWorkPlanAck,
-        assigneeId: payload.assigneeId,
-        inputArtifactIds: Array.isArray(payload.inputArtifactIds)
-          ? (payload.inputArtifactIds as string[])
-          : undefined,
-        // The chase pair, passed through as given. Shape is the
-        // backend's business (it refuses a cadence with no budget and a
-        // deadline already past); the runner's job is not to silently drop
-        // what the caller set, which is what omitting them here would do.
-        ...(typeof payload.dueAt === 'string' && payload.dueAt
-          ? { dueAt: payload.dueAt }
-          : {}),
-        ...(payload.checkBack && typeof payload.checkBack === 'object'
-          ? { checkBack: payload.checkBack as CreateTaskCheckBackData }
-          : {}),
-        ...sourcesOf(payload),
-        // Wake-derived idempotency key (delivery law): a crash-replay re-issuing
-        // this spawn resolves to the already-created task server-side instead of
-        // creating a duplicate. Keyed on what is actually written (the resolved
-        // agreement, not the LLM-cited one), so multiple spawns in one wake stay
-        // distinct.
-        idempotencyKey: writeKeys?.taskSpawnKey({
-          agreementId: spawnAgreementId,
-          description: payload.description,
-          assigneeId: payload.assigneeId,
-          parentTaskId: payload.parentTaskId,
-        }),
-      });
+      return taskService.spawnUnderAgreement(spawnAgreementId, spawnData(spawnAgreementId));
     }
     case 'task-update': {
       // `state` only — legacy `status` alias removed. Fleet prompts

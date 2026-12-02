@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `task_create` with no `agreementId` reaches the server, which decides what the task carries; it used to return nothing.
 - A task given with no agreement now says so in the wake: it costs nothing, and no agreement's connections apply to it.
 
 ## 0.48.24

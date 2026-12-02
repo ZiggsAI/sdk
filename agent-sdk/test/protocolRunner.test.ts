@@ -11,6 +11,10 @@ function makeServices(spies: Record<string, Array<unknown>>): Services {
       spies.spawnUnderAgreement?.push({ agreementId, taskData });
       return { taskId: 'spawned', agreementId, ...(taskData as object) };
     },
+    spawnWithoutAgreement: async (taskData: unknown) => {
+      spies.spawnWithoutAgreement?.push({ taskData });
+      return { taskId: 'spawned-free', agreementId: null, ...(taskData as object) };
+    },
     getActiveTasksForAgent: async () => [],
     updateState: async (taskId: unknown, state: unknown, result: unknown, idempotencyKey?: unknown, _sources?: unknown, charge?: unknown) => {
       spies.updateState?.push({ taskId, state, result, ...(idempotencyKey !== undefined ? { idempotencyKey } : {}), ...(charge !== undefined ? { charge } : {}) });
@@ -137,6 +141,23 @@ describe('dispatchProtocolOp', () => {
     assert.equal((spies.spawnUnderAgreement[0].taskData as Record<string, unknown>).description, 'this week\'s delivery');
   });
 
+  it('routes task-spawn with no agreement to a create the server decides, not a silent null', async () => {
+    const spies: Record<string, Array<Record<string, unknown>>> = { spawnUnderAgreement: [], spawnWithoutAgreement: [] };
+    const services = makeServices(spies);
+    const out = await dispatchProtocolOp(
+      services,
+      { operation: 'task-spawn', assigneeId: 'helper-agent', description: 'one sentence', parentTaskId: 'T1' },
+      'address',
+    ) as Record<string, unknown>;
+    assert.equal(out?.taskId, 'spawned-free');
+    assert.equal(spies.spawnUnderAgreement.length, 0);
+    assert.equal(spies.spawnWithoutAgreement.length, 1);
+    const data = spies.spawnWithoutAgreement[0].taskData as Record<string, unknown>;
+    assert.equal(data.assigneeId, 'helper-agent');
+    assert.equal(data.parentTaskId, 'T1');
+    assert.equal('agreementId' in data, false);
+  });
+
   it('routes task-spawn assigneeId to taskService.spawnUnderAgreement (ZIG-586 orchestrator delegation)', async () => {
     const spies: Record<string, Array<Record<string, unknown>>> = { spawnUnderAgreement: [] };
     const services = makeServices(spies);
@@ -183,18 +204,6 @@ describe('dispatchProtocolOp', () => {
     );
     assert.equal(spies.spawnUnderAgreement.length, 1);
     assert.equal((spies.spawnUnderAgreement[0].taskData as Record<string, unknown>).assigneeId, undefined);
-  });
-
-  it('task-spawn returns null without agreementId', async () => {
-    const services = makeServices({});
-    assert.equal(
-      await dispatchProtocolOp(
-        services,
-        { operation: 'task-spawn', description: 'no contract' },
-        'c',
-      ),
-      null,
-    );
   });
 
   it('routes task-update to taskService.updateState', async () => {
