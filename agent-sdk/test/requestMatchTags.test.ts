@@ -1,8 +1,6 @@
 /**
- * ZIG-1461 — `requestMatchTags` was declared on AgentOptions and read at
- * triage, but never copied into the constructor allow-list, so it was always
- * undefined at runtime. The same object dropped `respondsToProposals` once
- * already. These tests fail the instance and the category.
+ * A posted request that reached this agent wakes it. Matching by meaning is
+ * the server's; the host no longer drops on tags.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -46,7 +44,7 @@ const makeHost = (extra: Record<string, unknown> = {}) =>
   });
 
 type Internals = {
-  options: { requestMatchTags?: string[]; telemetryIngest?: boolean; specialization?: string | null };
+  options: { telemetryIngest?: boolean; specialization?: string | null };
   triageRequestDelivery(request: {
     agreementId: string;
     match: string;
@@ -56,7 +54,7 @@ type Internals = {
   handleMessage(text: string, metadata?: Record<string, unknown>): Promise<void>;
 };
 
-describe('AgentOptions allow-list (ZIG-1461)', () => {
+describe('AgentOptions allow-list', () => {
   it('copies every declared option except constructor-owned fields', () => {
     const src = readFileSync(HOST_SRC, 'utf8');
     const declared = declaredOptionKeys(src);
@@ -68,15 +66,14 @@ describe('AgentOptions allow-list (ZIG-1461)', () => {
       `allow-list dropped: ${missing.join(', ')}. A field left out of this.options is silently undefined at runtime.`,
     );
   });
+});
 
-  it('keeps requestMatchTags on the host so triage can see them', () => {
-    const host = makeHost({ requestMatchTags: ['email', 'calendar'] });
-    const opts = (host as unknown as Internals).options;
-    assert.deepEqual(opts.requestMatchTags, ['email', 'calendar']);
-  });
+describe('a marketplace request wake', () => {
+  afterEach(() => mock.restoreAll());
+  const request = { agreementId: 'agr_mail', match: 'email', title: 'sort my inbox', ts: '2026-08-21T00:00:00.000Z' };
 
-  it('does not wake on an open request whose match is not in the tags', async () => {
-    const host = makeHost({ requestMatchTags: ['email'] });
+  it('wakes on an open request that reached this agent, with no tag check', async () => {
+    const host = makeHost();
     const internals = host as unknown as Internals;
     const woken: string[] = [];
     internals.handleMessage = async (text) => {
@@ -88,33 +85,13 @@ describe('AgentOptions allow-list (ZIG-1461)', () => {
       title: 'fix a pipe',
       ts: '2026-08-21T00:00:00.000Z',
     });
-    assert.deepEqual(woken, []);
-  });
-
-  it('wakes on an open request that matches a copied tag', async () => {
-    const host = makeHost({ requestMatchTags: ['email'] });
-    const internals = host as unknown as Internals;
-    const woken: string[] = [];
-    internals.handleMessage = async (text) => {
-      woken.push(text);
-    };
-    await internals.triageRequestDelivery({
-      agreementId: 'agr_mail',
-      match: 'email',
-      title: 'sort my inbox',
-      ts: '2026-08-21T00:00:00.000Z',
-    });
     assert.equal(woken.length, 1);
-    assert.match(woken[0], /agr_mail|sort my inbox|email/);
+    assert.match(woken[0], /fix a pipe/);
+    assert.match(woken[0], /agreement_claim/);
   });
-});
-
-describe('a matching marketplace request wake', () => {
-  afterEach(() => mock.restoreAll());
-  const request = { agreementId: 'agr_mail', match: 'email', title: 'sort my inbox', ts: '2026-08-21T00:00:00.000Z' };
 
   it('names the request by its agreement, with no made-up message or conversation', async () => {
-    const host = makeHost({ requestMatchTags: ['email'] });
+    const host = makeHost();
     const internals = host as unknown as Internals;
     const metadata: Array<Record<string, unknown>> = [];
     internals.handleMessage = async (_text, meta) => { metadata.push(meta ?? {}); };
@@ -123,7 +100,7 @@ describe('a matching marketplace request wake', () => {
   });
 
   it('reads the request by its agreement and never as a message or an address', async () => {
-    const host = makeHost({ requestMatchTags: ['email'] });
+    const host = makeHost();
     const urls: string[] = [];
     mock.method(globalThis, 'fetch', async (url: unknown) => {
       urls.push(String(url));
@@ -148,7 +125,7 @@ describe('a matching marketplace request wake', () => {
   });
 
   it('a wake that cannot read the request does not hold the rest of the inbox pass', async () => {
-    const host = makeHost({ requestMatchTags: ['email'] });
+    const host = makeHost();
     const internals = host as unknown as Internals;
     internals.handleMessage = async () => { throw new RequiredContextUnavailable(); };
     const acks: string[] = [];

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.48.27
+
+- A posted request that reaches a hosted agent always wakes it. Tag compare that dropped every request (none of our agents set tags) is gone.
+
 ## 0.48.26
 
 ## 0.48.25

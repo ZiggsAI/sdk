@@ -471,8 +471,8 @@ export interface InboxTaskRef {
 }
 
 /**
- * A marketplace request doorbell. Own channel so the host can
- * exact-match triage with zero LLM tokens before any wake.
+ * A marketplace request doorbell. Own channel so the host wakes on a
+ * request the server already matched by meaning.
  */
 export type { InboxOpenRequestRef as InboxRequestRef } from '@ziggs-ai/contracts';
 
