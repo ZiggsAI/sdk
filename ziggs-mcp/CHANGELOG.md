@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.36
+
 - `ziggs_app_request` replaces `ziggs_connection_request`: ask a person to connect an app (an MCP server) and share its tools with you. Like `ziggs_app_call`, it is listed only on a connection configured with an operator key. A call to `ziggs_connection_request` or `ziggs_request_connection` says to use `ziggs_app_request`.
 - Tool text and the skill say app where they said connection; an inbox link request is called a link request.
 

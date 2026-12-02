@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.48.28
+
 - `appRequestTool` (`app_request`) replaces `requestConnectionTool` (`connection_request`) in `APP_TOOLS`. The needs gate gives an agent its one turn to ask when it holds `app_request`.
 - What an agent and its person read says app where it said connection: an unmet need is "a GitHub app" or "an MCP app" and the refusal asks the app's owner to share it, checkout refusals name a GitHub app, the per-user MCP prompt asks the user to approve the app request, and a task with no agreement says only that it costs nothing.
 
