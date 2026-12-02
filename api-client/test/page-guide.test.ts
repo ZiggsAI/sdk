@@ -20,10 +20,19 @@ describe('page_guide', () => {
     assert.match(PAGE_GUIDE, /ziggs\.act/);
     assert.match(PAGE_GUIDE, /Open this as a page to use it/);
     assert.match(PAGE_GUIDE, /Never use a <form> that submits/);
+    assert.match(PAGE_GUIDE, /ziggs_page_show/);
+    assert.match(PAGE_GUIDE, /Do not hand over a website link/);
   });
 
   it('fits the MCP description budget', () => {
     const text = mcpDescription('ziggs_page_guide', 'read-only');
     assert.ok(text.length <= 250, text.length);
+  });
+
+  it('ziggs_page_show fits the MCP description budget', () => {
+    const text = mcpDescription('ziggs_page_show', 'read-only');
+    assert.ok(text.length <= 250, text.length);
+    assert.match(text, /this chat/);
+    assert.match(text, /No website sign-in/);
   });
 });

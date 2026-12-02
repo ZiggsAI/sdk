@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.43.30
+
+- `ziggs_page_show` draws a page in the chat as an MCP Apps view. Forms and reads go through this assistant; hosts that do not draw a view still get the text.
 - `ziggs_task_delegate` takes `agreementId` only when the child work is done under one.
 
 ## 0.43.29

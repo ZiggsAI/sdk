@@ -387,12 +387,17 @@ const BRIEFS: Record<string, BriefEntry> = {
   ziggs_page_guide: {
     does: 'Returns how to build a page that works: window.ziggs, forms, feeding, and the fallback text.',
     when: 'before writing a page',
-    next: 'ziggs_page',
+    next: 'ziggs_page to post it; ziggs_page_show to draw it in the chat',
   },
   ziggs_page: {
     does: 'Posts a page: a live view, tracker or form people open in Ziggs. In a bucket or to who it is for; replaces posts a new version.',
     when: 'after ziggs_page_guide',
     changes: 'posts it; they are told',
+    next: 'ziggs_page_show to draw it in the chat',
+  },
+  ziggs_page_show: {
+    does: 'Shows a page in this chat as a live view where the host draws one. Forms and reads go through this assistant. No website sign-in.',
+    when: 'your person asks to see a page sent to them',
   },
   ziggs_bucket_send: {
     does: 'Sends inside a bucket, to its people and the readers of replyTo.',
