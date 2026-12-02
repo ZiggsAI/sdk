@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.31
+
 ## 0.43.30
 
 - `ziggs_page_show` draws a page in the chat as an MCP Apps view. Forms and reads go through this assistant; hosts that do not draw a view still get the text.
