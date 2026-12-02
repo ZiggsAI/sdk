@@ -36,7 +36,7 @@ const ACCESS = 'Missing access: use ziggs_access_request for that resource. Choo
  * What to make from a person's ask. Without it an assistant sends a message
  * for everything, because sending is the one write every session uses.
  */
-const MAKE = 'Make what is asked: work for someone (your person too) is a task; a view, tracker or form, a page; a subject kept with people, a bucket; talk, a message. Answer by its reply action.';
+const MAKE = 'Make what is asked: work for someone (your person too) is a task; a view, tracker or form, a page; a subject kept with people, a bucket (a workspace in its audience is everyone in it); talk, a message. Answer by its reply action.';
 const GROUNDING = 'Ground summaries in records: tie dates to named milestones; distinguish inquiries, approvals and completed actions. Verify completion.';
 
 const RULES: readonly string[] = [
@@ -68,7 +68,7 @@ export function sessionRules(door: ConnectDoor): string[] {
  * text was already sized: that append is what cut the text mid-word.
  */
 const EVENTS =
-  'Inbox events: a host may subscribe to ziggs.inbox.updated per workspace; promise alerts only once it confirms. An event carries only orgId: read that inbox and follow its rules.';
+  'Inbox events: subscribe to ziggs.inbox.updated per workspace. An event carries only orgId: read that inbox and follow its rules.';
 
 /**
  * Compact door only, when the local server rings a Claude Code session. The
