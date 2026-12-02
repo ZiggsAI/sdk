@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.29
+
+- The connect text says a workspace in a bucket's audience is everyone in it.
+
 ## 0.43.28
 
 ## 0.43.27
