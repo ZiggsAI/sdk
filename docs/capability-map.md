@@ -42,6 +42,7 @@ MCP tools across all configurations: **92**. SDK platform tools across exported 
 | `ziggs_agreement_subcontract` | Subcontract part of your work | n | n | n | `agreement_subcontract` |
 | `ziggs_app_call` | Use an app shared with you | - | n | n | `app_call` |
 | `ziggs_app_list` | List your apps | n | n | n | `app_list` |
+| `ziggs_app_request` | Ask someone for an app | - | n | n | `app_request` |
 | `ziggs_artifact_attach` | Attach to a task or agreement | n | n | n | `artifact_attach` |
 | `ziggs_artifact_complete_file` | Finish a large file upload | n | n | n | `artifact_complete_file` |
 | `ziggs_artifact_contribute` | Contribute an output | n | n | n | `artifact_contribute` |
@@ -64,7 +65,6 @@ MCP tools across all configurations: **92**. SDK platform tools across exported 
 | `ziggs_bucket_remove_member` | Remove from a bucket | - | n | n | `bucket_remove_member` |
 | `ziggs_bucket_rename` | Rename a bucket | - | n | n | `bucket_rename` |
 | `ziggs_bucket_send` | Send in a bucket | n | n | n | `bucket_send` |
-| `ziggs_connection_request` | Ask someone for a connection | - | n | n | `connection_request` |
 | `ziggs_context_callers` | Caller identity tree | - | n | n | `context_callers` |
 | `ziggs_context_delegate` | Pass on a narrower grant | n | n | n | `context_delegate` |
 | `ziggs_context_discover_grantable` | Find context you cannot read yet | n | n | n | `context_discover_grantable` |

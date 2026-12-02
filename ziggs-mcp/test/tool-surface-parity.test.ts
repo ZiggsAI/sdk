@@ -187,7 +187,7 @@ const PARITY_TABLE: ParityRow[] = [
   // suite builds the listed surface, so those two have no MCP twin here.
   { capability: 'list apps shared with you', sdk: 'app_list', mcp: 'ziggs_app_list' },
   { capability: 'use an app shared with you', sdk: 'app_call', reason: 'The freeform app-plus-tool-plus-args shape is off the listed MCP surface; ziggs_app_call registers only on a self-configured connection (cfg.directConnection).' },
-  { capability: 'request a connection', sdk: 'connection_request', reason: 'Off the listed MCP surface with the app call: a connected assistant cannot call an app there, so asking its person to grant one would be a trap. Registers only on a self-configured connection (cfg.directConnection).' },
+  { capability: 'ask someone for an app', sdk: 'app_request', reason: 'Off the listed MCP surface with the app call: a connected assistant cannot call an app there, so asking its person to share one would be a trap. Registers only on a self-configured connection (cfg.directConnection).' },
 
   // ── Artifact rail ─────────────────────────────────────────────────────────
   { capability: 'record an artifact', sdk: 'artifact_record', mcp: 'ziggs_artifact_record' },

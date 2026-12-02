@@ -7,7 +7,7 @@ import { createZiggsMcpServer } from '../src/server.js';
  * Rewrite test/registered-tools.snapshot.json from the tools every door lists
  * today: the compact door, the directory door, and a connection the caller
  * configured with their own operator key (which adds the app call and the
- * connection request). Run it when a tool is ADDED; a tool that is REMOVED
+ * app request). Run it when a tool is ADDED; a tool that is REMOVED
  * needs a row in src/retiredTools.ts instead, and the test says so.
  */
 const names = new Set<string>();

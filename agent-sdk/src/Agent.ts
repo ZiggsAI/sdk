@@ -1535,7 +1535,7 @@ export class Agent {
    */
   private canAskForAccess(): boolean {
     const tools = this.options.tools ?? this.options.services?.tools ?? [];
-    return tools.some((t) => toolName(t as ToolDefinition) === 'connection_request');
+    return tools.some((t) => toolName(t as ToolDefinition) === 'app_request');
   }
 
   /**

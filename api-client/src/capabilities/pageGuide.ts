@@ -53,7 +53,7 @@ export const PAGE_GUIDE = `LIVE HTML PAGES
     already listed instead of polling.
 - Writes: ziggs.act(action, label?). action is an object from an item's actions array, or:
   {action:'send', command:<MessageCommand>} or {action:'submit', form, fields}. The host confirms
-  outside the frame; payments, keys, connections, hire, approve, and similar acts are refused.
+  outside the frame; payments, keys, apps, hire, approve, and similar acts are refused.
 - Minimal script pattern: if (window.ziggs) { load(); ziggs.on('change', load); }
   async function load() {
     try {

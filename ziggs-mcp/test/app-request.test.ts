@@ -8,17 +8,16 @@ import type { ZiggsMcpConfig } from '../src/config.js';
 import { callZiggsTool, surfaceTools } from './support/surface.js';
 
 /**
- * ZIG-798 — ziggs_connection_request opens a connection-consent agreement as an
- * approvable card in the selected message context; the human approves it there like any
- * agreement, and on approval the server is connected (OAuth if needed) and the
- * agent is granted the tools. The old status-poll tool is gone — the agent
- * learns the outcome from ziggs_app_list.
+ * ziggs_app_request opens an app request as an approvable card in the selected
+ * message context; the human approves it there, and on approval the app (an
+ * MCP server) is connected (OAuth if needed) and shared with the agent. The old
+ * status-poll tool is gone: the agent learns the outcome from ziggs_app_list.
  */
 async function connectedClient(): Promise<Client> {
   const server = createZiggsMcpServer(
     { operatorKey: 'op', agentId: 'agent-1' } as unknown as Creds,
-    // Asking for a connection is only on a self-configured connection (an
-    // operator key), never on the listed surface a connected assistant gets.
+    // Asking for an app is only on a self-configured connection (an operator
+    // key), never on the listed surface a connected assistant gets.
     {
       ZIGGS_WEB_URL: 'https://ziggsai.com',
       directConnection: true,
@@ -39,19 +38,20 @@ function callText(result: unknown): string {
   return content.map((c) => c.text ?? '').join('');
 }
 
-describe('ziggs_connection_request (ZIG-798)', () => {
+describe('ziggs_app_request', () => {
   afterEach(() => mock.restoreAll());
 
-  it('exposes the tool as an context-bound consent, and drops the status poller', async () => {
+  it('exposes the tool as a context-bound app request, and drops the old names', async () => {
     const client = await connectedClient();
     const tools = await surfaceTools(client);
-    const request = tools.find((t) => t.name === 'ziggs_connection_request');
-    assert.ok(request, 'ziggs_connection_request should be registered');
+    const request = tools.find((t) => t.name === 'ziggs_app_request');
+    assert.ok(request, 'ziggs_app_request should be registered');
     assert.match(request.description ?? '', /context/);
-    assert.ok(
-      !tools.find((t) => t.name === 'ziggs_request_connection_status'),
-      'ziggs_request_connection_status should no longer be registered',
-    );
+    assert.match(request.description ?? '', /connect an app \(an MCP server\)/);
+    assert.doesNotMatch(request.description ?? '', /connection/i);
+    for (const gone of ['ziggs_connection_request', 'ziggs_request_connection_status']) {
+      assert.ok(!tools.find((t) => t.name === gone), `${gone} should no longer be registered`);
+    }
     await client.close();
   });
 
@@ -71,7 +71,7 @@ describe('ziggs_connection_request (ZIG-798)', () => {
     });
 
     const client = await connectedClient();
-    const result = await callZiggsTool(client, 'ziggs_connection_request', {
+    const result = await callZiggsTool(client, 'ziggs_app_request', {
         context: { kind: 'message', id: 'msg-1' },
         serverUrl: 'https://mcp.example.com/mcp',
         tools: ['search', 'fetch'],
@@ -109,7 +109,7 @@ describe('ziggs_connection_request (ZIG-798)', () => {
       async () => new Response('{"message":"boom"}', { status: 403 }),
     );
     const client = await connectedClient();
-    const result = await callZiggsTool(client, 'ziggs_connection_request', {
+    const result = await callZiggsTool(client, 'ziggs_app_request', {
         context: { kind: 'message', id: 'msg-1' },
         serverUrl: 'https://mcp.example.com/mcp',
         tools: ['repo:read'],
@@ -130,7 +130,7 @@ describe('ziggs_connection_request (ZIG-798)', () => {
       return new Response('{}', { status: 200 });
     });
     const client = await connectedClient();
-    const result = await callZiggsTool(client, 'ziggs_connection_request', {
+    const result = await callZiggsTool(client, 'ziggs_app_request', {
         context: { kind: 'message', id: 'msg-1' },
         serverUrl: 'https://mcp.example.com/mcp',
         tools: [],

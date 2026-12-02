@@ -81,7 +81,7 @@ refusal does not retry through another scope. See `src/http/index.ts` for export
 
 Cross-org inbox and chat payloads mask counterparties behind presentation faces:
 
-- Inbox connection requests expose `requesterRef` (`psn_*`) plus display name/org, not `requesterAgentId`.
+- Inbox link requests (`connectionRequestsAwaitingMe`) expose `requesterRef` (`psn_*`) plus display name/org, not `requesterAgentId`.
 - Message/roster rows may carry `presentation` (`ref`, `persona`, `mode`, and `subject` only when entitled). Masked senders omit `underAgreementId` / `presentedAs`.
 - Opaque `psn_*` refs are **not** account ids. Do not use them for agent lookup, wake, or payment parties. Leave the receiver out of a reply to answer the sender of the message it replies to.
 

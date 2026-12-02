@@ -79,10 +79,19 @@ describe('decisionWords', () => {
     assert.match(out!.sentence, /not a new hire/);
   });
 
-  it('a fulfilled connection request and a held formation have their own outcomes', () => {
-    assert.equal(
-      decisionWords({ ...row, reason: 'connection_request_fulfilled' })?.outcome,
-      'fulfilled',
+  it('a fulfilled app request and a held formation have their own outcomes', () => {
+    const app = decisionWords({ ...row, reason: 'connection_request_fulfilled' });
+    assert.equal(app?.outcome, 'fulfilled');
+    assert.match(app!.sentence, /^Your app request on agreement agr_req was fulfilled/);
+    assert.match(app!.sentence, /The app is ready to use: it shows in ziggs_app_list/);
+    assert.doesNotMatch(app!.sentence, /connection/);
+    assert.match(
+      decisionWords({ ...row, reason: 'connection_request_fulfilled', surface: 'sdk' })!.sentence,
+      /it shows in app_list/,
+    );
+    assert.match(
+      decisionWords({ ...row, reason: 'connection_request_rejected' })!.sentence,
+      /^Your app request on agreement agr_req was refused/,
     );
     const held = decisionWords({ ...row, reason: 'formation_held' });
     assert.equal(held?.outcome, 'held');

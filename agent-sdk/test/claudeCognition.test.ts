@@ -296,12 +296,13 @@ describe('summarizeContext / buildClaudeEventPrompt (ZIG-777)', () => {
     assert.match(p, /your proposal on agreement agr-crew-2 was declined/);
   });
 
-  it('a task given with no agreement says so: it costs nothing and lends no connections', () => {
+  it('a task given with no agreement says so: it costs nothing', () => {
     const none = buildClaudeEventPrompt({
       type: 'task_result',
       result: { taskId: 'task-free', state: 'active', agreementId: null },
     } as unknown as RawEvent, '');
-    assert.match(none, /Agreement: none\. This task is not done under a deal: it costs nothing/);
+    assert.match(none, /Agreement: none\. This task is not done under a deal: it costs nothing\./);
+    assert.doesNotMatch(none, /connections/);
 
     const under = buildClaudeEventPrompt({
       type: 'task_result',

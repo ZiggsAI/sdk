@@ -226,7 +226,7 @@ describe('a rare capability is found through the catalog, not made native', () =
     const names = await surfaceToolNames(client);
     for (const banned of [
       'ziggs_app_call',
-      'ziggs_connection_request',
+      'ziggs_app_request',
       'ziggs_payment_transfer',
       'ziggs_payment_hold',
       'ziggs_payment_release',

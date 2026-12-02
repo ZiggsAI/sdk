@@ -124,13 +124,10 @@ export {
   type RefusedRead,
 } from './context.js';
 export {
-  CONNECTION_CAPABILITIES,
-  requestConnectionCapability,
-} from './connections.js';
-export {
   APP_CAPABILITIES,
   appListCapability,
   appCallCapability,
+  appRequestCapability,
   boundMcpResult,
   MAX_MCP_RESULT_CHARS,
   MAX_MCP_TOOLS_LIST_CHARS,

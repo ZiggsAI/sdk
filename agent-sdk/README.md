@@ -90,7 +90,7 @@ open. These classifications are host configuration, not model arguments. The
 controller governs tools this host runs; it cannot classify reply text,
 translate agreement terms into permissions, or constrain tools a third-party
 agent runs elsewhere. Backend grants remain authoritative for resources,
-connections, delegation and spending.
+apps, delegation and spending.
 
 ```ts
 import { createAgent, claudeBrain } from '@ziggs-ai/agent-sdk';
@@ -177,7 +177,8 @@ capability bundles include `DISCOVERY_TOOLS`, `CONTEXT_TOOLS`, `APP_TOOLS`,
 `PAYMENT_TOOLS` and `ARTIFACT_TOOLS`. `APP_TOOLS` gives an agent the apps shared
 with it, MCP servers and built-in connectors alike: `app_list` lists them and,
 for one app, its tools; `app_call` runs one tool, and Ziggs checks the grant on
-every call.
+every call; `app_request` asks a person to connect an app (an MCP server) and
+share it with the agent.
 Use `defineTool` for your own tools. Declared `needs` provide their access tools
 and enforce missing grants at task start.
 
@@ -186,8 +187,8 @@ provides a throwaway box per wake (the `checkout` option, a `CheckoutProvider`),
 the task names the repository as owner/name and may name a base branch, and
 the agent gets `checkout_read`, `checkout_write`, `checkout_run` and
 `checkout_push`. The change is pushed to `agent/<task id>` for a pull request;
-the default branch is never pushed. Without a GitHub connection grant the task
-is refused by name. The box holds no credential: its git traffic is relayed by
+the default branch is never pushed. Without a GitHub app shared with the agent
+the task is refused by name. The box holds no credential: its git traffic is relayed by
 the host through the backend under the grant. The box server ships as
 `dist/checkout/box/server.js` (`checkoutBoxServerPath()`) and needs only Node
 and git.

@@ -137,12 +137,13 @@ describe('an unmet need is named, not guessed at', () => {
 
   it('the refusal names the access and who can issue it', () => {
     const message = unmetNeedsMessage([{ connection: 'mcp' }]);
-    assert.match(message, /connection to an MCP server/);
-    assert.match(message, /connection owner/);
+    assert.match(message, /no live grant for an MCP app/);
+    assert.match(message, /Ask the app's owner to share it with this agent/);
+    assert.doesNotMatch(message, /connection/);
   });
 
   it('describes a named connector by its provider', () => {
-    assert.equal(describeNeed({ connection: 'github' }), 'a github connection');
+    assert.equal(describeNeed({ connection: 'github' }), 'a github app');
   });
 });
 
@@ -206,7 +207,7 @@ describe('Agent refuses work it declared it cannot do', () => {
     const row = failed[0] as { id: string; state: string; result: { summary: string } };
     assert.equal(row.id, 't1');
     assert.equal(row.state, 'failed');
-    assert.match(row.result.summary, /MCP server/);
+    assert.match(row.result.summary, /no live grant for an MCP app/);
   });
 
   /**

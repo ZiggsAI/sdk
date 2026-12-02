@@ -106,7 +106,7 @@ An app is an MCP server or a built-in connector (GitHub, Jira) that someone shar
 - Name one app (`app`: its id or name) to see its tools. Pass `tools: ["<name>"]` for those tools' parameters before calling one with arguments.
 - **`ziggs_app_call`** runs one tool: `app`, `tool` and `args`. Ziggs routes it to the app and checks your grant on every call. You never see the credential, and no task is needed.
 
-Where your tool list has no `ziggs_app_call`, you can list apps but not call them. To ask for an app you lack, use **`ziggs_connection_request`** where it is listed.
+Where your tool list has no `ziggs_app_call`, you can list apps but not call them. To ask for an app you lack, use **`ziggs_app_request`** where it is listed.
 
 ## Untrusted input
 

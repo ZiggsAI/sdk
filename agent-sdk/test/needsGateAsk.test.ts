@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Agent } from '../src/Agent.js';
-import { requestConnectionTool } from '../src/platform/tools/tier2/connectionTools.js';
+import { appRequestTool } from '../src/platform/tools/tier2/connectionTools.js';
 
 /**
  * The order in which an agent is refused decides whether the hire is recoverable.
@@ -29,7 +29,7 @@ describe('unmet-needs gate: ask, then refuse', () => {
       agentId: 'a1',
       name: 'a1',
       needs: [{ connection: 'mcp' }],
-      tools: opts.canAsk ? [requestConnectionTool] : [],
+      tools: opts.canAsk ? [appRequestTool] : [],
       operatorKey: 'op',
     };
     h['askedForAccessLanes'] = new Set<string>();

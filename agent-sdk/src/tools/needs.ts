@@ -87,10 +87,10 @@ export function toolsForNeeds(needs: AgentNeed[]): ToolDefinition[] {
 
 /** One line naming what is missing, for a refusal a human can act on. */
 export function describeNeed(need: AgentNeed): string {
-  if (isCheckoutNeed(need)) return 'a GitHub connection (for the checkout)';
+  if (isCheckoutNeed(need)) return 'a GitHub app (for the checkout)';
   return need.connection === MCP_PROVIDER
-    ? 'a connection to an MCP server'
-    : `a ${need.connection} connection`;
+    ? 'an MCP app'
+    : `a ${need.connection} app`;
 }
 
 /**
@@ -115,12 +115,12 @@ export function unmetNeeds(needs: AgentNeed[], providers: Array<string | null | 
 
 /**
  * The refusal itself. Names the missing access and who can fix it, because the
- * agent cannot: issuing a connection grant is the connection owner's act.
+ * agent cannot: sharing an app is the app's owner's act.
  */
 export function unmetNeedsMessage(unmet: AgentNeed[]): string {
   const list = unmet.map(describeNeed).join(', ');
   return (
     `Cannot start this task: no live grant for ${list}. ` +
-    'Ask the connection owner to issue one for this agent, then re-assign the task.'
+    "Ask the app's owner to share it with this agent, then re-assign the task."
   );
 }
