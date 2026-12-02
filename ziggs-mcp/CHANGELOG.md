@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.34
+
+- A page view lists tasks with `assignedTo` and sends form entries with the viewer's workspace, so My tasks and Submit work on a connection that has more than one.
+
 ## 0.43.33
 
 ## 0.43.32

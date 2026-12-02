@@ -144,7 +144,13 @@ export const PAGE_CARD_HTML = `<!doctype html>
     }
     if (kind === "task") {
       if (filters.id) return callTool("ziggs_task_get", { taskId: filters.id });
-      return callTool("ziggs_task_list", { state: filters.state, assigneeId: filters.assigneeId, limit: filters.limit });
+      return callTool("ziggs_task_list", {
+        state: filters.state,
+        assignedTo: filters.assignedTo || filters.assigneeId,
+        assignedToMe: filters.assignedToMe,
+        orgId: page.viewer && (page.viewer.activeOrgId || page.viewer.orgId),
+        limit: filters.limit
+      });
     }
     if (kind === "agreement") {
       if (filters.id) return callTool("ziggs_agreement_get", { agreementId: filters.id });
@@ -163,6 +169,7 @@ export const PAGE_CARD_HTML = `<!doctype html>
   function actCall(action, label) {
     if (action && action.action === "submit") {
       return callTool("ziggs_message_send", {
+        orgId: page.viewer && (page.viewer.activeOrgId || page.viewer.orgId),
         command: {
           operationId: uuid(),
           content: { text: "Filled in " + action.form },
