@@ -3,6 +3,7 @@ import { INBOUND_DISCOVERY_POLICY } from '../inboundDiscoveryPolicy.js';
 import { HistoryFormatter, AgreementFormatter } from '../formatters/index.js';
 import { validateContext } from '../cognition/validateContext.js';
 import type { RawEvent } from './buildOutcome.js';
+import { NO_AGREEMENT_TASK_LINE, taskHasNoAgreement } from './taskAgreementLine.js';
 import { isBroadcastTarget, isOpaquePresentationRef, partySideIds, type AgreementParties, type AgreementPartySide } from '@ziggs-ai/api-client';
 import {
   LANE_BOOK_KEY,
@@ -295,6 +296,8 @@ ${this._renderDecisionSchemaFromActions(actions, senderMeta, ctxObj, omitMessage
       if (typeof money?.price === 'number' && (money.price as number) > 0) {
         lines.push(`  Price: ${money.price} hundredths of a point (${money.paymentStatus})`);
       }
+    } else if (taskHasNoAgreement(task)) {
+      lines.push(NO_AGREEMENT_TASK_LINE);
     }
 
     lines.push('');

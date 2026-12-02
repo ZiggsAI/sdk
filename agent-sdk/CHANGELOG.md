@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A task given with no agreement now says so in the wake: it costs nothing, and no agreement's connections apply to it.
+
 ## 0.48.24
 
 ## 0.48.23
