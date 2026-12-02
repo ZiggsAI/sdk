@@ -95,6 +95,15 @@ describe('a page in the chat (MCP Apps)', () => {
       assert.ok(content.text.includes('Filled in '));
       assert.ok(content.text.includes('replyToMessageId'));
       assert.doesNotMatch(content.text, /ui\/open-link/);
+      const start = content.text.indexOf('<script>');
+      const end = content.text.lastIndexOf('</script>');
+      assert.ok(start >= 0 && end > start);
+      const inner = content.text.slice(start + '<script>'.length, end);
+      assert.equal(
+        inner.toLowerCase().includes('</script>'),
+        false,
+        'an inner close tag ends the host script, so the view stops at Opening page…',
+      );
     } finally { await client.close(); }
   });
 
