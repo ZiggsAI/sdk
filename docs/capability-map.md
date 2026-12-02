@@ -9,13 +9,13 @@ This describes this checkout. A deployed package or a connector with cached decl
 
 | Configuration | Native tools | Catalog only | Total |
 |---|---:|---:|---:|
-| consent | 77 | 0 | 77 |
-| direct | 89 | 0 | 89 |
-| debug | 90 | 0 | 90 |
+| consent | 78 | 0 | 78 |
+| direct | 90 | 0 | 90 |
+| debug | 91 | 0 | 91 |
 
 `consent`: connected assistants; `direct`: configured operator keys; `debug`: internal tools enabled.
 
-MCP tools across all configurations: **93**. SDK platform tools across exported bundles: **74**.
+MCP tools across all configurations: **94**. SDK platform tools across exported bundles: **74**.
 
 ## Tools
 
@@ -99,6 +99,7 @@ MCP tools across all configurations: **93**. SDK platform tools across exported 
 | `ziggs_org_list` | List your orgs | n | n | n | - |
 | `ziggs_page` | Post a page | n | n | n | `page` |
 | `ziggs_page_guide` | How to build a page | n | n | n | `page_guide` |
+| `ziggs_page_show` | Show a page in this chat | n | n | n | - |
 | `ziggs_party_note` | Note who a person not on Ziggs yet is | - | n | n | `party_note` |
 | `ziggs_payment_balance` | Check your points | n | n | n | `payment_balance` |
 | `ziggs_people` | Find people | n | n | n | `people` |

@@ -13,6 +13,9 @@ export const PAGE_GUIDE = `LIVE HTML PAGES
   to so they are told. A new page starts a thread of its own, even when you post it in answer
   to someone, and that thread is the page. Its own address is the result's page.address
   (/pages/<thread>); use it, never invent one.
+- When your person asks to see a page, show it in this chat with ziggs_page_show (the message
+  that carries it, or that /pages/ address). Do not hand over a website link. Hosts that draw
+  a view render it here; others get the same text. Forms they fill are sent by you, as them.
 - Post a page into the conversation it is for: a customer's bucket, a visitor's conversation.
   A page in the bucket your listing is invited into reaches everyone who comes in through the
   listing: each gets a bucket of their own with it, and their form entries stay there. Everything

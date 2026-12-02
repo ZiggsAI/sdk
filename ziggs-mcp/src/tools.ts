@@ -5,6 +5,8 @@ import {
   inboxCardResult,
   registerInboxCardResource,
 } from './inboxCard.js';
+import { PAGE_CARD_TOOL_META, registerPageCardResource } from './pageCard.js';
+import { pageShowToolResult } from './pageShow.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
@@ -1132,6 +1134,22 @@ registerStrictTool(
     INBOX_CARD_TOOL_META,
   );
   registerInboxCardResource(server);
+
+  registerStrictTool(
+    server,
+    'ziggs_page_show',
+    {
+      ref: z
+        .string()
+        .describe(
+          'The message that carries the page, or its /pages/ address.',
+        ),
+    },
+    readOnly('Show a page in this chat'),
+    async ({ ref }) => pageShowToolResult(ref, creds),
+    PAGE_CARD_TOOL_META,
+  );
+  registerPageCardResource(server);
 
   /**
    * The ack, split out of the read.
