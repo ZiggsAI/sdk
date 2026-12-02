@@ -35,7 +35,7 @@ export {
   APP_TOOLS,
   appListTool,
   appCallTool,
-  requestConnectionTool,
+  appRequestTool,
 } from './tier2/connectionTools.js';
 export {
   CONTEXT_TOOLS,

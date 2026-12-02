@@ -60,7 +60,7 @@ import {
   downloadArtifactCapability,
   appListCapability,
   appCallCapability,
-  requestConnectionCapability,
+  appRequestCapability,
   agreementClaimCapability,
   agreementSubcontractCapability,
   listTasksCapability,
@@ -319,7 +319,7 @@ async function loadSessionBinding(
 // ziggs_task_create are the same moves, one step at a time. Provisioning a
 // whole relay is operator work and belongs on an operator surface.
 
-function registerConnectionTools(
+function registerAppTools(
   server: McpServer,
   creds: Creds,
   cfg: ZiggsMcpConfig,
@@ -339,7 +339,7 @@ function registerConnectionTools(
   registerCapability(server, appListCapability, creds);
   if (!cfg.directConnection) return;
   registerCapability(server, appCallCapability, creds);
-  registerCapability(server, requestConnectionCapability, creds);
+  registerCapability(server, appRequestCapability, creds);
 }
 
 function inboxFor(creds: Creds): InboxClient {
@@ -1562,10 +1562,10 @@ registerStrictTool(
   );
 
   // ---------------------------------------------------------------------------
-  // Connection proxy
+  // Apps
   // ---------------------------------------------------------------------------
 
-  registerConnectionTools(server, creds, cfg);
+  registerAppTools(server, creds, cfg);
 
   registerTrustTools(server, creds, cfg);
   registerPaymentTools(server, creds);

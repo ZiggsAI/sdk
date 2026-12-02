@@ -63,6 +63,7 @@ const RENAMED: ReadonlyArray<readonly [string, string, string?]> = [
   ['ziggs_list_connections', 'ziggs_app_list'],
   ['ziggs_connection_list', 'ziggs_app_list', 'One list for every app, MCP server or built-in connector.'],
   ['ziggs_connection_proxy', 'ziggs_app_call', 'One call for every app; Ziggs routes it by the app.'],
+  ['ziggs_connection_request', 'ziggs_app_request', 'What a person connects and shares with you is an app now.'],
   ['ziggs_mcp_tools_list', 'ziggs_app_list', 'Name the app to see its tools.'],
   ['ziggs_mcp_tool_call', 'ziggs_app_call', 'One call for every app; Ziggs routes it by the app.'],
   ['ziggs_list_grants', 'ziggs_grant_list'],
@@ -80,6 +81,7 @@ const RENAMED: ReadonlyArray<readonly [string, string, string?]> = [
   ['ziggs_read_context', 'ziggs_context_read'],
   ['ziggs_record_artifact', 'ziggs_artifact_record'],
   ['ziggs_redeem_party_connection_invite', 'ziggs_agreement_claim'],
+  ['ziggs_request_connection', 'ziggs_app_request', 'What a person connects and shares with you is an app now.'],
   ['ziggs_request_connection_status', 'ziggs_app_list'],
   ['ziggs_request_link', 'ziggs_link_propose'],
   ['ziggs_request_party_connection', 'ziggs_link_propose'],
@@ -164,7 +166,6 @@ const OTHER: ReadonlyArray<readonly [string, RetiredTool]> = [
   ['ziggs_mark_task_processing', gone('Nothing replaces it. Nearest: ziggs_inbox_claim.')],
   ['ziggs_update_task_state', gone('Nothing replaces it. Finish with ziggs_task_set_result or stop with ziggs_task_cancel.')],
   ['ziggs_switch_org', gone('The workspace is chosen when Ziggs is connected. See them with ziggs_org_list.')],
-  ['ziggs_request_connection', gone('Requesting a connection is not a Ziggs MCP tool any more. See yours with ziggs_app_list.')],
   ['ziggs_artifact_reextract', gone('Not an agent tool any more.')],
   ['ziggs_provision_relay_workers', gone('Not an agent tool any more. Engage agents with the agreement tools and ziggs_task_create.')],
 ];

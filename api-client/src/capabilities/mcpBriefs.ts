@@ -196,7 +196,7 @@ const BRIEFS: Record<string, BriefEntry> = {
     does: 'Lists grants you hold, or with role issuer the grants you caused. An empty list means no grants of your own, not no access.',
   },
   ziggs_access_request: {
-    does: 'Requests access to a named resource, a connection (connectionTools), or wallet spend (spendingMaxAmount). recipientId names the approver; refusals list eligible approvers.',
+    does: 'Requests access to a named resource, an app (connectionTools), or wallet spend (spendingMaxAmount). recipientId names the approver; refusals list eligible approvers.',
     changes: 'creates a pending approval; grants nothing until approved',
   },
   ziggs_context_delegate: {
@@ -329,7 +329,7 @@ const BRIEFS: Record<string, BriefEntry> = {
     changes: 'replaces the notes; empty clears them',
   },
 
-  // Connections and points
+  // Apps and points
   // The listed door lists apps but cannot call them, so only the compact
   // door's list names the parameters a call needs. Neither names
   // ziggs_app_call: a door without it would point at a tool it lacks.
@@ -344,9 +344,9 @@ const BRIEFS: Record<string, BriefEntry> = {
     changes: 'whatever that tool changes in the app',
     next: 'ziggs_app_list names apps and their tools',
   },
-  ziggs_connection_request: {
-    does: 'Asks a person to connect an MCP server and grant you its tools.',
-    changes: 'requests consent in the recipient’s inbox for explicit message/work context',
+  ziggs_app_request: {
+    does: 'Asks a person to connect an app (an MCP server) and share its tools with you.',
+    changes: 'puts an app request in the recipient’s inbox for explicit message/work context',
     next: 'once approved, ziggs_app_list shows it',
   },
   // Buckets: pointers to items and people; access is computed from the items' grants.

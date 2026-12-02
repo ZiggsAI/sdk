@@ -426,9 +426,10 @@ describe('PromptBuilder — language hygiene', () => {
 describe('PromptBuilder — a task with no agreement', () => {
   const builder = new PromptBuilder({ description: 'Snapshot test agent' });
 
-  it('says the task costs nothing and lends no connections', () => {
+  it('says the task costs nothing', () => {
     const out = builder._renderTaskResultEvent({ taskId: 'task-free', description: 'Draft', state: 'active', agreementId: null }, 'user-001');
-    assert.match(out, /Agreement: none\. This task is not done under a deal: it costs nothing/);
+    assert.match(out, /Agreement: none\. This task is not done under a deal: it costs nothing\./);
+    assert.doesNotMatch(out, /connections/);
   });
 
   it('keeps the agreement block for a task under one, and says nothing when the field is missing', () => {

@@ -60,8 +60,8 @@ describe('a checkout need', () => {
   });
 
   it('refuses by name', () => {
-    assert.equal(describeNeed({ checkout: 'git' }), 'a GitHub connection (for the checkout)');
-    assert.match(unmetNeedsMessage([{ checkout: 'git' }]), /no live grant for a GitHub connection \(for the checkout\)/);
+    assert.equal(describeNeed({ checkout: 'git' }), 'a GitHub app (for the checkout)');
+    assert.match(unmetNeedsMessage([{ checkout: 'git' }]), /no live grant for a GitHub app \(for the checkout\)/);
   });
 });
 

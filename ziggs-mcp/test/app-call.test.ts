@@ -82,7 +82,7 @@ describe('ziggs_app_call', () => {
     // The call is the freeform target-plus-payload shape, and a request for
     // a grant the caller could never use here is a trap for the person asked
     // to approve it. Only the read-only list stays.
-    for (const gone of ['ziggs_app_call', 'ziggs_connection_request']) {
+    for (const gone of ['ziggs_app_call', 'ziggs_app_request']) {
       assert.equal(names.includes(gone), false, `${gone} must be off the listed surface`);
     }
     assert.ok(names.includes('ziggs_app_list'), 'the list stays, so a caller can still see what exists');
@@ -92,7 +92,7 @@ describe('ziggs_app_call', () => {
   it('a self-configured connection keeps the whole rail', async () => {
     const client = await connectedClient({ directConnection: true });
     const names = (await surfaceTools(client)).map((t) => t.name);
-    for (const kept of ['ziggs_app_list', 'ziggs_app_call', 'ziggs_connection_request']) {
+    for (const kept of ['ziggs_app_list', 'ziggs_app_call', 'ziggs_app_request']) {
       assert.ok(names.includes(kept), `${kept} should be on a self-configured connection`);
     }
     await client.close();

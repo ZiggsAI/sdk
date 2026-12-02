@@ -182,7 +182,7 @@ const MATERIAL_EFFECTS: Readonly<Record<string, NextCallEffects>> = {
   },
   introduction_redeem: {
     relationship:
-      'a stranger redeem stages a link both humans must approve — it is not a live connection yet',
+      'a stranger redeem stages a link both humans must approve — it is not a live link yet',
   },
   link_propose: {
     relationship:

@@ -83,13 +83,14 @@ describe('openCheckout refuses by name', () => {
   it('a hire with no GitHub grant', async () => {
     const d = deps({ provider: { checkpoints: checkpoints(), start: async () => { throw new Error('must not start'); } }, listConnections: async () => [{ connectionId: 'con_linear', provider: 'linear', grants: [{ grantId: 'g' } as never] }] });
     assert.equal(await openCheckout(d), 'refused');
-    assert.match(d.failed[0].reason, /no live grant for a GitHub connection \(for the checkout\)/);
+    assert.match(d.failed[0].reason, /no live grant for a GitHub app \(for the checkout\)/);
   });
 
   it('a GitHub grant the door says cannot see the repository', async () => {
     const d = deps({ doorStatus: 404, provider: { checkpoints: checkpoints(), start: async () => { throw new Error('must not start'); } } });
     assert.equal(await openCheckout(d), 'refused');
-    assert.match(d.failed[0].reason, /no GitHub connection grant on this hire can read ZiggsAI\/frontend/);
+    assert.match(d.failed[0].reason, /no GitHub app shared with this agent can read ZiggsAI\/frontend/);
+    assert.match(d.failed[0].reason, /Ask the app's owner to share a GitHub app/);
     assert.match(d.failed[0].reason, /con_gh: 404/);
   });
 

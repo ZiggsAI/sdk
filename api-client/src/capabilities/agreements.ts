@@ -97,7 +97,7 @@ export const agreementClaimCapability: CapabilityDefinition = {
     connections: {
       type: 'object',
       description:
-        "Listing-required connections: {kind:connectionId}, owned by you. Grants end with the hire. With mandateAgreementId, omit to use that job choice.",
+        "Listing-required apps: {kind:connectionId}, owned by you. Grants end with the hire. With mandateAgreementId, omit to use that job choice.",
     },
     hireFor: {
       type: 'string',
@@ -125,7 +125,7 @@ function claimConnections(raw: unknown): { connections: Record<string, string> }
   if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('connections must be an object of { <kind>: <connectionId> }');
   const connections: Record<string, string> = {};
   for (const [kind, id] of Object.entries(raw as Record<string, unknown>)) {
-    if (typeof id !== 'string' || !id.trim()) throw new Error(`connections.${kind} must be one of your connection ids`);
+    if (typeof id !== 'string' || !id.trim()) throw new Error(`connections.${kind} must be the id of one of your apps`);
     connections[kind] = id.trim();
   }
   return Object.keys(connections).length ? { connections } : undefined;

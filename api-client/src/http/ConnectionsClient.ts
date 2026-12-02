@@ -22,7 +22,7 @@ export function assertNoLeakedConnectionSecret(serialized: string): void {
   for (const re of LEAKED_SECRET_PATTERNS) {
     if (re.test(serialized)) {
       throw new Error(
-        "connection proxy response withheld: it appears to contain a credential (token-leak guard)",
+        "app response withheld: it appears to contain a credential (token-leak guard)",
       );
     }
   }
@@ -219,7 +219,7 @@ export class ConnectionsClient {
     const railBlocked = unreadableRails.find((r) => r.rail === "connection");
     if (railBlocked && items.length === 0) {
       throw new Error(
-        `Cannot read this agent's connection grants: the operator key is missing the ` +
+        `Cannot read this agent's app grants: the operator key is missing the ` +
           `"${railBlocked.requiredScope}" scope, so the grant list came back empty whether or not ` +
           'a grant exists. Re-mint the key with that scope (the "launcher-mcp-broker" preset includes it).',
       );
@@ -329,10 +329,10 @@ export class ConnectionsClient {
   }
 
   /**
-   * agent-initiated MCP connection request: ask the principal to
-   * connect a remote MCP server and grant this agent the listed tools. Opens a
-   * connection-consent agreement for explicit work/message context; on approval the
-   * server is connected (if needed) and the agent is granted the tools.
+   * Agent-initiated app request (`app_request`): ask a person to connect an
+   * app (a remote MCP server) and share the listed tools with this agent. Opens
+   * an app request for explicit work/message context; on approval the server is
+   * connected (if needed) and the agent is granted the tools.
    */
   async requestMcpConnection({
     serverUrl,
