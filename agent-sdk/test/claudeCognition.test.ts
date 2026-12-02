@@ -296,6 +296,28 @@ describe('summarizeContext / buildClaudeEventPrompt (ZIG-777)', () => {
     assert.match(p, /your proposal on agreement agr-crew-2 was declined/);
   });
 
+  it('a task given with no agreement says so: it costs nothing and lends no connections', () => {
+    const none = buildClaudeEventPrompt({
+      type: 'task_result',
+      result: { taskId: 'task-free', state: 'active', agreementId: null },
+    } as unknown as RawEvent, '');
+    assert.match(none, /Agreement: none\. This task is not done under a deal: it costs nothing/);
+
+    const under = buildClaudeEventPrompt({
+      type: 'task_result',
+      result: { taskId: 'task-paid', state: 'active', agreementId: 'agr-7' },
+    } as unknown as RawEvent, '');
+    assert.match(under, /Agreement: agr-7/);
+    assert.doesNotMatch(under, /Agreement: none/);
+
+    // A row that does not carry the field at all says nothing either way.
+    const unknown = buildClaudeEventPrompt({
+      type: 'task_result',
+      result: { taskId: 'task-partial', state: 'active' },
+    } as unknown as RawEvent, '');
+    assert.doesNotMatch(unknown, /Agreement: none/);
+  });
+
   it('a task wake says which handed-out tasks returned their results, and how to read them', () => {
     const p = buildClaudeEventPrompt({
       type: 'task_result',

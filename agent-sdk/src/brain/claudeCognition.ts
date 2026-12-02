@@ -20,6 +20,7 @@ import {
 } from '@anthropic-ai/claude-agent-sdk';
 import { decisionWords } from '@ziggs-ai/api-client';
 import type { RawEvent } from '../runtime/buildOutcome.js';
+import { NO_AGREEMENT_TASK_LINE, taskHasNoAgreement } from '../runtime/taskAgreementLine.js';
 import { getBatchEvents } from '../context/batch.js';
 import { DEFAULT_MODEL } from '../shared/fleetModel.js';
 
@@ -510,6 +511,7 @@ function renderEventLines(event: RawEvent | undefined, lines: string[], now: Dat
       lines,
     );
     if (typeof result.agreementId === 'string') lines.push(`Agreement: ${result.agreementId}`);
+    else if (typeof result.taskId === 'string' && taskHasNoAgreement(result)) lines.push(NO_AGREEMENT_TASK_LINE);
     if (typeof result.state === 'string') lines.push(`Task state: ${result.state}`);
     // The deadline and the reminder budget the creator set on this task.
     //

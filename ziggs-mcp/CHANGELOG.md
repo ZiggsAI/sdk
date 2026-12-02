@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `ziggs_task_delegate` takes `agreementId` only when the child work is done under one.
+
 ## 0.43.29
 
 - The connect text says a workspace in a bucket's audience is everyone in it.

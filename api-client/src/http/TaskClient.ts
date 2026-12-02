@@ -863,9 +863,10 @@ export interface HeldDelegation {
 }
 
 export async function delegateTask(taskId: string, body: {
-  agreementId: string; assigneeId: string; instructionArtifactId: string;
+  /** The agreement the child work is done under; omit it for a teammate or an agent you run. */
+  agreementId?: string; assigneeId: string; instructionArtifactId: string;
   inputArtifactIds?: string[]; idempotencyKey?: string;
-}, creds: Creds): Promise<{ taskId: string; agreementId: string; parentTaskId: string } | HeldDelegation> {
+}, creds: Creds): Promise<{ taskId: string; agreementId: string | null; parentTaskId: string } | HeldDelegation> {
   const { idempotencyKey, ...payload } = body;
   return taskTransfer(taskId, 'delegations', payload, creds, idempotencyKey);
 }

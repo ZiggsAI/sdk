@@ -81,6 +81,21 @@ export class TaskService {
     return getSubtasks(parentTaskId, this.creds);
   }
 
+  /** A task given with no agreement: the server decides what it carries from the caller's right to give the assignee work. */
+  async spawnWithoutAgreement(taskData: Omit<CreateTaskData, 'agreementId'>): Promise<Task | HeldTaskCreate> {
+    try {
+      const result = await createTask({ ...taskData }, this.creds);
+      runtimeLog.info('TaskService', 'handOver' in result
+        ? 'Task with no agreement named waits on approval'
+        : `Task given with no agreement named: ${result?.taskId || 'unknown'}`);
+      return result;
+    } catch (error) {
+      const e = error as { message?: string; status?: number; body?: string };
+      runtimeLog.error('TaskService', `Task spawn failed (no agreement, assignee ${taskData.assigneeId ?? '-'}): status=${e.status ?? '?'} ${e.message}${e.body ? ` | body=${e.body}` : ''}`);
+      throw error;
+    }
+  }
+
   async spawnUnderAgreement(agreementId: string, taskData: Omit<CreateTaskData, 'agreementId'>): Promise<Task | HeldTaskCreate> {
     if (!agreementId) throw new Error('TaskService.spawnUnderAgreement: agreementId is required');
     try {
