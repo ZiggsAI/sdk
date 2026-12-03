@@ -8,6 +8,7 @@ import {command,message} from './fixtures/message.js';
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { assistantRequestHeaders, withWorkExecution, type WorkExecutionContext } from '@ziggs-ai/api-client';
 import { createZiggsEffectHandler } from '../src/platform/ZiggsEffectHandler.js';
 import { createDeliveryWriteKeys } from '../src/runtime/deliveryWriteKeys.js';
 import type { Effect, LlmMessage, LlmToolSchema } from '../src/types.js';
@@ -120,6 +121,46 @@ describe('ZIG-306: effect observation seam', () => {
     assert.equal(ops.length, 2);
     assert.match(ops[0], /^operation_started:/);
     assert.match(ops[1], /^operation_completed:/);
+  });
+
+  it('a tool call in a message-bound run writes its started + completed rows; an unbound lane writes none', async () => {
+    const writes: Array<{ text?: string; contentType?: string; run?: string }> = [];
+    const deps = makeDeps({
+      conversationFor: () => undefined,
+      artifactsClient: {
+        write: async (a: any) => { writes.push({ ...a, run: assistantRequestHeaders()['X-Ziggs-Execution'] }); return {}; },
+        recordThought: async () => ({}),
+      } as any,
+    });
+    const eff = createZiggsEffectHandler(deps);
+    const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+    const operations = () => writes.filter((w) => w.contentType === 'operation');
+
+    // A plain request-and-reply run: bound to the request, with no agreement and no task.
+    const messageRun: WorkExecutionContext = {
+      contextId: 'ctx-message-run', actorId: 'test-agent', principalId: 'u1',
+      agreementId: null, taskId: null, position: 'provider',
+      audienceIds: ['u1', 'test-agent'], audienceRevision: '1',
+      action: { kind: 'message', id: 'm1' },
+    };
+    await withWorkExecution(messageRun, async () => {
+      const r = await eff({ kind: 'tool-call', sessionId: 'msgn-lane', name: 'some_tool', args: { x: 1 } });
+      assert.equal((r as any).ok, true);
+      await flush();
+    });
+    const inRun = operations();
+    assert.equal(inRun.length, 2);
+    assert.match(inRun[0].text ?? '', /^operation_started:/);
+    assert.match(inRun[1].text ?? '', /^operation_completed:/);
+    // Each row is written inside the run, so the server files it under that run.
+    assert.deepEqual(inRun.map((w) => w.run), ['ctx-message-run', 'ctx-message-run']);
+
+    // The same call on a lane with no run writes nothing.
+    writes.length = 0;
+    const r = await eff({ kind: 'tool-call', sessionId: 'msgn-lane', name: 'some_tool', args: { x: 1 } });
+    assert.equal((r as any).ok, true);
+    await flush();
+    assert.deepEqual(operations(), []);
   });
 
   it('threads eff into the tool context so eff-backed tools resolve on the shared path (ZIG-775)', async () => {
