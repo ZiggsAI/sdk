@@ -42,7 +42,7 @@ const GROUNDING = 'Ground summaries in records: tie dates to named milestones; d
 const RULES: readonly string[] = [
   WAIT,
   'Honor task.control: on pause or stop, start nothing new on that task, settle what is in flight, then ziggs_task_acknowledge_control with its requestId.',
-  'To engage someone: reuse an active agreement that covers the work; else claim their listing (listings are not countered); else post ziggs_agreement_request; propose directly only for bespoke terms.',
+  'To engage someone: reuse an active agreement that covers the work; else claim their listing (listings are not countered); else post ziggs_request_post; propose directly only for bespoke terms.',
   ACCESS,
   MAKE,
   GROUNDING,

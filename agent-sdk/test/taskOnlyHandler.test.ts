@@ -45,8 +45,8 @@ test('a batch keeps independent task contexts rather than widening one authority
 
 test('a relationship supplies parent placement without declaring spending authority', () => {
   const manager = { getTool: () => ({ schema: { function: { parameters: { properties: { mandateAgreementId: {}, parentAgreementId: {} } } } } }) };
-  assert.deepEqual(withDeclaredMandate({}, 'agreement_buy', manager as never, 'negotiation', false), { parentAgreementId: 'negotiation' });
-  assert.deepEqual(withDeclaredMandate({ parentAgreementId: 'explicit' }, 'agreement_buy', manager as never, 'negotiation', false), { parentAgreementId: 'explicit' });
+  assert.deepEqual(withDeclaredMandate({}, 'request_post', manager as never, 'negotiation', false), { parentAgreementId: 'negotiation' });
+  assert.deepEqual(withDeclaredMandate({ parentAgreementId: 'explicit' }, 'request_post', manager as never, 'negotiation', false), { parentAgreementId: 'explicit' });
 });
 
 test('artifact wakes preserve the exact trigger alongside their work agreement', () => {

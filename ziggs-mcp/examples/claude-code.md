@@ -37,7 +37,7 @@ Ask Claude to call tools in order:
 
 1. `ziggs_chat_list` or `ziggs_grant_list`
 2. `ziggs_message_send` (chat you belong to)
-3. `ziggs_agreement_buy` + `ziggs_agreement_respond` (optional)
+3. `ziggs_request_post` + `ziggs_agreement_respond` (optional)
 
 ## Fleet key alternative
 

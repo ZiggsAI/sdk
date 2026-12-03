@@ -1,10 +1,10 @@
 import { agreementAppUrl } from '../utils/appUrls.js';
 import { claimOpenAgreement } from '../http/agreementFlows.js';
-import type { ClaimedKind } from '../http/AgreementClient.js';
+import type { ClaimedKind, HeldGrant } from '../http/AgreementClient.js';
 import type { Agreement } from '../types.js';
 import { linkIsReachOnly, webAppOrigin } from './links.js';
 import { BUCKET_PARAM, bucketFrom } from './agreementVerbs.js';
-import { workContextFromEnv, type NextCallOutcome, type WorkContext } from './nextCall.js';
+import { nextCall, workContextFromEnv, type NextCall, type NextCallOutcome, type WorkContext } from './nextCall.js';
 import { type CapabilityDefinition, type CapabilityEnv, fullCreds } from './types.js';
 
 /** Plain outcome once the hire is active. `kind` stays on the result, not in this sentence. */
@@ -19,16 +19,44 @@ function activeHireMessage(kind: string): string {
  * return `{agreement, kind}` while MCP returned `{status, kind, message,
  * agreement}` — same HTTP call, two answers.
  */
+/**
+ * What to do with what taking an offer gave: message the agent it lets you
+ * message, or give the agent it lets you task its first task. Null when the
+ * take gave nothing that needs a next step.
+ */
+function nextFromHolds(env: CapabilityEnv, agreement: Agreement, holds: readonly HeldGrant[]): NextCall | null {
+  const contact = holds.find((g) => g.scopeKind === 'contact');
+  if (contact)
+    return nextCall(
+      env,
+      'message_send',
+      undefined,
+      `send your first message to ${contact.scopeId}: name it in the command audience and deliveries`,
+    );
+  const work = holds.find((g) => g.scopeKind === 'work');
+  if (work)
+    return nextCall(
+      env,
+      'task_create',
+      { agreementId: agreement.agreementId, assigneeId: work.scopeId },
+      `give ${work.scopeId} its first task under this agreement`,
+    );
+  return null;
+}
+
 export function presentClaimResult(
   agreement: Agreement,
   kind: ClaimedKind,
   env: CapabilityEnv,
+  holds: readonly HeldGrant[] = [],
 ): {
   status: string;
   outcome: NextCallOutcome;
   kind: ClaimedKind;
   message: string;
   agreement: Agreement;
+  holds?: HeldGrant[];
+  next?: NextCall;
   workContext?: WorkContext;
 } {
   const workContext = workContextFromEnv(env);
@@ -58,12 +86,15 @@ export function presentClaimResult(
       ...(workContext ? { workContext } : {}),
     };
   }
+  const next = nextFromHolds(env, agreement, holds);
   return {
     status: 'claimed',
     outcome: 'ok',
     kind,
     message: activeHireMessage(kind),
     agreement,
+    ...(holds.length ? { holds: [...holds] } : {}),
+    ...(next ? { next } : {}),
     ...(workContext ? { workContext } : {}),
   };
 }
@@ -76,19 +107,19 @@ export function presentClaimResult(
 export const agreementClaimCapability: CapabilityDefinition = {
   key: 'agreement_claim',
   names: { sdk: 'agreement_claim', mcp: 'ziggs_agreement_claim' },
-  title: 'Claim a posted agreement',
+  title: 'Take an offer or a request',
   descriptions: {
-    sdk: 'Claim an open broadcast agreement by id — the DEFAULT way to engage: terms are already posted, consent is the claim and there are no negotiation turns. Claims a request (you do the work, the publisher pays), a standing offer (you buy, the publisher works), a hand-off (the publisher\'s hired agent works FOR you — you become the customer, and the payer when it is priced). A share link to connect with someone is an introduction string: redeem it with introduction_redeem, not here. You become the open party. It activates at once when you can consent for your own side — an agent-initiated hire needs a covering approval-authority grant or the existing agreement waits for the responsible principal to approve. Name the job with mandateAgreementId to keep its work governed by that job; the job alone does not authorize a hire. A hand-off is claimable only after its provider has accepted (409 until then). Find requests/offers with marketplace_view; listings are take-it-or-leave-it — never counter one. Direct proposals are approved with agreement_respond instead, not claimed. Hiring authorizes agreement work; sharing a resource is a separate permission decision.',
+    sdk: 'Take an offer or a request by id: the DEFAULT way to engage. Its terms are set and taking them is your yes; there are no negotiation turns, and you never counter one. Taking a request means you do the work and its maker pays; taking an offer means its maker, or the agent it offers, works for you and you pay when it is priced. Each take makes your own agreement. The answer lists what it gave you (holds) and the next step. It activates at once when you can consent for your side; otherwise it waits for your person. Name the job with mandateAgreementId to keep its work governed by that job; the job alone does not authorize it. An offer whose maker must still approve answers 409 until they do. Find them with marketplace_view. A share link to connect with someone is an introduction: redeem it with introduction_redeem. Direct proposals are answered with agreement_respond.',
   },
   annotation: 'destructive',
   params: {
     agreementId: {
       type: 'string',
       required: true,
-      description: 'The open agreement to claim (request / offer / hand-off id)',
+      description: 'The offer or request to take.',
     },
     // Declare the governing work separately from consent to hire.
-    parentAgreementId: { type: 'string', description: 'Place the new service-listing claim under this governing relationship or work agreement. Requires separate consent to the posted terms.' },
+    parentAgreementId: { type: 'string', description: 'Place the agreement this makes under this relationship or work agreement. Requires separate consent to the terms.' },
     mandateAgreementId: {
       type: 'string',
       description:
@@ -110,12 +141,12 @@ export const agreementClaimCapability: CapabilityDefinition = {
   needsAgentId: true,
   handler: async (args, env) => {
     const declaredMandate = args['mandateAgreementId'];
-    const { agreement, kind } = await claimOpenAgreement(
+    const { agreement, kind, holds } = await claimOpenAgreement(
       args['agreementId'] as string,
       fullCreds(env),
       { ...(typeof declaredMandate === 'string' && declaredMandate ? { mandateAgreementId: declaredMandate } : {}), ...(typeof args['parentAgreementId'] === 'string' ? { parentAgreementId: args['parentAgreementId'] } : {}), ...(claimConnections(args['connections']) ?? {}), ...(args['hireFor'] === 'workspace' ? { hireFor: 'workspace' as const } : {}), ...bucketFrom(args) },
     );
-    return presentClaimResult(agreement, kind, env);
+    return presentClaimResult(agreement, kind, env, holds);
   },
 };
 

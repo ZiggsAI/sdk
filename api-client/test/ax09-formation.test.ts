@@ -67,12 +67,12 @@ describe('formation ladder: reuse, claim, request, subcontract', () => {
   it('posts a request when nothing listed fits', () => {
     const guide = formationGuide(env(), {});
     assert.equal(guide.kind, 'request');
-    assert.equal(guide.next?.tool, 'ziggs_agreement_request');
+    assert.equal(guide.next?.tool, 'ziggs_request_post');
     assert.equal(guide.next?.ready, false);
     assert.ok(guide.next?.missing?.includes('description'));
     assert.deepEqual(guide.next?.http, {
       method: 'POST',
-      path: '/agreements/proposals',
+      path: '/agreements/offers',
     });
     assert.match(guide.summary, /Nothing listed/);
   });
@@ -112,7 +112,7 @@ describe('formation ladder: reuse, claim, request, subcontract', () => {
     assert.equal(guide.kind, 'claim');
     assert.equal(guide.outcome, 'unavailable');
     assert.equal(guide.next?.tool, 'ziggs_marketplace_view');
-    assert.notEqual(guide.next?.tool, 'ziggs_agreement_buy');
+    assert.notEqual(guide.next?.tool, 'ziggs_request_post');
     assert.match(guide.summary, /claim-only/);
   });
 
@@ -123,13 +123,13 @@ describe('formation ladder: reuse, claim, request, subcontract', () => {
       direction: 'buy',
     });
     assert.equal(guide.kind, 'direct');
-    assert.equal(guide.next?.tool, 'agreement_buy');
-    assert.equal(guide.next?.args?.counterparty, 'agt_open');
+    assert.equal(guide.next?.tool, 'request_post');
+    assert.equal(guide.next?.args?.to, 'agt_open');
     assert.equal(guide.next?.ready, false);
     assert.ok(guide.next?.missing?.includes('description'));
     assert.deepEqual(guide.next?.http, {
       method: 'POST',
-      path: '/agreements/proposals',
+      path: '/agreements/offers',
     });
   });
 });
@@ -156,6 +156,9 @@ describe('marketplace browse carries a formation receipt', () => {
           }),
           { status: 200 },
         );
+      }
+      if (u.includes('/store/ads')) {
+        return new Response(JSON.stringify({ items: [], hasMore: false, nextCursor: null }), { status: 200 });
       }
       throw new Error(`unexpected fetch ${u}`);
     });
@@ -184,6 +187,9 @@ describe('marketplace browse carries a formation receipt', () => {
           { status: 200 },
         );
       }
+      if (u.includes('/store/ads')) {
+        return new Response(JSON.stringify({ items: [], hasMore: false, nextCursor: null }), { status: 200 });
+      }
       throw new Error(`unexpected fetch ${u}`);
     });
 
@@ -191,7 +197,7 @@ describe('marketplace browse carries a formation receipt', () => {
     assert.equal((empty as { engagement?: { kind?: string } }).engagement?.kind, 'request');
     assert.equal(
       (empty as { engagement?: { next?: { tool?: string } } }).engagement?.next?.tool,
-      'ziggs_agreement_request',
+      'ziggs_request_post',
     );
   });
 
@@ -205,7 +211,10 @@ describe('marketplace browse carries a formation receipt', () => {
         if (u.includes('/marketplace/offers')) {
           return new Response(JSON.stringify(body), { status: 200 });
         }
-        throw new Error(`unexpected fetch ${u}`);
+        if (u.includes('/store/ads')) {
+        return new Response(JSON.stringify({ items: [], hasMore: false, nextCursor: null }), { status: 200 });
+      }
+      throw new Error(`unexpected fetch ${u}`);
       });
     const row = { agreementId: 'agr_1', terms: { description: 'help' }, money: { price: 0 } };
 

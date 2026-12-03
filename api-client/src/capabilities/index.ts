@@ -40,11 +40,10 @@ export {
 export {
   AGREEMENT_VERB_CAPABILITIES,
   LISTING_DOOR_CAPABILITIES,
-  agreementBuyCapability,
-  agreementBidCapability,
+  offerMakeCapability,
+  requestPostCapability,
+  offerGiveCapability,
   agreementBrokerCapability,
-  agreementRequestCapability,
-  agreementHandoffCapability,
   agreementSubcontractCapability,
   AGREEMENT_TERMS_PARAMS,
 } from './agreementVerbs.js';

@@ -95,7 +95,7 @@ describe('AX-07 engagement guide', () => {
       inbox: { deliveries: [brief], tasksAwaitingMe: [] },
     });
     assert.equal(guide?.kind, 'stranger_brief');
-    assert.equal(guide?.next?.tool, 'ziggs_agreement_request');
+    assert.equal(guide?.next?.tool, 'ziggs_request_post');
     assert.notEqual(guide?.next?.tool, 'ziggs_task_create');
   });
 
@@ -242,7 +242,7 @@ describe('AX-07 engagement guide', () => {
       linked: false,
       listed: false,
     });
-    assert.equal(unlisted.next?.tool, 'ziggs_agreement_request');
+    assert.equal(unlisted.next?.tool, 'ziggs_request_post');
   });
 
   it('a live-hire 409 refuses a second hire; amend is unavailable', () => {

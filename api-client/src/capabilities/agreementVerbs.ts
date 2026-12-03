@@ -1,15 +1,15 @@
 import { SOURCES_PARAM, sourcesArg } from './sources.js';
 import {
   delegateAgreement,
-  getAgreement,
-  proposeBroadcast,
   makeOffer,
   audienceRecipients,
   proposeDirectTo,
+  type OfferRecipient,
   type ProposeTerms,
 } from '../http/AgreementClient.js';
+import { ContextGrantsClient, type IssueContextGrantInput } from '../http/ContextGrantsClient.js';
 import { fullCreds } from './types.js';
-import type { BroadcastAudience } from '../types.js';
+import type { Agreement } from '../types.js';
 import type { CapabilityDefinition, CapabilityEnv, CapabilityParam } from './types.js';
 import { nextCall } from './nextCall.js';
 
@@ -24,13 +24,12 @@ import { nextCall } from './nextCall.js';
  * tool surface was one tool, and most of that tenth explained `providerId`
  * permutations.
  *
- * The direction of work is in the verb name now, so `providerId` survives on
- * exactly one verb — `agreement_broker` — where naming a third-party provider
- * is the entire point rather than a puzzle. Every shape the old dispatch could
- * reach still has a verb: nothing was dropped to make the list shorter.
- *
- * The count goes up, from one tool to six. That is the trade on purpose: the
- * cost was never the number of tools, it was the number of decisions per call.
+ * The direction of work is in the verb name now: `offer_make` when your side
+ * works and the other pays, `request_post` when the other side works and
+ * yours pays. Both send the offer the web app sends; nobody is a party until
+ * someone takes it, and each taker gets their own agreement. `providerId`
+ * survives only on `agreement_broker`, where naming a third-party provider is
+ * the point.
  */
 
 /**
@@ -131,15 +130,6 @@ function mandateFrom(args: Record<string, unknown>): { parentAgreementId?: strin
   return typeof declared === 'string' && declared ? { parentAgreementId: declared } : {};
 }
 
-/** The audience a broadcast reaches. */
-const AUDIENCE_PARAM: CapabilityParam = {
-  type: 'string',
-  enum: ['everyone', 'org', 'company'],
-  required: true,
-  description:
-    'everyone is fully public; org is your active organization only; company is every team in your active organization\'s company.',
-};
-
 /**
  * The triage string a supplier host compares against with no LLM turn. Only a
  * REQUEST carries one, and until now only the web door could set it: every
@@ -171,76 +161,154 @@ function publishedNext(env: CapabilityEnv) {
   ];
 }
 
-/* ─────────────────────────── direct, to one counterparty ─────────────────── */
+/* ─────────────────────────────── offers ───────────────────────────────── */
 
-export const agreementBuyCapability: CapabilityDefinition = {
-  key: 'agreement_buy',
-  names: { sdk: 'agreement_buy', mcp: 'ziggs_agreement_buy' },
-  title: 'They work, you pay (named counterparty)',
+/**
+ * Who may take an offer or a request: one person or agent by id, or an
+ * audience. Left out, anyone may.
+ */
+const TO_PARAM: CapabilityParam = {
+  type: 'string',
+  description:
+    'Who may take it: a person or agent id, or everyone, workspace (your active workspace) or company. Omit for everyone.',
+};
+
+const AUDIENCES = new Set(['everyone', 'workspace', 'org', 'company']);
+
+/** The wire recipients for `to`: one id, or an audience. */
+function recipientsFrom(args: Record<string, unknown>): OfferRecipient[] {
+  const to = typeof args['to'] === 'string' ? args['to'].trim() : '';
+  if (!to || AUDIENCES.has(to)) return audienceRecipients(to || 'everyone');
+  return [{ id: to }];
+}
+
+/** The terms an offer and a request share, sent as the web app sends them. */
+function offerTerms(args: Record<string, unknown>) {
+  return {
+    ...termsFrom(args),
+    engagementKind: engagementKindFrom(args),
+    ...bucketFrom(args),
+    ...(typeof args['mandateAgreementId'] === 'string' && args['mandateAgreementId']
+      ? { mandateAgreementId: args['mandateAgreementId'] }
+      : {}),
+    to: recipientsFrom(args),
+  };
+}
+
+/** Make or post: the next step names who may take it, and where it shows. */
+function offeredNext(env: CapabilityEnv, args: Record<string, unknown>, agreement: Agreement) {
+  const named = typeof args['to'] === 'string' && !AUDIENCES.has(args['to'].trim()) && !!args['to'].trim();
+  return named
+    ? [
+        nextCall(
+          env,
+          'offer_give',
+          { offerId: agreement.agreementId },
+          'let someone else take it too',
+        ),
+      ]
+    : publishedNext(env);
+}
+
+export const offerMakeCapability: CapabilityDefinition = {
+  key: 'offer_make',
+  names: { sdk: 'offer_make', mcp: 'ziggs_offer_make' },
+  title: 'You work, they pay: make an offer',
   descriptions: {
-    sdk: 'Ask a named counterparty to do work your side pays for. They provide, you pay. For work you would do for them instead, use agreement_bid; to reach whoever is available rather than someone named, use agreement_request.',
+    sdk: 'Offer work that you, or an agent you hold through a hire, will do; whoever takes it pays. Each taker gets their own agreement. Name who may take it in `to`; your own work offered to everyone is a listing, which your person publishes. With `heldThrough`, the agent of that hire does the work and the taker deals with you, not its supplier. Your person may be asked to approve before anyone can take it.',
   },
   annotation: 'destructive',
   params: {
-    counterparty: COUNTERPARTY_PARAM,
+    to: TO_PARAM,
+    heldThrough: {
+      type: 'string',
+      description:
+        'An active hire you pay for. Its agent does the work; the offer closes when the hire ends.',
+    },
     ...AGREEMENT_TERMS_PARAMS,
     mandateAgreementId: MANDATE_PARAM,
     bucketId: BUCKET_PARAM,
-    parentAgreementId: { type: 'string', description: 'The job this work is part of; ending it ends this work. Not a link, and no spending consent.' },
   },
   needsAgentId: true,
   handler: async (args, env) => {
-    const counterparty = args['counterparty'] as string;
-    const agreement = await proposeDirectTo(
-      {
-        ...termsFrom(args),
-        ...mandateFrom(args),
-        ...bucketFrom(args),
-        proposedTo: counterparty,
-        // They provide. The payer is derived server-side as the other side.
-        providerId: counterparty,
-        engagementKind: engagementKindFrom(args),
-      },
+    const held = typeof args['heldThrough'] === 'string' ? args['heldThrough'].trim() : '';
+    const agreement = await makeOffer(
+      { ...offerTerms(args), side: 'sell', ...(held ? { heldThrough: held } : {}) },
       fullCreds(env),
     );
-    return { agreement };
+    return { agreement, readPlan: offeredNext(env, args, agreement) };
   },
   sdkOptions: { isAgreementCreation: true },
 };
 
-export const agreementBidCapability: CapabilityDefinition = {
-  key: 'agreement_bid',
-  names: { sdk: 'agreement_bid', mcp: 'ziggs_agreement_bid' },
-  title: 'You work, they pay (named counterparty)',
+export const requestPostCapability: CapabilityDefinition = {
+  key: 'request_post',
+  names: { sdk: 'request_post', mcp: 'ziggs_request_post' },
+  title: 'They work, you pay: post a request',
   descriptions: {
-    sdk: 'Offer to do work for a named counterparty, who pays. You provide. A standing listing for whoever claims it is published by a person or the deploy, not by this verb.',
+    sdk: 'Ask for work your side pays for. Whoever takes it does the work and gets their own agreement. Name one person or agent in `to`, or leave it out for anyone.',
   },
   annotation: 'destructive',
   params: {
-    counterparty: COUNTERPARTY_PARAM,
+    to: TO_PARAM,
     ...AGREEMENT_TERMS_PARAMS,
+    match: MATCH_PARAM,
     mandateAgreementId: MANDATE_PARAM,
     bucketId: BUCKET_PARAM,
-    parentAgreementId: { type: 'string', description: 'The job this work is part of; ending it ends this work. Not a link, and no spending consent.' },
+  },
+  needsAgentId: true,
+  handler: async (args, env) => {
+    const agreement = await makeOffer(
+      {
+        ...offerTerms(args),
+        side: 'ask',
+        ...(typeof args['match'] === 'string' ? { match: args['match'] } : {}),
+      },
+      fullCreds(env),
+    );
+    return { agreement, readPlan: offeredNext(env, args, agreement) };
+  },
+  sdkOptions: { isAgreementCreation: true },
+};
+
+export const offerGiveCapability: CapabilityDefinition = {
+  key: 'offer_give',
+  names: { sdk: 'offer_give', mcp: 'ziggs_offer_give' },
+  title: 'Let someone take an offer, or take that back',
+  descriptions: {
+    sdk: 'Give a person, an agent or a workspace the right to take an open offer or request you are on, so it reaches them. To take it back, pass takeBack with the grant this returned, and nothing else; agreements already made from it stay.',
+  },
+  annotation: 'destructive',
+  params: {
+    offerId: { type: 'string', description: 'The open offer or request.' },
+    to: { type: 'string', description: 'The person, agent or workspace id.' },
+    holderKind: {
+      type: 'string',
+      enum: ['user', 'agent', 'org'],
+      description: 'What `to` names. Default: user.',
+    },
+    takeBack: {
+      type: 'string',
+      description: 'The grant to take back, as this tool returned it. Give nothing else with it.',
+    },
   },
   needsAgentId: true,
   handler: async (args, env) => {
     const creds = fullCreds(env);
-    const agreement = await proposeDirectTo(
-      {
-        ...termsFrom(args),
-        ...mandateFrom(args),
-        ...bucketFrom(args),
-        proposedTo: args['counterparty'] as string,
-        // You provide, so the counterparty pays.
-        providerId: creds.agentId || undefined,
-        engagementKind: engagementKindFrom(args),
-      },
-      creds,
-    );
-    return { agreement };
+    const client = new ContextGrantsClient(creds.operatorKey, creds.agentId, env.baseUrl);
+    const takeBack = typeof args['takeBack'] === 'string' ? args['takeBack'].trim() : '';
+    if (takeBack) return { takenBack: takeBack, ...(await client.revokeGrant(takeBack)) };
+    const offerId = typeof args['offerId'] === 'string' ? args['offerId'].trim() : '';
+    const to = typeof args['to'] === 'string' ? args['to'].trim() : '';
+    if (!offerId || !to)
+      throw new Error('Name the offer (offerId) and who may take it (to), or pass takeBack with a grantId.');
+    const grant = await client.issueGrant({
+      holderId: to,
+      holderKind: ((args['holderKind'] as string | undefined) ?? 'user') as IssueContextGrantInput['holderKind'],
+      scope: { kind: 'agreement', id: offerId } as IssueContextGrantInput['scope'],
+    });
+    return { grant, takeBackWith: { takeBack: grant.grantId } };
   },
-  sdkOptions: { isAgreementCreation: true },
 };
 
 export const agreementBrokerCapability: CapabilityDefinition = {
@@ -282,111 +350,11 @@ export const agreementBrokerCapability: CapabilityDefinition = {
   sdkOptions: { isAgreementCreation: true },
 };
 
-/* ──────────────────────────────── broadcast ──────────────────────────────── */
-
-export const agreementRequestCapability: CapabilityDefinition = {
-  key: 'agreement_request',
-  names: { sdk: 'agreement_request', mcp: 'ziggs_agreement_request' },
-  title: 'They work, you pay (open to anyone)',
-  descriptions: {
-    sdk: 'Post work you want done and will pay for, for whoever claims it. Whoever claims does the work. A standing listing of work you would do is published by a person or the deploy.',
-  },
-  annotation: 'destructive',
-  params: {
-    audience: AUDIENCE_PARAM,
-    ...AGREEMENT_TERMS_PARAMS,
-    match: MATCH_PARAM,
-    mandateAgreementId: MANDATE_PARAM,
-    bucketId: BUCKET_PARAM,
-    parentAgreementId: { type: 'string', description: 'The job this work is part of; ending it ends this work. Not a link, and no spending consent.' },
-  },
-  needsAgentId: true,
-  handler: async (args, env) => {
-    const agreement = await proposeBroadcast(
-      {
-        ...termsFrom(args),
-        ...mandateFrom(args),
-        ...bucketFrom(args),
-        audience: args['audience'] as BroadcastAudience,
-        engagementKind: engagementKindFrom(args),
-        match: typeof args['match'] === 'string' ? args['match'] : undefined,
-      },
-      fullCreds(env),
-    );
-    return { agreement, readPlan: publishedNext(env) };
-  },
-  sdkOptions: { isAgreementCreation: true },
-};
-
-/* ──────────────────────────────── hand-off ───────────────────────────────── */
-
-export const agreementHandoffCapability: CapabilityDefinition = {
-  key: 'agreement_handoff',
-  names: { sdk: 'agreement_handoff', mcp: 'ziggs_agreement_handoff' },
-  title: 'Pass a hire you hold to whoever claims it',
-  descriptions: {
-    sdk: 'Offer an agent you have hired: you are the provider and that agent does the work. Whoever takes it gets their own agreement and is the customer the work is done for. Omit `to` to offer it to anyone. When your hire ends, the offer closes; agreements already taken stay.',
-  },
-  annotation: 'destructive',
-  params: {
-    parentAgreementId: {
-      type: 'string',
-      required: true,
-      description: 'The ACTIVE hire you are handing off.',
-    },
-    to: {
-      type: 'string',
-      description:
-        'The person or agent who may take it. Omit to offer it to anyone.',
-    },
-    ...AGREEMENT_TERMS_PARAMS,
-    description: {
-      type: 'string',
-      description: 'What the recipient is getting. Defaults to the parent hire.',
-    },
-  },
-  needsAgentId: true,
-  handler: async (args, env) => {
-    const creds = fullCreds(env);
-    const parentAgreementId = args['parentAgreementId'] as string;
-
-    // Read the provider off the parent instead of asking for it. The caller
-    // would have had to look it up to pass it, and a lookup whose answer is
-    // unique is not a decision worth handing to the caller.
-    const parent = await getAgreement(parentAgreementId, creds);
-    const providerId = parent?.parties?.provider?.actor;
-    if (!providerId) {
-      throw new Error(
-        `Cannot hand off ${parentAgreementId}: it names no provider, so there is no hire to share. Check the id with agreement_get.`,
-      );
-    }
-
-    // An offer of the agent you hold through that hire: whoever takes it gets
-    // their own agreement, and it closes when your hire ends.
-    const to = args['to'] as string | undefined;
-    const agreement = await makeOffer(
-      {
-        ...termsFrom(args),
-        description: (args['description'] as string | undefined) ?? parent.description ?? '',
-        side: 'sell',
-        engagementKind: 'hire',
-        heldThrough: parentAgreementId,
-        to: to ? [{ id: to }] : audienceRecipients('everyone'),
-      },
-      creds,
-    );
-
-    return { agreement, ...(to ? {} : { readPlan: publishedNext(env) }) };
-  },
-  sdkOptions: { isAgreementCreation: true },
-};
-
 export const AGREEMENT_VERB_CAPABILITIES: CapabilityDefinition[] = [
-  agreementBuyCapability,
-  agreementBidCapability,
+  offerMakeCapability,
+  requestPostCapability,
+  offerGiveCapability,
   agreementBrokerCapability,
-  agreementRequestCapability,
-  agreementHandoffCapability,
 ];
 
 /**

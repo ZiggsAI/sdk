@@ -147,7 +147,7 @@ export async function dispatchProtocolOp(
       // claim; it does not re-parent the row, which stays in the publisher's
       // tree.
       const declaredMandate = payload.mandateAgreementId;
-      const { agreement, kind } = await agreementService.claim(payload.agreementId, {
+      const { agreement, kind, holds } = await agreementService.claim(payload.agreementId, {
         ...(typeof declaredMandate === 'string' && declaredMandate
           ? { mandateAgreementId: declaredMandate }
           : {}),
@@ -156,7 +156,7 @@ export async function dispatchProtocolOp(
         creds: { operatorKey: 'sdk', agentId: actorId ?? 'agent' },
         surface: 'sdk',
         webUrl: process.env.ZIGGS_WEB_URL,
-      });
+      }, holds);
     }
     case 'agreement-counter-proposal':
       if (!payload.agreementId) return null;

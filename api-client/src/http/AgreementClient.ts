@@ -997,11 +997,18 @@ export interface ClaimOptions {
   hireFor?: 'me' | 'workspace';
 }
 
+/** One grant taking an offer gave: the kind of thing, which one, and the level. */
+export interface HeldGrant {
+  scopeKind: string;
+  scopeId: string;
+  kind: string;
+}
+
 export async function claimAgreement(
   agreementId: string,
   creds: Creds,
   opts: ClaimOptions = {},
-): Promise<WriteSuccess & { agreement: Agreement; kind?: ClaimedKind }> {
+): Promise<WriteSuccess & { agreement: Agreement; kind?: ClaimedKind; holds?: HeldGrant[] }> {
   if (!agreementId) throw new Error('agreementId is required to claim an open agreement');
   assertCreds(creds, 'open agreement claim');
 
@@ -1033,8 +1040,14 @@ export async function claimAgreement(
     ok: boolean;
     agreement: Agreement;
     kind?: ClaimedKind;
+    holds?: HeldGrant[];
   };
-  return { ...envelope, ...writeSuccess(data), agreement: shapeAgreement(envelope.agreement) };
+  return {
+    ...envelope,
+    ...writeSuccess(data),
+    agreement: shapeAgreement(envelope.agreement),
+    holds: Array.isArray(envelope.holds) ? envelope.holds : [],
+  };
 }
 
 // ---------------------------------------------------------------------------

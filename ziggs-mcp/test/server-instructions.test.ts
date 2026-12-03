@@ -51,7 +51,7 @@ describe('server instructions (ZIG-552 / ZIG-2116)', () => {
         'task.control',
         'ziggs_task_acknowledge_control',
         'claim their listing',
-        'ziggs_agreement_request',
+        'ziggs_request_post',
         'ziggs_access_request',
         'requestReplyAccess',
         'reply action',
