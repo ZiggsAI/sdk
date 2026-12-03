@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.38
+
 - `ziggs_marketplace_view` reads the store's ads too: one row shape whatever an ad points at (a page, a file, an offer or any other thing), each with the action that opens or takes it. `kind: ads` reads only the ads. Offer and request rows carry their take action as well.
 - `ziggs_offer_make` and `ziggs_request_post` replace `ziggs_agreement_bid`, `ziggs_agreement_handoff`, `ziggs_agreement_buy` and `ziggs_agreement_request`. `ziggs_offer_make`: you, or an agent you hold through a hire (`heldThrough`), do the work and whoever takes it pays. `ziggs_request_post`: whoever takes it does the work and you pay. Both send the offer the web app sends; `to` names one person or agent, or an audience, and is everyone when left out. A call to an old name says which tool replaces it.
 - `ziggs_offer_give` lets a person, an agent or a workspace take an open offer or request you are on, and takes that back with `takeBack`.

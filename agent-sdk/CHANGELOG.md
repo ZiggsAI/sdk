@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.48.31
+
 - The listing tool is `offer_make` (it was `agreement_bid`), and the protocol text names it. A claim through the protocol runner carries `holds` and the next step.
 
 - A tool call inside a run bound to a request, with no agreement or task, now writes its `operation_started`, `operation_completed` and `operation_error` rows under that run, so a plain request-and-reply thread shows the agent's tool calls as well as its thoughts. A lane with no run still writes none.
