@@ -82,7 +82,10 @@ export const BUDGET = {
   // for one.
   // directory 94,000 -> 94,900, compact 97,800 -> 98,600: ziggs_page_show (~870 chars). Without it an
   // assistant asked to show a page handed over a website link, which asked the person to sign in.
-  listChars: { directory: 94_900, compact: 98_600 } as Record<Door, number>,
+  // directory 94,900 -> 95,000, compact 98,600 -> 98,700: bucket_create and bucket_add_members take
+  // workspaces (~80 chars). Without it an assistant cannot say which workspace a person in more than one
+  // with it joins a brain as, and the add is refused with no way on.
+  listChars: { directory: 95_000, compact: 98_700 } as Record<Door, number>,
 } as const;
 
 export function approxTokens(chars: number): number {

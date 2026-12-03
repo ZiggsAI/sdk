@@ -4,6 +4,7 @@ import {
   BUCKET_ITEM_KINDS,
   type BucketItemKind,
   type BucketItemRef,
+  type NamedPrincipal,
 } from '../http/BucketsClient.js';
 import { ArtifactsClient } from '../http/ArtifactsClient.js';
 import { MessageRecordsClient } from '../http/MessageRecordsClient.js';
@@ -75,6 +76,27 @@ function items(args: Record<string, unknown>): BucketItemRef[] {
   });
 }
 
+/** Which workspace a person in more than one with you joins as. */
+// Each entry is { id, workspaceId }. Spelled out only in the NAME_THE_WORKSPACE
+// refusal that sends a caller here, which lists the choices: written out in the
+// schema as well, both tools pushed the directory door over its budget.
+const WORKSPACES: CapabilityParam = { type: 'array', items: { type: 'object' } };
+
+/** The ids, each named with its workspace where `workspaces` gives one. */
+function withWorkspaces(ids: string[], raw: unknown): NamedPrincipal[] {
+  if (raw === undefined) return ids;
+  if (!Array.isArray(raw)) throw new Error('workspaces must be a list of { id, workspaceId }');
+  const picked = new Map<string, string>();
+  for (const entry of raw) {
+    const row = entry as { id?: unknown; workspaceId?: unknown } | null;
+    if (!row || typeof row.id !== 'string' || typeof row.workspaceId !== 'string' || !row.workspaceId.trim())
+      throw new Error('workspaces must be a list of { id, workspaceId }');
+    if (!ids.includes(row.id.trim())) throw new Error(`workspaces: ${row.id} is not among the ids named`);
+    picked.set(row.id.trim(), row.workspaceId.trim());
+  }
+  return ids.map((id) => (picked.has(id) ? { id, workspaceId: picked.get(id)! } : id));
+}
+
 function principals(raw: unknown, field: string): string[] | undefined {
   if (raw === undefined) return undefined;
   if (!Array.isArray(raw) || raw.some((id) => typeof id !== 'string' || !id.trim())) {
@@ -110,6 +132,7 @@ export const bucketCreateCapability: CapabilityDefinition = {
   params: {
     name: { type: 'string', required: true },
     audience: AUDIENCE,
+    workspaces: WORKSPACES,
     items: { ...ITEMS, required: false },
     share: SHARE,
   },
@@ -118,7 +141,9 @@ export const bucketCreateCapability: CapabilityDefinition = {
       hoistReaders(
         await client(env).create({
           name: String(args['name'] ?? ''),
-          ...(args['audience'] !== undefined ? { audience: principals(args['audience'], 'audience') } : {}),
+          ...(args['audience'] !== undefined
+            ? { audience: withWorkspaces(principals(args['audience'], 'audience') ?? [], args['workspaces']) }
+            : {}),
           ...(args['items'] !== undefined ? { items: items(args) } : {}),
           ...(args['share'] === true ? { share: true } : {}),
         }),
@@ -233,6 +258,7 @@ export const bucketAddMembersCapability: CapabilityDefinition = {
   params: {
     bucketId: BUCKET_ID,
     principalIds: { type: 'array', description: 'Person, agent or workspace ids.', items: { type: 'string' } },
+    workspaces: WORKSPACES,
     agreementId: { type: 'string', description: 'Or a hire or your listing.' },
     onMisfit: { type: 'string', enum: ['share', 'split'], description: 'Left out: stop and list misfits.' },
   },
@@ -248,7 +274,7 @@ export const bucketAddMembersCapability: CapabilityDefinition = {
       if (!named) throw new Error('principalIds or agreementId is required');
       return client(env).addMembers(
         bucketId(args),
-        principals(args['principalIds'], 'principalIds') ?? [],
+        withWorkspaces(principals(args['principalIds'], 'principalIds') ?? [], args['workspaces']),
         choice ? { onMisfit: choice } : {},
       );
     }),
