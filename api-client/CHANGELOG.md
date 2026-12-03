@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `bucket_create` and `bucket_add_members` take `workspaces`: `[{ id, workspaceId }]` for a person in more than one workspace with you, naming the one they join as. The bucket shows for them in that workspace only. Left out and unclear, the server refuses with `NAME_THE_WORKSPACE` and lists the choices. `BucketsClient.create`, `duplicate` and `addMembers` take `NamedPrincipal` (an id, or `{ id, workspaceId }`).
+
 ## 0.42.27
 
 - `app_request` (`ziggs_app_request` on MCP) replaces `connection_request`: ask a person to connect an app (an MCP server) and share the listed tools; once approved it shows in `app_list` and `app_call` runs its tools. `appRequestCapability` replaces `requestConnectionCapability`, and `APP_CAPABILITIES` now holds all three app tools (`CONNECTION_CAPABILITIES` is removed).

@@ -43,6 +43,13 @@ export type {
 export type BucketMessage = Omit<MessageCommand, 'audience'>;
 
 /**
+ * Someone to put in a bucket. A person in more than one workspace with you is
+ * named as one of them, `{ id, workspaceId }`; the bucket shows for them in
+ * that workspace only.
+ */
+export type NamedPrincipal = string | { id: string; workspaceId: string };
+
+/**
  * The bucket operations (`/buckets`). A bucket is pointers to items and to who
  * it is for; it stores no permission. Whether everyone can read each item is
  * computed from the items' own grants whenever it is asked.
@@ -64,7 +71,7 @@ export class BucketsClient {
     if (!operatorKey) throw new Error('BucketsClient: operatorKey is required');
   }
 
-  create(input: { name: string; audience?: string[]; items?: BucketItemRef[]; share?: boolean }): Promise<BucketInsertResult> {
+  create(input: { name: string; audience?: NamedPrincipal[]; items?: BucketItemRef[]; share?: boolean }): Promise<BucketInsertResult> {
     // Under the selected run: the server reads the people named from its work.
     return this.request('POST', '/buckets', input, 'bucket create', { inRun: true });
   }
@@ -124,14 +131,14 @@ export class BucketsClient {
 
   duplicate(
     bucketId: string,
-    input: { name: string; audience?: string[]; items?: BucketItemRef[]; share?: boolean },
+    input: { name: string; audience?: NamedPrincipal[]; items?: BucketItemRef[]; share?: boolean },
   ): Promise<BucketInsertResult & { notIn: BucketItemRef[] }> {
     return this.request('POST', `${this.path(bucketId)}/duplicate`, input, 'bucket duplicate');
   }
 
   addMembers(
     bucketId: string,
-    principalIds: string[],
+    principalIds: NamedPrincipal[],
     opts: { onMisfit?: BucketMisfitChoice } = {},
   ): Promise<BucketAddMembersResult> {
     return this.request(

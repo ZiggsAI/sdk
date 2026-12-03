@@ -64,6 +64,27 @@ describe('bucket tools', () => {
       await assert.rejects(bucketAddMembersCapability.handler(args, env));
   });
 
+  it('names a person in more than one workspace with you as the one picked (ZIG-2613)', async () => {
+    const calls = record({ bucket: { bucketId: 'bkt_1' } });
+    await bucketCreateCapability.handler(
+      { name: 'Pilot', audience: ['fay', 'mia'], workspaces: [{ id: 'fay', workspaceId: 'org-side' }] },
+      env,
+    );
+    assert.deepEqual(calls[0]?.body, { name: 'Pilot', audience: [{ id: 'fay', workspaceId: 'org-side' }, 'mia'] });
+    await bucketAddMembersCapability.handler(
+      { bucketId: 'bkt_1', principalIds: ['fay'], workspaces: [{ id: 'fay', workspaceId: 'org-shared' }] },
+      env,
+    );
+    assert.deepEqual(calls[1]?.body, { principalIds: [{ id: 'fay', workspaceId: 'org-shared' }] });
+    await assert.rejects(
+      bucketAddMembersCapability.handler(
+        { bucketId: 'bkt_1', principalIds: ['mia'], workspaces: [{ id: 'fay', workspaceId: 'org-side' }] },
+        env,
+      ),
+      /not among the ids named/,
+    );
+  });
+
   it('creates a bucket with a name and audience, as the agent', async () => {
     const calls = record({ bucket: { bucketId: 'bkt_1' } });
     await bucketCreateCapability.handler({ name: 'Q3', audience: ['mia'] }, env);
