@@ -207,3 +207,48 @@ export class MarketplaceClient {
   pullOffers(options?: PullOffersOptions)           { return pullOffers(options, this.creds); }
   pullRequests(options?: PullRequestsOptions)           { return pullRequests(options, this.creds); }
 }
+
+// ---------------------------------------------------------------------------
+// The store's ads
+// ---------------------------------------------------------------------------
+
+/** One store ad: what it points at, what it gives its group, and its words. */
+export interface StoreAd {
+  adId: string;
+  thing: { kind: string; id: string };
+  gives: Array<{ kind: string; id: string; level: string }>;
+  audience: { kind: string; id?: string };
+  publisherId: string;
+  title: string;
+  summary: string | null;
+  createdAt: string;
+}
+
+/**
+ * The store list: ads for everyone and for your workspace, newest first, the
+ * same row whatever an ad points at.
+ */
+export async function pullStoreAds(
+  options: { limit?: number; cursor?: string } | undefined,
+  creds: Creds,
+): Promise<{ items: StoreAd[]; hasMore: boolean; nextCursor: string | null }> {
+  assertCreds(creds, 'store ads pull');
+  const params = new URLSearchParams();
+  if (options?.limit != null) params.set('limit', String(options.limit));
+  if (options?.cursor) params.set('cursor', options.cursor);
+  const qs = params.toString();
+  const res = await fetch(`${getBackendUrl()}/store/ads${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    headers: buildHeaders(creds),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throwApiError(res, body, `Store ads pull failed: ${res.status}`);
+  }
+  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  return {
+    items: (data?.['items'] as StoreAd[]) ?? [],
+    hasMore: data?.['hasMore'] === true,
+    nextCursor: typeof data?.['nextCursor'] === 'string' ? (data['nextCursor'] as string) : null,
+  };
+}

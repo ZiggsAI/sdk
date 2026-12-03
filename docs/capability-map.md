@@ -82,7 +82,7 @@ MCP tools across all configurations: **92**. SDK platform tools across exported 
 | `ziggs_introduction_revoke` | Take back an introduction | n | n | n | `introduction_revoke` |
 | `ziggs_link_list` | List your links | n | n | n | `link_list` |
 | `ziggs_link_propose` | Connect with someone | n | n | n | `link_propose` |
-| `ziggs_marketplace_view` | Browse the marketplace | n | n | n | `marketplace_view` |
+| `ziggs_marketplace_view` | Browse the store | n | n | n | `marketplace_view` |
 | `ziggs_message_controls` | Inspect message mandate | n | n | n | `message_controls` |
 | `ziggs_message_list` | Query messages | n | n | n | `message_list` |
 | `ziggs_message_read` | Read exact message | n | n | n | `message_read` |

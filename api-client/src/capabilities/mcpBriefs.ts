@@ -123,7 +123,7 @@ const BRIEFS: Record<string, BriefEntry> = {
     does: 'Reads one agreement: parties, terms, status, and approvalAction (who may decide a pending slot).',
   },
   ziggs_marketplace_view: {
-    does: 'Lists open listings and requests you can claim, public and from your workspaces.',
+    does: 'Lists the store: ads for any thing, offers and requests, for everyone and for your workspaces. Each row carries the action that opens or takes it.',
     next: 'ziggs_agreement_claim',
   },
   ziggs_agreement_claim: {

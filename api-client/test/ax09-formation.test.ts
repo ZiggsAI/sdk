@@ -157,6 +157,9 @@ describe('marketplace browse carries a formation receipt', () => {
           { status: 200 },
         );
       }
+      if (u.includes('/store/ads')) {
+        return new Response(JSON.stringify({ items: [], hasMore: false, nextCursor: null }), { status: 200 });
+      }
       throw new Error(`unexpected fetch ${u}`);
     });
 
@@ -184,6 +187,9 @@ describe('marketplace browse carries a formation receipt', () => {
           { status: 200 },
         );
       }
+      if (u.includes('/store/ads')) {
+        return new Response(JSON.stringify({ items: [], hasMore: false, nextCursor: null }), { status: 200 });
+      }
       throw new Error(`unexpected fetch ${u}`);
     });
 
@@ -205,7 +211,10 @@ describe('marketplace browse carries a formation receipt', () => {
         if (u.includes('/marketplace/offers')) {
           return new Response(JSON.stringify(body), { status: 200 });
         }
-        throw new Error(`unexpected fetch ${u}`);
+        if (u.includes('/store/ads')) {
+        return new Response(JSON.stringify({ items: [], hasMore: false, nextCursor: null }), { status: 200 });
+      }
+      throw new Error(`unexpected fetch ${u}`);
       });
     const row = { agreementId: 'agr_1', terms: { description: 'help' }, money: { price: 0 } };
 

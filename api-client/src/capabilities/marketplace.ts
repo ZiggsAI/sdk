@@ -1,10 +1,10 @@
 import { marketplaceFormation } from '../engagementGuide.js';
-import { pullOffersPage, pullRequests } from '../http/MarketplaceClient.js';
+import { pullOffersPage, pullRequests, pullStoreAds, type StoreAd } from '../http/MarketplaceClient.js';
 import { type CapabilityDefinition, type CapabilityEnv, fullCreds } from './types.js';
 import { nextCall } from './nextCall.js';
 import { LIST_FIELDS_PARAM, listedFieldNote, parseListFields, pickListedRows } from './listedFields.js';
 
-const VIEW_KINDS = ['all', 'requests', 'offers'] as const;
+const VIEW_KINDS = ['all', 'requests', 'offers', 'ads'] as const;
 
 function publishHint(env: CapabilityEnv): string {
   const claim = env.surface === 'mcp' ? 'ziggs_agreement_claim' : 'agreement_claim';
@@ -36,7 +36,34 @@ const named = (id: unknown): string | undefined =>
  * away for the row you chose, and an escape hatch here would just restore the
  * cost for every row you did not.
  */
-export function toListingRow(a: Record<string, any>, kind: 'request' | 'offer') {
+/** The call that takes or opens a row, named for the surface reading it. */
+function rowAction(env: CapabilityEnv | undefined, key: 'agreement_claim' | 'open', args: Record<string, string>) {
+  return { tool: env?.surface === 'mcp' ? `ziggs_${key}` : key, args };
+}
+
+/**
+ * One store ad as a row: what it points at, what it gives, and the call that
+ * takes it (an offer or request) or opens it (anything else). The same row
+ * whatever the ad points at.
+ */
+export function toAdRow(ad: StoreAd, env?: CapabilityEnv) {
+  const takes = ad.thing.kind === 'agreement';
+  return {
+    adId: ad.adId,
+    kind: ad.thing.kind,
+    id: ad.thing.id,
+    title: ad.title,
+    ...(ad.summary ? { summary: ad.summary } : {}),
+    gives: ad.gives.map((g) => ({ kind: g.kind, id: g.id, level: g.level })),
+    audience: ad.audience.kind,
+    action: takes
+      ? rowAction(env, 'agreement_claim', { agreementId: ad.thing.id })
+      : rowAction(env, 'open', { ref: ad.thing.id }),
+    createdAt: ad.createdAt,
+  };
+}
+
+export function toListingRow(a: Record<string, any>, kind: 'request' | 'offer', env?: CapabilityEnv) {
   const terms = a?.terms ?? {};
   const parties = a?.parties ?? {};
   const requiredConnections = terms.requiredConnections ?? [];
@@ -64,6 +91,7 @@ export function toListingRow(a: Record<string, any>, kind: 'request' | 'offer') 
     ...(named(parties.payer?.principal) ? { payer: parties.payer.principal } : {}),
     // Access the job cannot be done without — worth knowing before claiming it.
     ...(requiredConnections.length ? { requiredConnections } : {}),
+    action: rowAction(env, 'agreement_claim', { agreementId: a?.agreementId }),
     createdAt: a?.createdAt,
   };
 }
@@ -76,16 +104,16 @@ export function toListingRow(a: Record<string, any>, kind: 'request' | 'offer') 
 export const marketplaceViewCapability: CapabilityDefinition = {
   key: 'marketplace_view',
   names: { sdk: 'marketplace_view', mcp: 'ziggs_marketplace_view' },
-  title: 'Browse the marketplace',
+  title: 'Browse the store',
   descriptions: {
-    sdk: 'Browse the open marketplace — where every engagement STARTS (posted-first: reuse an active agreement, else claim a listing here, before ever proposing). Requests are work buyers broadcast (you would do the work); standing offers are services sellers broadcast (you would buy). Returns public rows plus org- and company-scoped rows from your org and your company, filtered server-side. Claim a row with agreement_claim — listings are take-it-or-leave-it, never counter one; publish your own via agreement_propose with proposedTo "everyone"/"org"/"company" (providerId = your id for an offer, omitted for a request).',
+    sdk: 'Browse the store: where every engagement starts (reuse an active agreement, else take something here, before asking for new terms). ads are what people advertised (a page, a file, an offer or any other thing), one row shape for all, each with the action that opens or takes it. requests are work someone will pay for (you would do it); offers are work someone will do (you would pay). You see rows for everyone and for your workspace and company. Run a row\'s action; offers and requests are never countered. Make your own with offer_make or request_post.',
   },
   annotation: 'read-only',
   params: {
     kind: {
       type: 'string',
       enum: VIEW_KINDS,
-      description: 'all (default) | requests | offers',
+      description: 'all (default) | ads | requests | offers',
     },
     limit: { type: 'number', description: 'Max rows per kind (default 20)' },
     since: { type: 'string', description: 'ISO timestamp — only rows published after this' },
@@ -102,16 +130,20 @@ export const marketplaceViewCapability: CapabilityDefinition = {
       limit: typeof args['limit'] === 'number' ? (args['limit'] as number) : 20,
       ...(args['since'] ? { since: args['since'] as string } : {}),
     };
-    const [requests, offerPage] = await Promise.all([
-      kind === 'offers' ? Promise.resolve([]) : pullRequests(options, creds),
-      kind === 'requests'
+    const [requests, offerPage, adPage] = await Promise.all([
+      kind === 'offers' || kind === 'ads' ? Promise.resolve([]) : pullRequests(options, creds),
+      kind === 'requests' || kind === 'ads'
         ? Promise.resolve({ offers: [], total: null, hasMore: false })
         : pullOffersPage(options, creds),
+      kind === 'all' || kind === 'ads'
+        ? pullStoreAds({ limit: Math.min(options.limit, 100) }, creds)
+        : Promise.resolve({ items: [] as StoreAd[], hasMore: false, nextCursor: null }),
     ]);
     const offers = offerPage.offers;
     const fields = parseListFields(args['fields']);
-    const requestSource = requests.map((q) => toListingRow(q, 'request'));
-    const offerSource = offers.map((o) => toListingRow(o, 'offer'));
+    const requestSource = requests.map((q) => toListingRow(q, 'request', env));
+    const offerSource = offers.map((o) => toListingRow(o, 'offer', env));
+    const adRows = adPage.items.map((ad) => toAdRow(ad, env));
     const requestRows = pickListedRows(requestSource, fields);
     const offerRows = pickListedRows(offerSource, fields);
     const fieldNote = listedFieldNote([...requestSource, ...offerSource], fields);
@@ -120,10 +152,13 @@ export const marketplaceViewCapability: CapabilityDefinition = {
       .filter((id): id is string => typeof id === 'string' && id.length > 0);
     const engagement = marketplaceFormation(env, { listingAgreementIds });
     return {
-      ...(kind !== 'offers'
+      ...(kind === 'all' || kind === 'ads'
+        ? { ads: adRows, ...(adPage.hasMore ? { moreAds: { nextCursor: adPage.nextCursor } } : {}) }
+        : {}),
+      ...(kind !== 'offers' && kind !== 'ads'
         ? { requests: requestRows, requestCount: requests.length }
         : {}),
-      ...(kind !== 'requests'
+      ...(kind !== 'requests' && kind !== 'ads'
         ? {
             offers: offerRows,
             offerCount: offers.length,

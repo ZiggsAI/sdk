@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `marketplace_view` reads `GET /store/ads` (`pullStoreAds`, `toAdRow`): one row per ad with its `action`. Listing rows carry an `action` too.
 - `offerMakeCapability`, `requestPostCapability` and `offerGiveCapability` replace `agreementBidCapability`, `agreementHandoffCapability`, `agreementBuyCapability` and `agreementRequestCapability`. They send `POST /agreements/offers` with `side: sell` or `side: ask`, and the same terms the web app sends (a service with one price unless the caller says otherwise). No tool takes a starting file.
 - `claimAgreement` and `claimOpenAgreement` return `holds`, the grants the take gave the caller (`HeldGrant`). `presentClaimResult` names them and the next call.
 
