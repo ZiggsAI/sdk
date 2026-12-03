@@ -37,7 +37,7 @@ import type {
   ContextReadClient,
   TelemetryClient,
 } from '@ziggs-ai/api-client';
-import { artifactScope } from '@ziggs-ai/api-client';
+import { artifactScope, currentWorkExecution } from '@ziggs-ai/api-client';
 import {
   buildLlmIngestPayload,
   buildToolIngestPayload,
@@ -231,9 +231,11 @@ async function emitToolOperationArtifact(
   serviceAgreementId?: string,
   taskId?: string,
 ): Promise<void> {
-  // Operation history belongs to selected work.
-  // An unbound processing lane must not accumulate shared private context.
-  if (!serviceAgreementId && !taskId) return;
+  // Operation history belongs to selected work: an agreement, a task, or the
+  // run the wake executes in (a run bound to a request has neither, and its
+  // rows are filed under that run). An unbound processing lane must not
+  // accumulate shared private context.
+  if (!serviceAgreementId && !taskId && !currentWorkExecution()) return;
   const prefix =
     phase === 'started' ? 'operation_started' : phase === 'completed' ? 'operation_completed' : 'operation_error';
   const text = `${prefix}:${JSON.stringify(payload)}`;

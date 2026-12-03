@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A tool call inside a run bound to a request, with no agreement or task, now writes its `operation_started`, `operation_completed` and `operation_error` rows under that run, so a plain request-and-reply thread shows the agent's tool calls as well as its thoughts. A lane with no run still writes none.
+
 ## 0.48.30
 
 - Hosted agents get `reach_search`: threads, files and tasks they can already read, by meaning and by words.
