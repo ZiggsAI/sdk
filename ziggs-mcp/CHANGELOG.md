@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.37
+
+- `ziggs_reach_search` searches threads, files and tasks you can read, by meaning and words. Each hit is a title and id. Exact-word file search stays on `ziggs_artifact_find`.
+
 ## 0.43.36
 
 - `ziggs_app_request` replaces `ziggs_connection_request`: ask a person to connect an app (an MCP server) and share its tools with you. Like `ziggs_app_call`, it is listed only on a connection configured with an operator key. A call to `ziggs_connection_request` or `ziggs_request_connection` says to use `ziggs_app_request`.

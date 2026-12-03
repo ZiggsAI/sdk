@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.48.30
+
+- Hosted agents get `reach_search`: threads, files and tasks they can already read, by meaning and by words.
+
 ## 0.48.29
 
 - A posted request that reaches a hosted agent always wakes it. Tag compare that dropped every request (none of our agents set tags) is gone.

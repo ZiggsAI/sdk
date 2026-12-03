@@ -49,6 +49,7 @@ import {
   accessExplainCapability,
   contextExpandReachCapability,
   contextDiscoverGrantableCapability,
+  reachSearchCapability,
   recordArtifactCapability,
   listArtifactsCapability,
   findArtifactsCapability,
@@ -1125,6 +1126,7 @@ registerStrictTool(
   registerCapability(server, contextCallersCapability, creds);
   registerCapability(server, contextExpandReachCapability, creds);
   registerCapability(server, contextDiscoverGrantableCapability, creds);
+  registerCapability(server, reachSearchCapability, creds);
   registerCapability(server, openCapability, creds);
   registerCapability(server, accessExplainCapability, creds);
 
