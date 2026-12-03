@@ -85,7 +85,9 @@ export const BUDGET = {
   // directory 94,900 -> 95,000, compact 98,600 -> 98,700: bucket_create and bucket_add_members take
   // workspaces (~80 chars). Without it an assistant cannot say which workspace a person in more than one
   // with it joins a brain as, and the add is refused with no way on.
-  listChars: { directory: 95_000, compact: 98_700 } as Record<Door, number>,
+  // directory 95,000 -> 96,000: ziggs_reach_search (~955 chars on connect). Without it an assistant
+  // looking for a thread, file or task it already saw lists pages and reads them.
+  listChars: { directory: 96_000, compact: 98_700 } as Record<Door, number>,
 } as const;
 
 export function approxTokens(chars: number): number {

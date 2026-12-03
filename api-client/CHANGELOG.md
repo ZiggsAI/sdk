@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.42.28
+
+- `reach_search` (`ziggs_reach_search` on MCP) searches threads, files and tasks the caller can already read, by meaning and by words. Each hit is a title and the id to open it. Exact-word file search stays on `artifact_find`.
 - `bucket_create` and `bucket_add_members` take `workspaces`: `[{ id, workspaceId }]` for a person in more than one workspace with you, naming the one they join as. The bucket shows for them in that workspace only. Left out and unclear, the server refuses with `NAME_THE_WORKSPACE` and lists the choices. `BucketsClient.create`, `duplicate` and `addMembers` take `NamedPrincipal` (an id, or `{ id, workspaceId }`).
 
 ## 0.42.27

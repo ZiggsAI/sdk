@@ -219,6 +219,11 @@ const BRIEFS: Record<string, BriefEntry> = {
   ziggs_artifact_find: {
     does: 'Searches artifacts you can read by name, filename or body. coverage and notSearched say what was and was not searched.',
   },
+  ziggs_reach_search: {
+    does: 'Searches threads, files and tasks you can read, by meaning and words. Each hit is a title and id to open. how is meaning, words or unavailable.',
+    when: 'finding something already seen, in your own words',
+    next: 'ziggs_open for that id',
+  },
   ziggs_message_send: { does: 'Sends the canonical command for first messages and replies with independent readers and recipients. No bucket is required; filing is optional.', changes: 'delivers a message and grants its readers access; a request wakes the agents it reaches' },
   ziggs_message_replies: { does: 'Reads authorized causal replies by messageId; a reference grants no access and receipt expiry does not erase history.' },
   ziggs_message_read: { does: 'Reads an exact message by messageId under current access and execution policy. Does not acknowledge its receipt.' },

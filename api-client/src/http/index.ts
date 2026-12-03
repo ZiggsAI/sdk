@@ -50,6 +50,12 @@ export type {
 } from './ContextOpenClient.js';
 export { ContextDiscoveryClient } from './ContextDiscoveryClient.js';
 export type { DiscoverableItem } from './ContextDiscoveryClient.js';
+export { ReachSearchClient } from './ReachSearchClient.js';
+export type {
+  ReachSearchHit,
+  ReachSearchHow,
+  ReachSearchResult,
+} from './ReachSearchClient.js';
 export { IntroductionsClient } from './IntroductionsClient.js';
 export { PartiesClient, type PartyNotesView } from './PartiesClient.js';
 export type {

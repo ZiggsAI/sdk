@@ -142,6 +142,7 @@ const PARITY_TABLE: ParityRow[] = [
   { capability: 'caller identity tree', sdk: 'context_callers', mcp: 'ziggs_context_callers' },
   { capability: 'read chat snapshot', sdk: 'context_snapshot', mcp: 'ziggs_context_snapshot' },
   { capability: 'expand a grant into ids', sdk: 'context_expand_reach', mcp: 'ziggs_context_expand_reach' },
+  { capability: 'search threads files and tasks by meaning', sdk: 'reach_search', mcp: 'ziggs_reach_search' },
   { capability: 'discover grantable context', sdk: 'context_discover_grantable', mcp: 'ziggs_context_discover_grantable' },
   { capability: 'delegate a context grant', sdk: 'context_delegate', mcp: 'ziggs_context_delegate' },
   { capability: 'request scoped access', sdk: 'access_request', mcp: 'ziggs_access_request' },

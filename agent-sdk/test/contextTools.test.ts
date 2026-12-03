@@ -32,7 +32,7 @@ function stubFetch(t: { after: (fn: () => void) => void }, body: unknown, ok = t
 
 const CTX = { operatorKey: 'opk.abc', agentId: 'agent_7' };
 
-test('CONTEXT_TOOLS bundles read, open, access_explain, delegate, expand_reach, discover_grantable (grant listing moved to grant_list, ZIG-893; negative-space added ZIG-754)', () => {
+test('CONTEXT_TOOLS bundles read, open, access_explain, delegate, expand_reach, discover_grantable, reach_search (grant listing moved to grant_list, ZIG-893; negative-space added ZIG-754)', () => {
   const names = CONTEXT_TOOLS.map((tool) => tool.schema.function['name']);
   assert.deepEqual(names, [
     'context_callers',
@@ -43,6 +43,7 @@ test('CONTEXT_TOOLS bundles read, open, access_explain, delegate, expand_reach, 
     'context_delegate',
     'context_expand_reach',
     'context_discover_grantable',
+    'reach_search',
   ]);
 });
 

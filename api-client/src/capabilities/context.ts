@@ -16,6 +16,7 @@ import {
   type ContextTemporal,
 } from '../http/ContextGrantsClient.js';
 import { ContextDiscoveryClient } from '../http/ContextDiscoveryClient.js';
+import { ReachSearchClient } from '../http/ReachSearchClient.js';
 import {
   grantCaveat,
   CONTEXT_GRANT_SCOPE_KINDS,
@@ -644,6 +645,42 @@ export const accessRequestCapability: CapabilityDefinition = {
   },
 };
 
+/**
+ * Search threads, files and tasks the caller may already read, in their own
+ * words. Exact-word file search stays on `artifact_find`.
+ */
+export const reachSearchCapability: CapabilityDefinition = {
+  key: 'reach_search',
+  names: { sdk: 'reach_search', mcp: 'ziggs_reach_search' },
+  title: 'Find threads, files and tasks by meaning',
+  descriptions: {
+    sdk:
+      'Search threads, files and tasks you can already read, by meaning and by words. Grants decide what can come back; the search only finds and orders. Each hit is a title and the id to open it, never the whole message or file. how is meaning, words, or unavailable. Exact-word file search stays on artifact_find.',
+  },
+  annotation: 'read-only',
+  params: {
+    q: {
+      type: 'string',
+      required: true,
+      description:
+        'What you are looking for, in your own words. Meaning search matches other wording and other languages when the server can; otherwise every word must appear.',
+    },
+    limit: {
+      type: 'number',
+      description: 'Page size (server default 20, at most 50).',
+    },
+  },
+  needsAgentId: true,
+  handler: async (args, env) => {
+    const creds = fullCreds(env);
+    const q = typeof args['q'] === 'string' ? args['q'] : '';
+    if (!q.trim()) throw new Error('q is required');
+    return new ReachSearchClient(creds.operatorKey, creds.agentId).search(q, {
+      limit: typeof args['limit'] === 'number' ? (args['limit'] as number) : undefined,
+    });
+  },
+};
+
 export const CONTEXT_CAPABILITIES: CapabilityDefinition[] = [
   contextCallersCapability,
   contextReadCapability,
@@ -653,4 +690,5 @@ export const CONTEXT_CAPABILITIES: CapabilityDefinition[] = [
   contextDelegateCapability,
   contextExpandReachCapability,
   contextDiscoverGrantableCapability,
+  reachSearchCapability,
 ];

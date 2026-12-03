@@ -116,6 +116,7 @@ export {
   accessRequestCapability,
   contextExpandReachCapability,
   contextDiscoverGrantableCapability,
+  reachSearchCapability,
   contextBounds,
   resolveOrgScopeId,
   explainRefusedRead,
