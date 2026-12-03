@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.42.27
+
+- `app_request` (`ziggs_app_request` on MCP) replaces `connection_request`: ask a person to connect an app (an MCP server) and share the listed tools; once approved it shows in `app_list` and `app_call` runs its tools. `appRequestCapability` replaces `requestConnectionCapability`, and `APP_CAPABILITIES` now holds all three app tools (`CONNECTION_CAPABILITIES` is removed).
+- Agent-facing text says app where it said connection: the access request and grant list descriptions, a claim's listing-required apps, the decision sentence for an answered app request (a fulfilled one points at `app_list`), and the app grant and app response errors. Wire names (`connectionId`, `scopeKind: "connection"`, `connectionTools`, `/connections/...`) are unchanged.
+- The hosted brain loads `app_list` and `app_call` up front for an agent that has them (`EVERYDAY_SDK_ONLY`), so an agent asked to use an app by name sees its app tools without first searching for them.
+
+## 0.42.26
+
+- `app_list` and `app_call` replace `connection_proxy`. An app is an MCP server or a built-in connector shared with an agent: `app_list` lists them (name, kind, who gave it, limits) and, for one app, its tools; `app_call` runs one tool, routed by the app's kind, with the grant checked on every call and no task needed. `CapabilityEnv.mcpGateway` lends a surface's MCP gateway to them. `connectionProxyCapability` is removed; `boundMcpResult` and its limits move here from agent-sdk.
+
 ## 0.42.25
 
 - `connection_proxy` says what decides its use: a grant this agent holds, or one its own person holds, within that grant's limits. No agreement or reviewed readers.

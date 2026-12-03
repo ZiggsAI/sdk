@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CONNECTION_TOOLS,
-  requestConnectionTool,
+  APP_TOOLS,
+  appRequestTool,
 } from '../src/platform/tools/tier2/connectionTools.js';
 
 type FetchCall = {
@@ -36,23 +36,23 @@ function stubFetch(
 
 const CTX = { operatorKey: 'op_test', agentId: 'agent_7' };
 
-test('CONNECTION_TOOLS includes connection_request (ZIG-897)', () => {
-  const names = CONNECTION_TOOLS.map((tool) => tool.schema.function['name']);
-  assert.deepEqual(names, ['connection_proxy', 'connection_list_grants', 'connection_request']);
+test('APP_TOOLS includes app_request', () => {
+  const names = APP_TOOLS.map((tool) => tool.schema.function['name']);
+  assert.deepEqual(names, ['app_list', 'app_call', 'app_request']);
 });
 
-test('connection_request validates its inputs before any request', async () => {
+test('app_request validates its inputs before any request', async () => {
   await assert.rejects(
-    () => requestConnectionTool.handler({ serverUrl: 'https://x', tools: ['a'] }, CTX),
+    () => appRequestTool.handler({ serverUrl: 'https://x', tools: ['a'] }, CTX),
     /context is required/,
   );
   await assert.rejects(
-    () => requestConnectionTool.handler({ context: { kind: 'message', id: 'msg-1' }, tools: ['a'] }, CTX),
+    () => appRequestTool.handler({ context: { kind: 'message', id: 'msg-1' }, tools: ['a'] }, CTX),
     /serverUrl is required/,
   );
   await assert.rejects(
     () =>
-      requestConnectionTool.handler(
+      appRequestTool.handler(
         { context: { kind: 'message', id: 'msg-1' }, serverUrl: 'https://x', tools: [] },
         CTX,
       ),
@@ -61,7 +61,7 @@ test('connection_request validates its inputs before any request', async () => {
   // ZIG-2011 — nobody is asked by default.
   await assert.rejects(
     () =>
-      requestConnectionTool.handler(
+      appRequestTool.handler(
         { context: { kind: 'message', id: 'msg-1' }, serverUrl: 'https://x', tools: ['a'] },
         CTX,
       ),
@@ -69,7 +69,7 @@ test('connection_request validates its inputs before any request', async () => {
   );
 });
 
-test('connection_request opens the consent request in the selected message context', async (t) => {
+test('app_request opens the app request in the selected message context', async (t) => {
   const calls = stubFetch(t, {
     status: 'pending',
     agreementId: 'agr_consent_1',
@@ -78,7 +78,7 @@ test('connection_request opens the consent request in the selected message conte
     message: 'Sent to Ido. Ido approves it in their inbox.',
   });
 
-  const out = (await requestConnectionTool.handler(
+  const out = (await appRequestTool.handler(
     {
       context: { kind: 'message', id: 'msg-1' },
       serverUrl: 'https://mcp.example.com',
@@ -94,7 +94,7 @@ test('connection_request opens the consent request in the selected message conte
   // ZIG-2011 — the note says who got the card, as the server answered.
   assert.match(String(out['note']), /^Sent to Ido\. Ido approves it in their inbox\./);
   assert.doesNotMatch(String(out['note']), /your principal/);
-  assert.match(String(out['note']), /grant_list/);
+  assert.match(String(out['note']), /app_list/);
 
   const call = calls[0]!;
   assert.equal(call.opts.method, 'POST');
@@ -110,19 +110,36 @@ test('connection_request opens the consent request in the selected message conte
   });
 });
 
-test('connection_request surfaces backend failures with context', async (t) => {
+test('app_request surfaces backend failures with context', async (t) => {
   stubFetch(t, { message: 'nope' }, false, 403);
   await assert.rejects(
     () =>
-      requestConnectionTool.handler(
+      appRequestTool.handler(
         { context: { kind: 'message', id: 'msg-1' }, serverUrl: 'https://x', tools: ['a'], recipientId: 'psn_x' },
         CTX,
       ),
     (err: Error & { status?: number }) => {
-      assert.match(err.message, /Connection request failed/);
+      assert.match(err.message, /App request failed/);
       assert.match(err.message, /nope/);
       assert.equal(err.status, 403);
       return true;
     },
   );
+});
+
+test('app_request tells the model about apps, not connections', () => {
+  const fn = appRequestTool.schema.function as { name: string; description: string };
+  assert.equal(fn.name, 'app_request');
+  assert.match(fn.description, /connect an app \(an MCP server\)/);
+  assert.match(fn.description, /app_list/);
+  assert.doesNotMatch(fn.description, /connection/i);
+});
+
+test('app_request names the card an app request when the server sends no message', async (t) => {
+  stubFetch(t, { status: 'pending', agreementId: 'agr_2' });
+  const out = (await appRequestTool.handler(
+    { context: { kind: 'message', id: 'msg-1' }, serverUrl: 'https://x', tools: ['a'], recipientId: 'psn_x' },
+    CTX,
+  )) as Record<string, unknown>;
+  assert.match(String(out['note']), /^An app request card is open\./);
 });

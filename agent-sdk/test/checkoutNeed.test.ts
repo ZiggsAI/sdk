@@ -30,18 +30,18 @@ describe('a checkout need', () => {
     assert.ok(!isCheckoutNeed(needs[0]));
   });
 
-  it('produces the checkout tools and the grant lister', () => {
+  it('produces the checkout tools and the app list', () => {
     const got = names(toolsForNeeds([{ checkout: 'git' }]));
     assert.deepEqual(
       [...got].sort(),
-      ['checkout_push', 'checkout_read', 'checkout_run', 'checkout_write', 'connection_list_grants'],
+      ['app_list', 'checkout_push', 'checkout_read', 'checkout_run', 'checkout_write'],
     );
   });
 
-  it('merges with an MCP need instead of registering the lister twice', () => {
+  it('merges with an MCP need instead of registering the app list twice', () => {
     const got = names(toolsForNeeds([{ connection: 'mcp' }, { checkout: 'git' }]));
     assert.equal(new Set(got).size, got.length);
-    assert.ok(got.includes('mcp_tool_call'));
+    assert.ok(got.includes('app_call'));
     assert.ok(got.includes('checkout_push'));
   });
 
@@ -60,8 +60,8 @@ describe('a checkout need', () => {
   });
 
   it('refuses by name', () => {
-    assert.equal(describeNeed({ checkout: 'git' }), 'a GitHub connection (for the checkout)');
-    assert.match(unmetNeedsMessage([{ checkout: 'git' }]), /no live grant for a GitHub connection \(for the checkout\)/);
+    assert.equal(describeNeed({ checkout: 'git' }), 'a GitHub app (for the checkout)');
+    assert.match(unmetNeedsMessage([{ checkout: 'git' }]), /no live grant for a GitHub app \(for the checkout\)/);
   });
 });
 

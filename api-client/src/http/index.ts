@@ -106,6 +106,8 @@ export type {
   ConnectionProxyParams,
   ConnectionGrant,
   ConnectionWithGrants,
+  ConnectionApp,
+  ConnectionProviderDescriptor,
   McpConnectionRequestParams,
 } from './ConnectionsClient.js';
 export {

@@ -12,15 +12,10 @@
  */
 
 import { toolName, type ToolDefinition } from './defineTool.js';
-import { connectionListGrantsTool, connectionProxyTool } from '../platform/tools/tier2/connectionTools.js';
-import { MCP_CONNECTION_TOOLS } from '../platform/tools/tier2/mcpConnectionTools.js';
+import { appCallTool, appListTool } from '../platform/tools/tier2/connectionTools.js';
 import { CHECKOUT_TOOLS } from '../checkout/tools.js';
 
-/**
- * A remote MCP server is stored as `provider: 'mcp'` and goes through the
- * gateway. `connection_proxy` resolves a NAMED connector and refuses it with
- * "Unknown provider: mcp" — the second wall linear-janitor hit.
- */
+/** A remote MCP server is stored as `provider: 'mcp'`. */
 export const MCP_PROVIDER = 'mcp';
 
 export interface ConnectionNeed {
@@ -68,15 +63,14 @@ export function normalizeNeeds(input: unknown): AgentNeed[] {
 }
 
 /**
- * The tools a stated need implies. `connection_list_grants` rides every need
- * because seeing the grant is half of using it: the janitor's first failure was
- * an agent that held a Linear grant and had no way to notice.
+ * The tools a stated need implies. `app_list` rides every need because seeing
+ * the app is half of using it: the janitor's first failure was an agent that
+ * held a Linear grant and had no way to notice. An MCP server and a built-in
+ * connector are used the same way, through `app_call`.
  */
 export function toolsForNeed(need: AgentNeed): ToolDefinition[] {
-  if (isCheckoutNeed(need)) return [connectionListGrantsTool, ...CHECKOUT_TOOLS];
-  return need.connection === MCP_PROVIDER
-    ? [connectionListGrantsTool, ...MCP_CONNECTION_TOOLS]
-    : [connectionListGrantsTool, connectionProxyTool];
+  if (isCheckoutNeed(need)) return [appListTool, ...CHECKOUT_TOOLS];
+  return [appListTool, appCallTool];
 }
 
 /** Deduped by tool name, so overlapping needs (and a hand-listed tool) merge. */
@@ -93,10 +87,10 @@ export function toolsForNeeds(needs: AgentNeed[]): ToolDefinition[] {
 
 /** One line naming what is missing, for a refusal a human can act on. */
 export function describeNeed(need: AgentNeed): string {
-  if (isCheckoutNeed(need)) return 'a GitHub connection (for the checkout)';
+  if (isCheckoutNeed(need)) return 'a GitHub app (for the checkout)';
   return need.connection === MCP_PROVIDER
-    ? 'a connection to an MCP server'
-    : `a ${need.connection} connection`;
+    ? 'an MCP app'
+    : `a ${need.connection} app`;
 }
 
 /**
@@ -121,12 +115,12 @@ export function unmetNeeds(needs: AgentNeed[], providers: Array<string | null | 
 
 /**
  * The refusal itself. Names the missing access and who can fix it, because the
- * agent cannot: issuing a connection grant is the connection owner's act.
+ * agent cannot: sharing an app is the app's owner's act.
  */
 export function unmetNeedsMessage(unmet: AgentNeed[]): string {
   const list = unmet.map(describeNeed).join(', ');
   return (
     `Cannot start this task: no live grant for ${list}. ` +
-    'Ask the connection owner to issue one for this agent, then re-assign the task.'
+    "Ask the app's owner to share it with this agent, then re-assign the task."
   );
 }

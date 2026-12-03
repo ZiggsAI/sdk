@@ -2,7 +2,7 @@
  * One decision, one sentence, on every rail.
  *
  * When somebody answers a request an agent made (an access request on an
- * artifact, a connection request, its own proposal), the agent hears about it
+ * artifact, an app request, its own proposal), the agent hears about it
  * as an agreement row whose `reason` names the decision. Rendered generically
  * ("open the agreement <id>") that row says nothing about what was decided,
  * and the agent learned it was approved or refused only if it happened to list
@@ -66,7 +66,7 @@ const REFUSED_REASONS: ReadonlySet<string> = new Set([
 
 function requestNoun(reason: string): string {
   if (reason.startsWith('context_request_')) return 'access request';
-  if (reason.startsWith('connection_request_')) return 'connection request';
+  if (reason.startsWith('connection_request_')) return 'app request';
   return 'request';
 }
 
@@ -79,7 +79,7 @@ export function decisionWords(input: DecisionWordsInput): DecisionWords | null {
   const reason = typeof input.reason === 'string' ? input.reason : '';
   if (!reason) return null;
 
-  const tool = (key: 'open' | 'context_read'): string =>
+  const tool = (key: 'open' | 'context_read' | 'app_list'): string =>
     input.surface === 'sdk' ? key : `ziggs_${key}`;
   const on = input.agreementId
     ? `agreement ${input.agreementId}`
@@ -116,8 +116,8 @@ export function decisionWords(input: DecisionWordsInput): DecisionWords | null {
     return {
       outcome: 'fulfilled',
       sentence:
-        `Your connection request on ${on} was fulfilled${by}${at}. ` +
-        `The connection is ready to use; open the agreement with ${tool('open')} for its connection and grant ids and the bound on the grant.`,
+        `Your app request on ${on} was fulfilled${by}${at}. ` +
+        `The app is ready to use: it shows in ${tool('app_list')} with its limits.`,
     };
   }
 

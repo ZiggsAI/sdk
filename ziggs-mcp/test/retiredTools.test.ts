@@ -16,6 +16,8 @@ import { RETIRED_TOOLS } from '../src/retiredTools.js';
 
 const compact = { catalog: true } as unknown as ZiggsMcpConfig;
 const directory = { directConnection: false } as unknown as ZiggsMcpConfig;
+/** A connection the caller configured with their own key: it adds the app call. */
+const operatorKey = { catalog: true, directConnection: true } as unknown as ZiggsMcpConfig;
 
 async function connect(cfg: ZiggsMcpConfig, clientName = 'retired-test') {
   const server = createZiggsMcpServer({ operatorKey: 'op', agentId: 'agent-1' } as unknown as Creds, cfg);
@@ -113,6 +115,21 @@ describe('calling a removed tool', () => {
     await client.close();
   });
 
+  it('the old names for asking for an app point at ziggs_app_request, in app words', async () => {
+    for (const name of ['ziggs_connection_request', 'ziggs_request_connection']) {
+      assert.deepEqual(RETIRED_TOOLS[name]?.use, [{ tool: 'ziggs_app_request' }], name);
+      const client = await connect(operatorKey, 'claude-code');
+      const result = await client.callTool({ name, arguments: {} });
+      assert.equal(result.isError, true, name);
+      const text = textOf(result);
+      assert.match(text, new RegExp(`${name} was removed from Ziggs`));
+      assert.match(text, /Use ziggs_app_request for this now\./);
+      assert.match(text, /is an app now/);
+      assert.doesNotMatch(text, /not found/i);
+      await client.close();
+    }
+  });
+
   it('search finds the replacement for a retired word', async () => {
     const client = await connect(compact);
     for (const [word, tool] of [['commission', 'ziggs_agreement_buy'], ['quest', 'ziggs_agreement_request']] as const) {
@@ -130,8 +147,8 @@ describe('the table of removed tools', () => {
     readFileSync(new URL('./registered-tools.snapshot.json', import.meta.url), 'utf8'),
   ) as string[];
 
-  it('never lists a removed name in tools/list, on either door', async () => {
-    for (const cfg of [compact, directory]) {
+  it('never lists a removed name in tools/list, on any door', async () => {
+    for (const cfg of [compact, directory, operatorKey]) {
       const client = await connect(cfg);
       const listed = (await client.listTools()).tools.map((t) => t.name);
       assert.deepEqual(listed.filter((n) => n in RETIRED_TOOLS), []);
@@ -149,7 +166,7 @@ describe('the table of removed tools', () => {
 
   it('has a row for every tool removed since the snapshot (add the row when you remove a tool)', async () => {
     const live = new Set<string>();
-    for (const cfg of [compact, directory]) {
+    for (const cfg of [compact, directory, operatorKey]) {
       const client = await connect(cfg);
       for (const t of (await client.listTools()).tools) live.add(t.name);
       await client.close();

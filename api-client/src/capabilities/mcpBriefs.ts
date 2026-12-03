@@ -196,7 +196,7 @@ const BRIEFS: Record<string, BriefEntry> = {
     does: 'Lists grants you hold, or with role issuer the grants you caused. An empty list means no grants of your own, not no access.',
   },
   ziggs_access_request: {
-    does: 'Requests access to a named resource, a connection (connectionTools), or wallet spend (spendingMaxAmount). recipientId names the approver; refusals list eligible approvers.',
+    does: 'Requests access to a named resource, an app (connectionTools), or wallet spend (spendingMaxAmount). recipientId names the approver; refusals list eligible approvers.',
     changes: 'creates a pending approval; grants nothing until approved',
   },
   ziggs_context_delegate: {
@@ -329,28 +329,25 @@ const BRIEFS: Record<string, BriefEntry> = {
     changes: 'replaces the notes; empty clears them',
   },
 
-  // Connections and points
-  ziggs_connection_list: {
-    does: 'Lists third-party connections (GitHub, Jira, MCP servers) you hold grants on, with grant health; never credentials; not people (ziggs_link_list). Listed, not callable over this connection.',
+  // Apps and points
+  // The listed door lists apps but cannot call them, so only the compact
+  // door's list names the parameters a call needs. Neither names
+  // ziggs_app_call: a door without it would point at a tool it lacks.
+  ziggs_app_list: {
+    does: 'Lists apps shared with you (MCP servers, connectors), who gave each and its limits. Not callable over this connection.',
     compact: {
-      does: 'Lists third-party connections (GitHub, Jira, MCP servers) you hold grants on, with grant health; never credentials. Not people: those are in ziggs_link_list.',
+      does: 'Lists apps shared with you (MCP servers, connectors), who gave each and its limits. Name one (app) for its tools; tools:[name] gives their parameters.',
     },
   },
-  ziggs_connection_request: {
-    does: 'Asks a person to connect an MCP server and grant you its tools.',
-    changes: 'requests consent in the recipient’s inbox for explicit message/work context',
+  ziggs_app_call: {
+    does: 'Runs one tool of an app shared with you, without seeing its credential. Ziggs routes it and checks your grant; no task is needed.',
+    changes: 'whatever that tool changes in the app',
+    next: 'ziggs_app_list names apps and their tools',
   },
-  ziggs_connection_proxy: {
-    does: 'Calls a named connector (GitHub, Jira) under a grant, without seeing the credential. MCP servers are refused (Unknown provider: mcp).',
-    changes: 'whatever that call changes in the provider',
-    next: 'ziggs_connection_list finds connectionId and grantId',
-  },
-  ziggs_mcp_tools_list: {
-    does: 'Lists the tools a connected MCP server exposes, through the Ziggs gateway.',
-  },
-  ziggs_mcp_tool_call: {
-    does: 'Calls one tool on a connected MCP server through the Ziggs gateway, within your grant. ziggs_connection_proxy refuses MCP servers (Unknown provider: mcp).',
-    changes: 'whatever that tool changes',
+  ziggs_app_request: {
+    does: 'Asks a person to connect an app (an MCP server) and share its tools with you.',
+    changes: 'puts an app request in the recipient’s inbox for explicit message/work context',
+    next: 'once approved, ziggs_app_list shows it',
   },
   // Buckets: pointers to items and people; access is computed from the items' grants.
   ziggs_bucket_create: {

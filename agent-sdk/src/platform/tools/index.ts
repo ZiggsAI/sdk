@@ -32,10 +32,10 @@ export { DISCOVERY_TOOLS, agentSearchTool, agentGetTool } from './tier2/discover
 export { MARKETPLACE_TOOLS, marketplaceViewTool } from './tier2/marketplaceTools.js';
 export { PAYMENT_TOOLS, paymentBalanceTool } from './tier2/paymentTools.js';
 export {
-  CONNECTION_TOOLS,
-  connectionProxyTool,
-  connectionListGrantsTool,
-  requestConnectionTool,
+  APP_TOOLS,
+  appListTool,
+  appCallTool,
+  appRequestTool,
 } from './tier2/connectionTools.js';
 export {
   CONTEXT_TOOLS,
@@ -69,8 +69,4 @@ export { PARTY_TOOLS, partyNoteTool } from './tier2/partyTools.js';
 // deliberate artifact recording (the model decides "record this").
 export { ARTIFACT_TOOLS, recordArtifactTool } from './tier2/artifactTools.js';
 export { LISTING_TOOLS } from './tier2/listingTools.js';
-export {
-  MCP_CONNECTION_TOOLS,
-  mcpToolCallTool,
-  mcpToolsListTool,
-} from './tier2/mcpConnectionTools.js';
+export { mcpGatewayDoor } from './tier2/mcpConnectionTools.js';

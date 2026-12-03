@@ -16,6 +16,9 @@
   "ziggs_agreement_respond",
   "ziggs_agreement_revoke",
   "ziggs_agreement_subcontract",
+  "ziggs_app_call",
+  "ziggs_app_list",
+  "ziggs_app_request",
   "ziggs_artifact_attach",
   "ziggs_artifact_complete_file",
   "ziggs_artifact_contribute",
@@ -38,7 +41,6 @@
   "ziggs_bucket_remove_member",
   "ziggs_bucket_rename",
   "ziggs_bucket_send",
-  "ziggs_connection_list",
   "ziggs_context_callers",
   "ziggs_context_delegate",
   "ziggs_context_discover_grantable",
@@ -70,6 +72,7 @@
   "ziggs_org_list",
   "ziggs_page",
   "ziggs_page_guide",
+  "ziggs_page_show",
   "ziggs_party_note",
   "ziggs_payment_balance",
   "ziggs_people",
@@ -86,5 +89,6 @@
   "ziggs_task_set_result",
   "ziggs_task_update_steps",
   "ziggs_tool_read",
-  "ziggs_tool_write"
+  "ziggs_tool_write",
+  "ziggs_tools"
 ]

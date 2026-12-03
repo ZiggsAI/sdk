@@ -9,6 +9,7 @@ import type {
 import { readOnly, write, destructive } from './toolAnnotations.js';
 import { registerStrictTool } from './strictParams.js';
 import { toolError } from './toolError.js';
+import { mcpGatewayDoor } from './mcpConnectionTools.js';
 
 /** One JSON text-content result shape for every MCP tool (was copied 3×). */
 export function textResult(data: unknown) {
@@ -98,7 +99,12 @@ export function registerCapability(
     annotations,
     async (args: Record<string, unknown>) => {
       try {
-        const env: CapabilityEnv = { creds, webUrl: opts.webUrl, surface: 'mcp' };
+        const env: CapabilityEnv = {
+          creds,
+          webUrl: opts.webUrl,
+          surface: 'mcp',
+          mcpGateway: mcpGatewayDoor(creds),
+        };
         const result = await cap.handler(args, env);
         return textResult(
           opts.transformResult ? opts.transformResult(result, args) : result,

@@ -8,8 +8,7 @@ import {
   DISCOVERY_TOOLS,
   MARKETPLACE_TOOLS,
   PAYMENT_TOOLS,
-  CONNECTION_TOOLS,
-  MCP_CONNECTION_TOOLS,
+  APP_TOOLS,
   CONTEXT_TOOLS,
   GRANTS_TOOLS,
   LINK_TOOLS,
@@ -181,19 +180,14 @@ const PARITY_TABLE: ParityRow[] = [
   // ── A person not on Ziggs yet — what your workspace knows about them ──────
   { capability: 'write notes on a person not on Ziggs yet', sdk: 'party_note', mcp: 'ziggs_party_note' },
 
-  // ── Connection rail ───────────────────────────────────────────────────────
-  // ZIG-1368 — connection_proxy stays on the SDK, and on MCP only for a
-  // caller who configured the connection themselves (cfg.directConnection).
-  // This suite builds the listed surface, so it has no MCP twin here.
-  { capability: 'use a named-connector stored connection', sdk: 'connection_proxy', reason: 'ZIG-1368: the freeform action-plus-payload shape is off the listed MCP surface; it registers only on a self-configured connection.' },
-  { capability: 'request a connection', sdk: 'connection_request', reason: 'Off the listed MCP surface with the rest of the connection rail: a connected assistant cannot use a connection there, so asking its person to grant one would be a trap. Registers only on a self-configured connection (cfg.directConnection).' },
-  { capability: 'list my connections (grouped)', mcp: 'ziggs_connection_list', reason: 'Grouped-by-connection presentation kept on MCP (ZIG-893 allowance); SDK exposes the rail via grant_list + connection_list_grants.' },
-  { capability: 'list grants for one connection', sdk: 'connection_list_grants', reason: 'Per-connection proxy helper; MCP folds connection listing into ziggs_connection_list (ZIG-893 allowance).' },
-  // ZIG-1362 — brokered MCP (provider: mcp). Not connection_proxy, but the same
-  // target-plus-freeform-payload shape, so on MCP it registers only on a
-  // self-configured connection (cfg.directConnection), like the proxy.
-  { capability: 'list tools on a brokered MCP connection', sdk: 'mcp_tools_list', reason: 'Discovery half of the brokered-MCP call; off the listed MCP surface with it, registers only on a self-configured connection.' },
-  { capability: 'call a tool on a brokered MCP connection', sdk: 'mcp_tool_call', reason: 'Freeform tool name plus payload into whatever server the owner connected: the shape store reviewers reject. Off the listed MCP surface, registers only on a self-configured connection.' },
+  // ── Apps rail ─────────────────────────────────────────────────────────────
+  // An app is an MCP server or a built-in connector shared with the agent.
+  // The list is on every MCP door; the call and the request register only on a
+  // connection the caller configured themselves (cfg.directConnection). This
+  // suite builds the listed surface, so those two have no MCP twin here.
+  { capability: 'list apps shared with you', sdk: 'app_list', mcp: 'ziggs_app_list' },
+  { capability: 'use an app shared with you', sdk: 'app_call', reason: 'The freeform app-plus-tool-plus-args shape is off the listed MCP surface; ziggs_app_call registers only on a self-configured connection (cfg.directConnection).' },
+  { capability: 'ask someone for an app', sdk: 'app_request', reason: 'Off the listed MCP surface with the app call: a connected assistant cannot call an app there, so asking its person to share one would be a trap. Registers only on a self-configured connection (cfg.directConnection).' },
 
   // ── Artifact rail ─────────────────────────────────────────────────────────
   { capability: 'record an artifact', sdk: 'artifact_record', mcp: 'ziggs_artifact_record' },
@@ -279,8 +273,7 @@ function sdkToolBundles(): ReadonlyArray<NamedTool>[] {
     DISCOVERY_TOOLS,
     MARKETPLACE_TOOLS,
     PAYMENT_TOOLS,
-    CONNECTION_TOOLS,
-    MCP_CONNECTION_TOOLS,
+    APP_TOOLS,
     [...CONTEXT_TOOLS],
     GRANTS_TOOLS,
     LINK_TOOLS,

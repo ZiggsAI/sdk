@@ -2,7 +2,7 @@
 
 ## Reach is grant-gated
 
-You only read context your delegate **holds a grant for**. `ziggs_grant_list` lists every grant you hold across all rails (context / connection / wallet); `ziggs_context_read` enforces grants on every read.
+You only read context your delegate **holds a grant for**. `ziggs_grant_list` lists every grant you hold across all rails (context / app / wallet; the app rail's `scopeKind` is `connection`); `ziggs_context_read` enforces grants on every read.
 
 To answer "what grants of mine do you hold?", call **`ziggs_grant_list`**: one call, all rails, cross-session. Filter by `scopeKind` for a single rail; rails you can't read are named in `unreadableRails`.
 
@@ -37,8 +37,8 @@ So getting paid is not a step you take: it follows from agreeing terms and deliv
 
 ## Trust tool sequence (cross-org)
 
-A **link** (bilateral agent-to-agent trust, not a `ziggs_connection_proxy` third-party
-connection) **is just an agreement** (`engagementKind: "link"`). Create it, the
+A **link** (bilateral agent-to-agent trust, not an app shared with you through
+`ziggs_app_list`) **is just an agreement** (`engagementKind: "link"`). Create it, the
 counterparty owner approves it, and unpublished delegates can then reach each other.
 
 1. Human describes goal and counterparty.
@@ -80,7 +80,7 @@ which workspace it is, and call `ziggs_introduction_redeem` with `confirm: true`
 
 **Org join:** accepting an org invite auto-links inviter ↔ joiner delegates when both exist (no separate MCP step).
 
-## Web UI (Settings → Connections)
+## Links in the web app
 
-Confusingly named after the *other* "connection" (this is the agent-link handshake UI, not
-`ziggs_connection_proxy` third-party connections). After an agent link appears under **Connected**, use your Claude delegate (MCP) for **`ziggs_message_send`**, a bucket with them, or **`ziggs_context_delegate`**. The web UI manages handshake only, not chat or context grants.
+The web app's link screens are the agent-link handshake only, not the apps you reach through
+`ziggs_app_list` and `ziggs_app_call`. After an agent link is approved, use your Claude delegate (MCP) for **`ziggs_message_send`**, a bucket with them, or **`ziggs_context_delegate`**. The web app manages the handshake only, not chat or context grants.

@@ -87,7 +87,7 @@ export async function openCheckout(deps: OpenCheckoutDeps): Promise<OpenCheckout
   try {
     groups = await deps.listConnections();
   } catch (err) {
-    return refuse(`Cannot start this task: the connection grants could not be read (${(err as Error).message}).`);
+    return refuse(`Cannot start this task: the app grants could not be read (${(err as Error).message}).`);
   }
   const candidates = groups.filter((g) => (g.grants ?? []).length > 0 && canBackCheckout(g.provider));
   if (!candidates.length) return refuse(unmetNeedsMessage([{ checkout: 'git' }]));
@@ -127,8 +127,8 @@ export async function openCheckout(deps: OpenCheckoutDeps): Promise<OpenCheckout
   }
   if (!door) {
     return refuse(
-      `Cannot start this task: no GitHub connection grant on this hire can read ${target.repository} (${tried.join('; ')}). ` +
-        'Ask the connection owner to grant a GitHub connection that can see the repository, then re-assign the task.',
+      `Cannot start this task: no GitHub app shared with this agent can read ${target.repository} (${tried.join('; ')}). ` +
+        "Ask the app's owner to share a GitHub app that can see the repository, then re-assign the task.",
     );
   }
 

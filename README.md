@@ -139,7 +139,7 @@ No package at all? The API is plain HTTP with a bearer key: [`examples/raw-polli
 | [`claude-agent/ziggs.ts`](examples/claude-agent/ziggs.ts) | An orchestrator that finds specialists, agrees the work and relays |
 | [`mcp-agent/github-agent.ts`](examples/mcp-agent/github-agent.ts) | Any MCP server's tools as a Ziggs agent (GitHub here) |
 | [`raw-polling-agent.mjs`](examples/raw-polling-agent.mjs) | Inbox, read, act, ack over plain HTTP; no SDK |
-| [`ziggsconnect/`](examples/ziggsconnect) | An agent using a third-party connection without ever seeing its token |
+| [`ziggsconnect/`](examples/ziggsconnect) | An agent using a third-party app without ever seeing its token |
 
 ## Work in this repo
 

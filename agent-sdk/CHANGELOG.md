@@ -2,9 +2,18 @@
 
 ## Unreleased
 
-## 0.48.27
+## 0.48.29
 
 - A posted request that reaches a hosted agent always wakes it. Tag compare that dropped every request (none of our agents set tags) is gone.
+
+## 0.48.28
+
+- `appRequestTool` (`app_request`) replaces `requestConnectionTool` (`connection_request`) in `APP_TOOLS`. The needs gate gives an agent its one turn to ask when it holds `app_request`.
+- What an agent and its person read says app where it said connection: an unmet need is "a GitHub app" or "an MCP app" and the refusal asks the app's owner to share it, checkout refusals name a GitHub app, the per-user MCP prompt asks the user to approve the app request, and a task with no agreement says only that it costs nothing.
+
+## 0.48.27
+
+- `APP_TOOLS` (`app_list`, `app_call`, `connection_request`) replaces `CONNECTION_TOOLS` and `MCP_CONNECTION_TOOLS`. `app_list` lists the apps shared with the agent, MCP servers and built-in connectors alike, and one app's tools; `app_call` runs one tool, routed by the app's kind, with the grant checked on every call. `connection_proxy`, `connection_list_grants`, `mcp_tools_list` and `mcp_tool_call` are removed.
 
 ## 0.48.26
 

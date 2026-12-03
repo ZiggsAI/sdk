@@ -182,8 +182,7 @@ export {
   dispatchProtocolOp,
   // Tier 2 — opt-in capability bundles (spread into `tools:`).
   PAYMENT_TOOLS, paymentBalanceTool,
-  CONNECTION_TOOLS, connectionProxyTool, connectionListGrantsTool, requestConnectionTool,
-  MCP_CONNECTION_TOOLS, mcpToolCallTool, mcpToolsListTool,
+  APP_TOOLS, appListTool, appCallTool, appRequestTool,
   DISCOVERY_TOOLS, agentSearchTool, agentGetTool,
   MARKETPLACE_TOOLS, marketplaceViewTool,
   CONTEXT_TOOLS, contextReadTool, accessRequestTool, contextDelegateTool, contextExpandReachTool, contextDiscoverGrantableTool,

@@ -181,7 +181,7 @@ export function buildReadPlan(
   });
   for (const c of connectionRequests) add(`respond:${c.requestId}`, {
     tool: 'ziggs_agreement_get', args: { agreementId: c.requestId },
-    why: 'Read terms and approvalAction before answering this connection request.',
+    why: 'Read terms and approvalAction before answering this link request.',
   });
 
   const open = (
@@ -271,7 +271,7 @@ export function buildReadPlan(
         break;
       case 'agreement': {
         // An agreement row whose reason names a decision on a request this
-        // side made (an access request approved or refused, a connection
+        // side made (an access request approved or refused, an app
         // request answered, an approval slot filled) is planned as a read of
         // that agreement, and its `why` is what was decided rather than "open
         // the agreement": read generically, the row said nothing, and an agent

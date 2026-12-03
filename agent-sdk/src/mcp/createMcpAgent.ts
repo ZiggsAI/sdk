@@ -697,7 +697,7 @@ export async function createMcpAgent(options: CreateMcpAgentOptions): Promise<Mc
           content: [
             {
               type: 'text',
-              text: `ACTION NEEDED: the user has not connected ${serverLabel}. Ask them to approve the connection here: ${link} — then retry.`,
+              text: `ACTION NEEDED: the user has not connected ${serverLabel} as an app. Ask them to approve the app request here: ${link} — then retry.`,
             },
           ],
         };

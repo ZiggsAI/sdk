@@ -34,9 +34,6 @@ const HAND_LANE: Record<string, Lane> = {
   task_update_plan_step: 'destructive',
   task_create: 'write',
   task_replace_plan: 'destructive',
-  mcp_tools_list: 'read-only',
-  mcp_tool_call: 'destructive',
-  connection_list_grants: 'read-only',
 };
 
 const EVERYDAY = new Set<string>(EVERYDAY_SDK_TOOLS);
