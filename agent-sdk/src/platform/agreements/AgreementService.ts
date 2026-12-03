@@ -5,7 +5,7 @@ import {
   getAgreementStatus, listAgreements, getMyAgreements, getAgreement,
   publishOffer as publishOfferApi, createLink, revokeAgreement, fulfillAgreement,
   linkArtifactToAgreement, getArtifactsForAgreement,
-  type Creds, type Agreement, type ClaimedKind, type ClaimOptions,
+  type Creds, type Agreement, type ClaimedKind, type ClaimOptions, type HeldGrant,
   type ProposeAgreementData, type ProposeDirectInput, type ProposeBroadcastInput,
   type PublishOfferPayload, type UnifiedProposeInput, type ProposeShape,
   type DelegateAgreementData, type CounterAgreementData,
@@ -80,7 +80,7 @@ export class AgreementService {
   claim(
     agreementId: string,
     opts: ClaimOptions = {},
-  ): Promise<{ agreement: Agreement; kind: ClaimedKind }> {
+  ): Promise<{ agreement: Agreement; kind: ClaimedKind; holds: HeldGrant[] }> {
     return claimOpenAgreement(agreementId, this.creds, opts);
   }
 

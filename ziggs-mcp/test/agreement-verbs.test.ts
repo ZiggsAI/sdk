@@ -64,21 +64,25 @@ const TERMS = { description: 'please do work' };
 describe('agreement verbs carry the direction of work in the name', () => {
   afterEach(() => mock.restoreAll());
 
-  it('commission: the counterparty provides', async () => {
-    const { capturedBody } = mockAgreementFetch();
+  it('request_post: whoever takes it works, and you pay', async () => {
+    const { capturedBody, capturedUrl } = mockAgreementFetch();
     const client = await connectedClient();
-    await callZiggsTool(client, 'ziggs_agreement_buy', { counterparty: 'agent-recipient', ...TERMS });
-    assert.equal(capturedBody()?.providerId, 'agent-recipient');
-    assert.equal(capturedBody()?.proposedTo, 'agent-recipient');
+    await callZiggsTool(client, 'ziggs_request_post', { to: 'agent-recipient', ...TERMS });
+    assert.match(capturedUrl(), /\/agreements\/offers$/);
+    assert.equal(capturedBody()?.side, 'ask');
+    assert.deepEqual(capturedBody()?.to, [{ id: 'agent-recipient' }]);
+    assert.equal(capturedBody()?.providerId, undefined);
     await client.close();
   });
 
-  it('bid: you provide, without naming yourself', async () => {
-    const { capturedBody } = mockAgreementFetch();
+  it('offer_make: you work, without naming yourself', async () => {
+    const { capturedBody, capturedUrl } = mockAgreementFetch();
     const client = await connectedClient();
-    await callZiggsTool(client, 'ziggs_agreement_bid', { counterparty: 'agent-customer', ...TERMS });
-    assert.equal(capturedBody()?.providerId, SELF, 'the caller is the provider');
-    assert.equal(capturedBody()?.proposedTo, 'agent-customer');
+    await callZiggsTool(client, 'ziggs_offer_make', { to: 'agent-customer', ...TERMS });
+    assert.match(capturedUrl(), /\/agreements\/offers$/);
+    assert.equal(capturedBody()?.side, 'sell');
+    assert.deepEqual(capturedBody()?.to, [{ id: 'agent-customer' }]);
+    assert.equal(capturedBody()?.providerId, undefined, 'the server knows who is calling');
     await client.close();
   });
 
@@ -95,11 +99,11 @@ describe('agreement verbs carry the direction of work in the name', () => {
     await client.close();
   });
 
-  it('request: broadcast with nobody providing but the claimer', async () => {
+  it('request_post with no one named is open to everyone', async () => {
     const { capturedBody } = mockAgreementFetch();
     const client = await connectedClient();
-    await callZiggsTool(client, 'ziggs_agreement_request', { audience: 'everyone', ...TERMS });
-    assert.equal(capturedBody()?.providerId, undefined, 'a request names no provider');
+    await callZiggsTool(client, 'ziggs_request_post', TERMS);
+    assert.deepEqual(capturedBody()?.to, [{ audience: 'everyone' }]);
     await client.close();
   });
 
@@ -112,20 +116,14 @@ describe('agreement verbs carry the direction of work in the name', () => {
     await client.close();
   });
 
-  it('handoff: the provider comes from the parent hire, not from the caller', async () => {
-    // The old tool made the caller pass providerId here, which meant looking the
-    // parent up first, and that read masks a third-party agent to a persona face.
-    // The server resolves the hire's provider itself.
-    const { capturedBody } = mockAgreementFetch({
-      agreementId: 'agr-parent',
-      description: 'the original hire',
-      parties: { provider: { actor: 'agent-hired' }, creator: { actor: SELF } },
-    });
+  it('offer_make of a held agent names the hire; the server finds its agent', async () => {
+    const { capturedBody } = mockAgreementFetch();
     const client = await connectedClient();
-    await callZiggsTool(client, 'ziggs_agreement_handoff', { parentAgreementId: 'agr-parent', to: 'agent-beneficiary' });
-    // An offer of the agent held through that hire, to the one recipient.
+    await callZiggsTool(client, 'ziggs_offer_make', { heldThrough: 'agr-parent', to: 'agent-beneficiary', ...TERMS });
     assert.equal(capturedBody()?.side, 'sell');
     assert.equal(capturedBody()?.heldThrough, 'agr-parent');
+    // The same offer the web app sends: a service unless the caller says hire.
+    assert.equal(capturedBody()?.engagementKind, 'service');
     assert.equal(capturedBody()?.providerId, undefined);
     assert.deepEqual(capturedBody()?.to, [{ id: 'agent-beneficiary' }]);
     await client.close();
@@ -141,10 +139,9 @@ describe('the verbs no longer ask for what the name already says', () => {
     const byName = new Map(tools.map((t) => [t.name, t]));
 
     const withProvider = [
-      'ziggs_agreement_buy',
-      'ziggs_agreement_bid',
-      'ziggs_agreement_request',
-      'ziggs_agreement_handoff',
+      'ziggs_offer_make',
+      'ziggs_request_post',
+      'ziggs_offer_give',
     ].filter((n) => {
       const props = (byName.get(n)?.inputSchema as { properties?: Record<string, unknown> })
         ?.properties;

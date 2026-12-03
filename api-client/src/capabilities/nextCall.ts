@@ -101,9 +101,9 @@ const REQUIRED_ARGS: Readonly<Record<string, readonly string[]>> = {
   bucket_create: ['name'],
   agreement_claim: ['agreementId'],
   agreement_get: ['agreementId'],
-  agreement_buy: ['counterparty', 'description'],
-  agreement_bid: ['counterparty', 'description'],
-  agreement_request: ['audience', 'description'],
+  offer_make: ['description'],
+  request_post: ['description'],
+  offer_give: [],
   agreement_subcontract: ['parentAgreementId', 'executorId', 'description'],
   agreement_respond: ['agreementId'],
   introduction_redeem: ['token'],
@@ -129,9 +129,9 @@ const HTTP_BINDINGS: Readonly<
   introduction_redeem: { method: 'POST', path: '/introductions/:token/redeem' },
   agreement_claim: { method: 'POST', path: '/agreements/:agreementId/claim' },
   agreement_get: { method: 'GET', path: '/agreements/:agreementId' },
-  agreement_buy: { method: 'POST', path: '/agreements/proposals' },
-  agreement_bid: { method: 'POST', path: '/agreements/proposals' },
-  agreement_request: { method: 'POST', path: '/agreements/proposals' },
+  offer_make: { method: 'POST', path: '/agreements/offers' },
+  request_post: { method: 'POST', path: '/agreements/offers' },
+  offer_give: { method: 'POST', path: '/context/grants' },
   agreement_subcontract: {
     method: 'POST',
     path: '/agreements/:parentAgreementId/delegations',
@@ -194,15 +194,14 @@ const MATERIAL_EFFECTS: Readonly<Record<string, NextCallEffects>> = {
   task_cancel: {
     commitment: 'cancel ends this task; a held graph withdraws by cancelling the root',
   },
-  agreement_buy: {
-    commitment: 'proposes that they work and your side pays',
-    relationship: 'a named counterparty — not a listing claim',
+  offer_make: {
+    commitment: 'offers that your side works and whoever takes it pays',
   },
-  agreement_bid: {
-    commitment: 'proposes that you work and they pay',
+  request_post: {
+    commitment: 'asks for work your side pays whoever takes it for',
   },
-  agreement_request: {
-    commitment: 'posts work anyone may claim; you pay the claimer',
+  offer_give: {
+    relationship: 'lets them take your offer; agreements made from it stay if you take this back',
   },
   agreement_subcontract: {
     commitment:

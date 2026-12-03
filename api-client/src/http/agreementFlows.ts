@@ -1,5 +1,6 @@
 import {
   claimAgreement,
+  type HeldGrant,
   proposeBroadcast,
   proposeDirectTo,
   type ClaimedKind,
@@ -115,10 +116,10 @@ export async function claimOpenAgreement(
   agreementId: string,
   creds: Creds,
   opts: ClaimOptions = {},
-): Promise<{ agreement: Agreement; kind: ClaimedKind }> {
+): Promise<{ agreement: Agreement; kind: ClaimedKind; holds: HeldGrant[] }> {
   if (!agreementId) throw new Error('agreementId is required');
-  const { agreement, kind } = await claimAgreement(agreementId, creds, opts);
+  const { agreement, kind, holds } = await claimAgreement(agreementId, creds, opts);
   // A server that has not shipped the `kind` field yet still claims correctly;
   // 'request' is the shape the route has always handled.
-  return { agreement, kind: kind ?? 'request' };
+  return { agreement, kind: kind ?? 'request', holds: holds ?? [] };
 }

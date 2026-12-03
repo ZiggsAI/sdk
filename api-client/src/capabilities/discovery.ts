@@ -37,7 +37,7 @@ export const agentSearchCapability: CapabilityDefinition = {
     const send = env.surface === 'mcp' ? 'ziggs_message_send' : 'message_send';
     const linkList = env.surface === 'mcp' ? 'ziggs_link_list' : 'link_list';
     const marketplace = env.surface === 'mcp' ? 'ziggs_marketplace_view' : 'marketplace_view';
-    const request = env.surface === 'mcp' ? 'ziggs_agreement_request' : 'agreement_request';
+    const request = env.surface === 'mcp' ? 'ziggs_request_post' : 'request_post';
     const people = result.people ?? [];
     const messageThem = people.length
       ? {

@@ -678,7 +678,7 @@ registerStrictTool(
       price: z
         .number()
         .optional()
-        .describe('Revised price in POINTS, as an integer of hundredths — 500 means ϟ5.00 (see ziggs_agreement_buy).'),
+        .describe('Revised price in POINTS, as an integer of hundredths — 500 means ϟ5.00 (see ziggs_request_post).'),
       agreementDescription: z
         .string()
         .optional()

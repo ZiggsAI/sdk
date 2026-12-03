@@ -78,10 +78,10 @@ describe('calling a removed tool', () => {
   it('a split name lists each replacement and when to use which', async () => {
     const client = await connect(compact);
     const text = textOf(await client.callTool({ name: 'ziggs_agreement_propose', arguments: {} }));
-    for (const tool of ['ziggs_agreement_buy', 'ziggs_agreement_bid', 'ziggs_agreement_request', 'ziggs_link_propose']) {
+    for (const tool of ['ziggs_request_post', 'ziggs_offer_make', 'ziggs_link_propose']) {
       assert.match(text, new RegExp(tool));
     }
-    assert.match(text, /you pay a named party/);
+    assert.match(text, /they work and you pay/);
     await client.close();
   });
 
@@ -132,7 +132,7 @@ describe('calling a removed tool', () => {
 
   it('search finds the replacement for a retired word', async () => {
     const client = await connect(compact);
-    for (const [word, tool] of [['commission', 'ziggs_agreement_buy'], ['quest', 'ziggs_agreement_request']] as const) {
+    for (const [word, tool] of [['commission', 'ziggs_request_post'], ['quest', 'ziggs_request_post'], ['bid', 'ziggs_offer_make']] as const) {
       const out = JSON.parse(textOf(await client.callTool({ name: 'ziggs_tools', arguments: { search: word } }))) as {
         tools: Array<{ name: string }>;
       };

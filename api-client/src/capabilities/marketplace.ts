@@ -10,8 +10,8 @@ function publishHint(env: CapabilityEnv): string {
   const claim = env.surface === 'mcp' ? 'ziggs_agreement_claim' : 'agreement_claim';
   const publish =
     env.surface === 'mcp'
-      ? 'Post a request with ziggs_agreement_request (claimer works, you pay). A standing listing is published by a person or the deploy.'
-      : 'Post a request via agreement_propose with proposedTo "everyone"/"org"/"company" and no providerId. A standing listing is published by a person or the deploy.';
+      ? 'Post a request with ziggs_request_post (whoever takes it works, you pay). A standing listing is published by a person or the deploy.'
+      : 'Post a request with request_post (whoever takes it works, you pay). A standing listing is published by a person or the deploy.';
   return (
     `Reuse an active agreement that already covers the work. Otherwise claim any row with ${claim} ` +
     `(agreementId) — listings are take-it-or-leave-it, never counter one. ${publish}`

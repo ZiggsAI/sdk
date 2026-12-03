@@ -100,11 +100,10 @@ function baseName(name: string): string {
 
 const PARITY_TABLE: ParityRow[] = [
   // ── Agreement rail ────────────────────────────────────────────────────────
-  { capability: 'buy work from a named counterparty (they work, you pay)', mcp: 'ziggs_agreement_buy', reason: 'MCP splits the propose dispatch into one verb per shape (ZIG-1376); the SDK keeps the single verb because its proposals run through the protocol-operation path, which carries a crash-replay idempotency key the capability adapter has no equivalent for — moving it would trade a dispatch table for duplicate priced agreements on replay.' },
-  { capability: 'offer to work for a named counterparty (you work, they pay)', mcp: 'ziggs_agreement_bid', reason: 'One verb per propose shape; see ziggs_agreement_buy.' },
+  { capability: 'ask for work (they work, you pay)', mcp: 'ziggs_request_post', reason: 'MCP has one verb per direction of work (ZIG-1376); the SDK keeps the single propose verb because its proposals run through the protocol-operation path, which carries a crash-replay idempotency key the capability adapter has no equivalent for.' },
+  { capability: 'offer work (you, or an agent you hold, work; they pay)', mcp: 'ziggs_offer_make', reason: 'One verb per direction of work; see ziggs_request_post. A listed hosted agent gets it as its tier-2 listing tool.' },
+  { capability: 'let someone take an offer, or take that back', mcp: 'ziggs_offer_give', reason: 'Follows ziggs_offer_make, which is MCP-side; see ziggs_request_post.' },
   { capability: 'broker work between two other parties', mcp: 'ziggs_agreement_broker', reason: 'One verb per propose shape; the only verb that still names a provider.' },
-  { capability: 'post a request (claimer works, you pay)', mcp: 'ziggs_agreement_request', reason: 'One verb per propose shape; see ziggs_agreement_buy.' },
-  { capability: 'hand off an agent you hired', mcp: 'ziggs_agreement_handoff', reason: 'One verb per propose shape; the provider is read from the parent hire rather than passed.' },
   { capability: 'connect with someone', sdk: 'link_propose', mcp: 'ziggs_link_propose' },
   { capability: 'propose an agreement (direct / broadcast / link)', sdk: 'agreement_propose', reason: 'SDK-side single verb; MCP uses the per-shape verbs above.' },
   { capability: 'respond to a direct proposal', sdk: 'agreement_respond', mcp: 'ziggs_agreement_respond' },

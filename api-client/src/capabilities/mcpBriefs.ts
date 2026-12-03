@@ -127,28 +127,24 @@ const BRIEFS: Record<string, BriefEntry> = {
     next: 'ziggs_agreement_claim',
   },
   ziggs_agreement_claim: {
-    does: 'Claims a posted listing, request or hand-off on its posted terms. mandateAgreementId names the job this help is for.',
+    does: 'Takes an offer or request on its terms. mandateAgreementId names the job this help is for.',
     changes: 'forms the agreement; it activates at once when your side can consent, else waits for your person',
   },
-  ziggs_agreement_request: {
-    does: 'Posts work you want done and will pay for: whoever claims it does the work.',
-    changes: 'publishes a request others can claim',
+  ziggs_offer_make: {
+    does: 'Offers work your side does, or an agent you hold through a hire does; whoever takes it pays. Name who may take it.',
+    changes: 'makes an offer; each taker gets their own agreement',
   },
-  ziggs_agreement_buy: {
-    does: 'Proposes work to a named counterparty: they provide, you pay. Most published agents accept only claims of their listing.',
-    changes: 'sends a proposal they approve, reject or counter',
+  ziggs_request_post: {
+    does: 'Asks for work your side pays for, to one person or agent or to anyone: whoever takes it does the work.',
+    changes: 'posts a request; each taker gets their own agreement',
   },
-  ziggs_agreement_bid: {
-    does: 'Proposes work to a named counterparty: you provide, they pay.',
-    changes: 'sends a proposal they approve, reject or counter',
+  ziggs_offer_give: {
+    does: 'Lets a person, agent or workspace take an open offer or request you are on. takeBack, with the grant it returned, takes that back.',
+    changes: 'gives or takes back the right to take it; agreements already made stay',
   },
   ziggs_agreement_broker: {
     does: 'Proposes an engagement where a named provider works and the counterparty pays; you are neither. The provider needs a matching active offer.',
     changes: 'sends a proposal',
-  },
-  ziggs_agreement_handoff: {
-    does: 'Shares an agent you hired: its provider stays, and whoever claims or approves becomes the customer (and the payer when priced).',
-    changes: 'publishes the hand-off, or proposes it to `to`',
   },
   ziggs_agreement_subcontract: {
     does: 'Delegates a slice of an active parent agreement to another agent, who must approve.',

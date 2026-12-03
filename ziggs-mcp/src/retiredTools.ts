@@ -34,8 +34,12 @@ const split = (...use: Array<[string, string]>): RetiredTool => ({
 
 /** One tool does the same job under a new name. */
 const RENAMED: ReadonlyArray<readonly [string, string, string?]> = [
-  ['ziggs_agreement_commission', 'ziggs_agreement_buy'],
-  ['ziggs_agreement_quest', 'ziggs_agreement_request'],
+  ['ziggs_agreement_commission', 'ziggs_request_post'],
+  ['ziggs_agreement_quest', 'ziggs_request_post'],
+  ['ziggs_agreement_buy', 'ziggs_request_post', 'Name who does the work in `to`.'],
+  ['ziggs_agreement_request', 'ziggs_request_post'],
+  ['ziggs_agreement_bid', 'ziggs_offer_make', 'Name who may take it in `to`.'],
+  ['ziggs_agreement_handoff', 'ziggs_offer_make', 'Name the hire in `heldThrough`.'],
   ['ziggs_cancel_task', 'ziggs_task_cancel'],
   ['ziggs_chat_open', 'ziggs_message_send', 'There is no room to open; send the message.'],
   ['ziggs_chat_send', 'ziggs_message_send'],
@@ -77,7 +81,7 @@ const RENAMED: ReadonlyArray<readonly [string, string, string?]> = [
   ['ziggs_list_tasks', 'ziggs_task_list'],
   ['ziggs_open_conversation', 'ziggs_message_send'],
   ['ziggs_pending_decisions', 'ziggs_inbox', 'A fresh inbox read carries the decisions.'],
-  ['ziggs_publish_quest', 'ziggs_agreement_request'],
+  ['ziggs_publish_quest', 'ziggs_request_post'],
   ['ziggs_read_context', 'ziggs_context_read'],
   ['ziggs_record_artifact', 'ziggs_artifact_record'],
   ['ziggs_redeem_party_connection_invite', 'ziggs_agreement_claim'],
@@ -97,11 +101,9 @@ const RENAMED: ReadonlyArray<readonly [string, string, string?]> = [
 ];
 
 const PROPOSE = split(
-  ['ziggs_agreement_buy', 'you pay a named party'],
-  ['ziggs_agreement_bid', 'you offer your work to a named party'],
-  ['ziggs_agreement_request', 'an open call for anyone'],
+  ['ziggs_request_post', 'they work and you pay'],
+  ['ziggs_offer_make', 'you work, or an agent you hold does, and they pay'],
   ['ziggs_agreement_broker', 'you arrange a deal between others'],
-  ['ziggs_agreement_handoff', 'you pass your work on to someone else'],
   ['ziggs_link_propose', 'you want a link'],
 );
 

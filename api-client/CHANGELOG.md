@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `offerMakeCapability`, `requestPostCapability` and `offerGiveCapability` replace `agreementBidCapability`, `agreementHandoffCapability`, `agreementBuyCapability` and `agreementRequestCapability`. They send `POST /agreements/offers` with `side: sell` or `side: ask`, and the same terms the web app sends (a service with one price unless the caller says otherwise). No tool takes a starting file.
+- `claimAgreement` and `claimOpenAgreement` return `holds`, the grants the take gave the caller (`HeldGrant`). `presentClaimResult` names them and the next call.
+
 ## 0.42.28
 
 - `reach_search` (`ziggs_reach_search` on MCP) searches threads, files and tasks the caller can already read, by meaning and by words. Each hit is a title and the id to open it. Exact-word file search stays on `artifact_find`.

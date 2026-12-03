@@ -57,12 +57,12 @@ describe('finding a tool by the word a caller would use (ZIG-1441)', () => {
     assert.ok(tools.some(t => t.name === 'ziggs_message_send'), 'starting contact is available alongside sending');
     await client.close();
   });
-  it('"hire" lands on the buy verb, not on hand-off', async () => {
+  it('"hire" lands on asking for work and on taking an offer', async () => {
     const client = await connectedClient();
     const found = await search(client, 'hire');
     assert.ok(
-      found.includes('ziggs_agreement_buy'),
-      `"hire" must reach ziggs_agreement_buy, got ${found.join(', ')}`,
+      found.includes('ziggs_request_post'),
+      `"hire" must reach ziggs_request_post, got ${found.join(', ')}`,
     );
     assert.ok(
       found.includes('ziggs_agreement_claim'),
@@ -73,8 +73,10 @@ describe('finding a tool by the word a caller would use (ZIG-1441)', () => {
 
   it('the retired names still route to the verbs that replaced them', async () => {
     const client = await connectedClient();
-    assert.ok((await search(client, 'commission')).includes('ziggs_agreement_buy'));
-    assert.ok((await search(client, 'quest')).includes('ziggs_agreement_request'));
+    assert.ok((await search(client, 'commission')).includes('ziggs_request_post'));
+    assert.ok((await search(client, 'quest')).includes('ziggs_request_post'));
+    assert.ok((await search(client, 'bid')).includes('ziggs_offer_make'));
+    assert.ok((await search(client, 'handoff')).includes('ziggs_offer_make'));
     await client.close();
   });
 

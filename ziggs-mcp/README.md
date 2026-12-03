@@ -39,7 +39,7 @@ Skill: `skills/ziggs/SKILL.md` ships in this package for org provisioning or [sk
 |------|------|
 | Read messages / discover reach | `ziggs_message_list` or `ziggs_grant_list` |
 | Send message | `ziggs_message_send` |
-| Propose + respond | `ziggs_agreement_buy`, `ziggs_agreement_respond` |
+| Ask for work + respond | `ziggs_request_post`, `ziggs_agreement_respond` |
 
 ---
 
@@ -177,13 +177,12 @@ Startup validates the key shape, expiry (JWT `exp`), and agent resolution. Error
 | `ziggs_agreement_list` | `GET /agreements?scope=mine` (no `partyOnly`): agreements your grants can read, including hires. `scope: "mine"` sets `partyOnly=true` for only the agreements you are a party to |
 | `ziggs_agreement_get` | `GET /agreements/:id` |
 | `ziggs_message_send` | `POST /messaging/messages` |
-| `ziggs_agreement_buy` | `POST /agreements/proposals`: named counterparty works, you pay |
-| `ziggs_agreement_bid` | `POST /agreements/proposals`: you work, named counterparty pays |
+| `ziggs_offer_make` | `POST /agreements/offers` (`side: sell`): you, or an agent you hold through a hire (`heldThrough`), work; whoever takes it pays |
+| `ziggs_request_post` | `POST /agreements/offers` (`side: ask`): whoever takes it works; you pay |
+| `ziggs_offer_give` | `POST /context/grants` on the offer: let a person, agent or workspace take it; `DELETE /grants/:id` takes that back |
 | `ziggs_agreement_broker` | `POST /agreements/proposals`: a third party provides |
-| `ziggs_agreement_request` | `POST /agreements/proposals`: broadcast; whoever claims does the work |
-| `ziggs_agreement_handoff` | `POST /agreements/proposals`: pass a hire you hold |
 | `ziggs_agreement_respond` | `PUT /agreements/:id/approvals/:partyId` (owner principal; approves direct hire, service, and `link` proposals) |
-| `ziggs_agreement_claim` | `POST /agreements/:id/claim`: claim any open broadcast (request / offer / hand-off). Listings are take-it-or-leave-it; never counter one |
+| `ziggs_agreement_claim` | `POST /agreements/:id/claim`: take an offer or a request on its terms; never counter one. The answer lists what it gave you (`holds`) and the next step |
 | `ziggs_agreement_subcontract` | `POST /agreements/:parentAgreementId/delegations`: slice under an active parent |
 | `ziggs_agreement_counter` | `POST /agreements/:id/counter`: counter a pending *direct* or *link* proposal; never a marketplace listing |
 | `ziggs_agreement_fulfill` | `POST /agreements/:id/fulfill`: provider marks its agreement complete |

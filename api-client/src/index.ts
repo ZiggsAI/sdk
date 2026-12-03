@@ -80,6 +80,7 @@ export type {
   ProposeBroadcastInput,
   ProposeAgreementData,
   ClaimOptions,
+  HeldGrant,
 } from './http/AgreementClient.js';
 
 // One decision, one sentence, on every rail: the reason a delivery row carries

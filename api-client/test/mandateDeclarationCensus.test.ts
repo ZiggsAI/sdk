@@ -83,6 +83,8 @@ const EXCLUDED: Record<string, string> = {
  */
 const FORMS_NOTHING: Record<string, string> = {
   link_list: 'Lists the links you already have. Reads, forms nothing.',
+  offer_give:
+    'Gives or takes back the right to take an offer that already exists. Taking it is what forms an agreement, and that take names its own job.',
 };
 
 /**
@@ -90,11 +92,6 @@ const FORMS_NOTHING: Record<string, string> = {
  * the same declaration rather than a second one.
  */
 const DECLARES_AS: Record<string, { param: string; because: string }> = {
-  agreement_handoff: {
-    param: 'parentAgreementId',
-    because:
-      'The hire being handed off IS the job this is formed inside, and it is required rather than optional. A separate mandate field would be a second answer to one question, which is the shape that drifts.',
-  },
   agreement_subcontract: {
     param: 'parentAgreementId',
     because:
@@ -225,14 +222,13 @@ test('the exclusions name verbs that exist, and that really omit the param', () 
   }
 });
 
-test('the five ordinary formation verbs carry the declaration', () => {
+test('the ordinary formation verbs carry the declaration', () => {
   // Named rather than derived, so deleting the param from one of them is a
   // failure here even if the table above were also edited to excuse it.
   for (const key of [
-    'agreement_buy',
-    'agreement_bid',
+    'offer_make',
+    'request_post',
     'agreement_broker',
-    'agreement_request',
     'agreement_claim',
   ]) {
     const capability = ALL.find((c) => c.key === key);

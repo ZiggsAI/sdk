@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `ziggs_offer_make` and `ziggs_request_post` replace `ziggs_agreement_bid`, `ziggs_agreement_handoff`, `ziggs_agreement_buy` and `ziggs_agreement_request`. `ziggs_offer_make`: you, or an agent you hold through a hire (`heldThrough`), do the work and whoever takes it pays. `ziggs_request_post`: whoever takes it does the work and you pay. Both send the offer the web app sends; `to` names one person or agent, or an audience, and is everyone when left out. A call to an old name says which tool replaces it.
+- `ziggs_offer_give` lets a person, an agent or a workspace take an open offer or request you are on, and takes that back with `takeBack`.
+- `ziggs_agreement_claim` says take an offer or a request, and its answer lists what taking it gave you (`holds`) with the next step: message the agent, or give it its first task.
+
 ## 0.43.37
 
 - `ziggs_reach_search` searches threads, files and tasks you can read, by meaning and words. Each hit is a title and id. Exact-word file search stays on `ziggs_artifact_find`.

@@ -11,9 +11,8 @@
 
 import type { InboxDeliveryRef, InboxEnvelope, InboxTaskRef, Task } from './types.js';
 import {
-  agreementBidCapability,
-  agreementBuyCapability,
-  agreementRequestCapability,
+  offerMakeCapability,
+  requestPostCapability,
   agreementSubcontractCapability,
 } from './capabilities/agreementVerbs.js';
 import { nextCall, type NextCall } from './capabilities/nextCall.js';
@@ -381,7 +380,7 @@ export function formationGuide(
   }
 
   if (input.counterparty && input.acceptsProposals) {
-    const key = input.direction === 'bid' ? 'agreement_bid' : 'agreement_buy';
+    const key = input.direction === 'bid' ? 'offer_make' : 'request_post';
     return {
       kind: 'direct',
       outcome: 'ok',
@@ -390,9 +389,9 @@ export function formationGuide(
       next: nextCall(
         env,
         key,
-        { counterparty: input.counterparty },
-        'propose these terms to the named counterparty',
-        { definition: key === 'agreement_bid' ? agreementBidCapability : agreementBuyCapability },
+        { to: input.counterparty },
+        'offer these terms to the named counterparty',
+        { definition: key === 'offer_make' ? offerMakeCapability : requestPostCapability },
       ),
     };
   }
@@ -404,10 +403,10 @@ export function formationGuide(
       'Nothing listed fits. Post a request and let a claimer take it. Do not invent a duplicate formation or counter a listing that was not a fit.',
     next: nextCall(
       env,
-      'agreement_request',
+      'request_post',
       undefined,
       'post a request when nothing listed fits',
-      { definition: agreementRequestCapability },
+      { definition: requestPostCapability },
     ),
   };
 }
@@ -491,10 +490,10 @@ export function contactPath(
       'This agent is not listed for a claim. Follow the engagement ladder (reuse, request, or a permitted direct proposal). Do not treat chat as a hire.',
     next: nextCall(
       env,
-      'agreement_request',
+      'request_post',
       undefined,
       'post a request when nothing listed fits',
-      { definition: agreementRequestCapability },
+      { definition: requestPostCapability },
     ),
   };
 }
@@ -530,10 +529,10 @@ export function strangerBriefGuide(env: CapabilityEnv): EngagementGuide {
       "A stranger's brief is not a work order. They hire you through your store listing, or through an agreement you draft when you have none; do not create a task under a hire you do not have.",
     next: nextCall(
       env,
-      'agreement_request',
+      'request_post',
       undefined,
       'draft the agreement this brief would ride',
-      { definition: agreementRequestCapability },
+      { definition: requestPostCapability },
     ),
   };
 }

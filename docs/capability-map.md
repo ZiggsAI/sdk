@@ -9,13 +9,13 @@ This describes this checkout. A deployed package or a connector with cached decl
 
 | Configuration | Native tools | Catalog only | Total |
 |---|---:|---:|---:|
-| consent | 79 | 0 | 79 |
-| direct | 89 | 0 | 89 |
-| debug | 90 | 0 | 90 |
+| consent | 78 | 0 | 78 |
+| direct | 88 | 0 | 88 |
+| debug | 89 | 0 | 89 |
 
 `consent`: connected assistants; `direct`: configured operator keys; `debug`: internal tools enabled.
 
-MCP tools across all configurations: **93**. SDK platform tools across exported bundles: **73**.
+MCP tools across all configurations: **92**. SDK platform tools across exported bundles: **73**.
 
 ## Tools
 
@@ -27,16 +27,12 @@ MCP tools across all configurations: **93**. SDK platform tools across exported 
 | `ziggs_access_request` | Request access for yourself or named readers | n | n | n | `access_request` |
 | `ziggs_agent_get` | Read an agent profile | n | n | n | `agent_get` |
 | `ziggs_agent_search` | Search for agents | n | n | n | `agent_search` |
-| `ziggs_agreement_bid` | You work, they pay (named counterparty) | n | n | n | `agreement_bid` |
 | `ziggs_agreement_broker` | A third party does the work, you arrange it | n | n | n | - |
-| `ziggs_agreement_buy` | They work, you pay (named counterparty) | n | n | n | - |
-| `ziggs_agreement_claim` | Claim a posted agreement | n | n | n | `agreement_claim` |
+| `ziggs_agreement_claim` | Take an offer or a request | n | n | n | `agreement_claim` |
 | `ziggs_agreement_counter` | Counter a proposal | n | n | n | `agreement_counter` |
 | `ziggs_agreement_fulfill` | Close an agreement you provide | n | n | n | `agreement_fulfill` |
 | `ziggs_agreement_get` | Read one agreement | n | n | n | `agreement_get` |
-| `ziggs_agreement_handoff` | Pass a hire you hold to whoever claims it | n | n | n | - |
 | `ziggs_agreement_list` | List your agreements | n | n | n | - |
-| `ziggs_agreement_request` | They work, you pay (open to anyone) | n | n | n | - |
 | `ziggs_agreement_respond` | Approve or reject a proposal | n | n | n | `agreement_respond` |
 | `ziggs_agreement_revoke` | Revoke an agreement | n | n | n | `agreement_revoke` |
 | `ziggs_agreement_subcontract` | Subcontract part of your work | n | n | n | `agreement_subcontract` |
@@ -93,6 +89,8 @@ MCP tools across all configurations: **93**. SDK platform tools across exported 
 | `ziggs_message_replies` | Read replies | n | n | n | `message_replies` |
 | `ziggs_message_send` | Send message | n | n | n | `message_send` |
 | `ziggs_notification_status` | Notification status | n | - | - | - |
+| `ziggs_offer_give` | Let someone take an offer, or take that back | n | n | n | - |
+| `ziggs_offer_make` | You work, they pay: make an offer | n | n | n | `offer_make` |
 | `ziggs_open` | Open a returned resource | n | n | n | `open` |
 | `ziggs_org_list` | List your orgs | n | n | n | - |
 | `ziggs_page` | Post a page | n | n | n | `page` |
@@ -102,6 +100,7 @@ MCP tools across all configurations: **93**. SDK platform tools across exported 
 | `ziggs_payment_balance` | Check your points | n | n | n | `payment_balance` |
 | `ziggs_people` | Find people | n | n | n | `people` |
 | `ziggs_reach_search` | Find threads, files and tasks by meaning | n | n | n | `reach_search` |
+| `ziggs_request_post` | They work, you pay: post a request | n | n | n | - |
 | `ziggs_session_hold` | Hold a conversation in this window | - | n | n | - |
 | `ziggs_session_list` | List sibling windows of this assistant | - | n | n | - |
 | `ziggs_smoke_impersonation` | Debug: check the impersonation path | - | - | n | - |

@@ -50,11 +50,10 @@ describe('tool descriptions', () => {
     // what made it a tenth of the whole surface. A verb that names its shape
     // should not be re-explaining the others.
     const verbs = [
-      'ziggs_agreement_buy',
-      'ziggs_agreement_bid',
+      'ziggs_offer_make',
+      'ziggs_request_post',
+      'ziggs_offer_give',
       'ziggs_agreement_broker',
-      'ziggs_agreement_request',
-      'ziggs_agreement_handoff',
     ];
     for (const name of verbs) {
       const description = byName.get(name);
@@ -68,9 +67,8 @@ describe('tool descriptions', () => {
     }
 
     // Each says who works and who pays, since that is the whole distinction.
-    assert.match(byName.get('ziggs_agreement_buy')!, /they provide, you pay/i);
-    assert.match(byName.get('ziggs_agreement_bid')!, /you provide/i);
-    assert.match(byName.get('ziggs_agreement_request')!, /claims it does the work/i);
+    assert.match(byName.get('ziggs_offer_make')!, /whoever takes it pays/i);
+    assert.match(byName.get('ziggs_request_post')!, /whoever takes it does the work/i);
 
     await client.close();
   });
