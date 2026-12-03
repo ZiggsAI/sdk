@@ -703,8 +703,9 @@ export async function pollInboxOnce(
     );
   }
 
-  // request channel. Triage is the host's job (exact string compare);
-  // a miss must still count as handled so the watermark can advance with 0 tokens.
+  // request channel. The server already chose who this request may reach;
+  // the host wakes on each one. A failed wake must still count as handled so
+  // the watermark can advance.
   for (const request of envelope.openRequestsAwaitingMe ?? []) {
     const key = `request:${request.agreementId}:${request.ts}`;
     if (deps.seen.has(key)) {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.48.29
+
+- A posted request that reaches a hosted agent always wakes it. Tag compare that dropped every request (none of our agents set tags) is gone.
+
 ## 0.48.28
 
 - `appRequestTool` (`app_request`) replaces `requestConnectionTool` (`connection_request`) in `APP_TOOLS`. The needs gate gives an agent its one turn to ask when it holds `app_request`.

@@ -86,7 +86,6 @@ import { laneUnderAgreement } from '@ziggs-ai/api-client';
 import { TaskService } from './platform/tasks/TaskService.js';
 import { AgreementService } from './platform/agreements/AgreementService.js';
 import { INBOX_STOP_TIMEOUT_MS, runInboxLoop, sharedInboxHost, type InboxLoopHandle } from './platform/inboxLoop.js';
-import { requestExactMatch } from './platform/requestMatch.js';
 import { SeenMessages } from './platform/SeenMessages.js';
 import { runtimeLog } from './shared/runtimeLog.js';
 import {
@@ -174,12 +173,6 @@ export interface AgentOptions {
   /** Read trusted role instructions afresh for each wake. Failure stops the wake. */
   loadSystemPrompt?: () => Promise<string>;
   specialization?: string | null;
-  /**
-   * strings compared exactly against a request's `match` field.
-   * Miss → ack with zero LLM. Match → normal wake. `specialization` is also
-   * checked when set.
-   */
-  requestMatchTags?: string[];
   tools?: ToolDefinition[];
   /**
    * Access this agent cannot work without. Enforced at task start:
@@ -578,13 +571,12 @@ export class Agent {
       systemPrompt: resolved.systemPrompt,
       loadSystemPrompt: resolved.loadSystemPrompt,
       specialization: resolved.specialization ?? null,
-      requestMatchTags: resolved.requestMatchTags,
       tools: resolved.tools || [],
       // Copied deliberately: this object is an allow-list, so a field left out
       // here is silently dropped between the manifest and the runtime. That is
       // exactly how `respondsToProposals` reached the store as null for 133
       // agents — the declaration existed and nothing carried it. Same for
-      // `requestMatchTags` (always undefined at triage) and `telemetryIngest`.
+      // `telemetryIngest`.
       needs: resolved.needs,
       checkout: resolved.checkout,
       taskTools: resolved.taskTools,
@@ -2190,7 +2182,9 @@ export class Agent {
             throw err;
           }
         },
-        // exact-match triage in code — miss acks with 0 tokens.
+        // The server already chose who this request may reach. Wake on every
+        // one that arrives; a miss in host tags used to ack with 0 tokens and
+        // drop posted work that had already been matched by meaning.
         onRequest: async (request) => {
           await this.triageRequestDelivery(request);
         },
@@ -2345,8 +2339,8 @@ export class Agent {
   }
 
   /**
-   * plain string compare against {@link AgentOptions.requestMatchTags}
-   * and `specialization`. No match → return (caller acks). Match → normal wake.
+   * A request that reached this agent wakes it. Matching by meaning is the
+   * server's job; the host does not drop on tags.
    */
   private async triageRequestDelivery(request: {
     agreementId: string;
@@ -2354,24 +2348,12 @@ export class Agent {
     title: string;
     ts: string;
   }): Promise<void> {
-    const tags = [
-      ...(this.options.requestMatchTags ?? []),
-      ...(this.options.specialization ? [this.options.specialization] : []),
-    ];
-    if (!requestExactMatch(request.match, tags)) {
-      runtimeLog.debug(
-        this.options.name || 'agent',
-        `request ${request.agreementId}: no tag match for ${JSON.stringify(request.match)} — ack without wake`,
-      );
-      return;
-    }
-    const needle = request.match.trim();
-    const title = request.title?.trim() || needle;
+    const title = request.title?.trim() || request.match.trim() || request.agreementId;
     // The request is read by its agreement. It has no message and no
     // conversation, so the wake names neither.
     try {
       await this.handleMessage(
-        `New marketplace request matching your tags (${needle}): ${title}. Claim with agreement_claim if you will take it.`,
+        `New marketplace request: ${title}. Claim with agreement_claim if you will take it.`,
         { agreementId: request.agreementId },
       );
     } catch (err: unknown) {
