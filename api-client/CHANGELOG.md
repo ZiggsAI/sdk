@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.42.30
+
 ## 0.42.29
 
 - `marketplace_view` reads `GET /store/ads` (`pullStoreAds`, `toAdRow`): one row per ad with its `action`. Listing rows carry an `action` too.
