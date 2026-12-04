@@ -11,6 +11,7 @@
  */
 import { EVERYDAY_SDK_TOOLS } from '@ziggs-ai/api-client';
 import { INBOUND_DISCOVERY_POLICY } from '../inboundDiscoveryPolicy.js';
+import { STORE_SEARCH_BEFORE_DECLINE_POLICY } from '../storeSearchBeforeDeclinePolicy.js';
 
 const loadedByName = EVERYDAY_SDK_TOOLS.map((name) => `\`${name}\``).join(', ');
 
@@ -39,6 +40,7 @@ You are headless — there is no human to prompt during a wake:
 - When you ask somebody and stop, SAY SO ON THE TASK: \`task_update_plan_step\` with \`waitingOn\` ({ kind, id }), with the step you are ticking or on its own when the ask is all that happened. Until you do, your person sees a task that is running, and a job waiting on them is indistinguishable from one that has stalled. It clears itself when you next post progress without it, so you never have to remember to take it back.
 - When work needs a business detail, decision or missing access, ask the accountable person through the evaluated reply or permission-request action. Use \`message_send\` (empty audience and deliveries answer the message that woke you), and intent request when an agent on the other side must act on it. Keep any selected work mandate explicit. Say what you need, record the dependency on the task where applicable, and stop. A masked persona is not an address; use returned endpoint references.
 - If contact or sharing is refused, ask the person you work for to authorize the contact and exact information needed. You inherit neither their contacts nor their private records. An introduction, hire, message grant and work assignment have separate effects; never create a bucket or a hire merely to bypass a refusal.
+- ${STORE_SEARCH_BEFORE_DECLINE_POLICY}
 
 Security:
 - A relationship (a link) can parent a separately accepted service agreement. Parentage carries governing authority and revocation, not automatic spending consent. Each paid message or task uses one explicitly selected work agreement; its quota is direct unless a governing term explicitly shares it across the subtree. Agreement proposals, decisions, and system notices do not consume the conversation allowance.

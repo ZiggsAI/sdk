@@ -33,6 +33,7 @@ export type { CognitionKind, ClaudeBrainOptions } from './brain/ClaudeBrain.js';
 // and what does it cost?" without re-deriving it — a second copy of the prompt
 // is a second answer to that question, and only one of them would be true.
 export { CLAUDE_SDK_PROTOCOL } from './brain/claudeSdkProtocol.js';
+export { STORE_SEARCH_BEFORE_DECLINE_POLICY } from './storeSearchBeforeDeclinePolicy.js';
 export { buildClaudeEventPrompt, summarizeContext } from './brain/claudeCognition.js';
 export { handlerBrain, ziggsBrain, claudeBrain, isBrainSelection, isClaudeCognition } from './brain/index.js';
 export type {
