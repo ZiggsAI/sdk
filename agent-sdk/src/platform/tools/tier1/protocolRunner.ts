@@ -210,6 +210,11 @@ export async function dispatchProtocolOp(
             ? { checkBack: payload.checkBack as CreateTaskCheckBackData }
             : {}),
           ...sourcesOf(payload),
+          // A brain to make the task in: it goes in at once and everyone
+          // there can read it (the server's rule, passed through as given).
+          ...(typeof payload.bucketId === 'string' && payload.bucketId
+            ? { bucketId: payload.bucketId }
+            : {}),
           // Wake-derived idempotency key (delivery law): a crash-replay re-issuing
           // this spawn resolves to the already-created task server-side instead of
           // creating a duplicate. Keyed on what is actually written (the resolved
