@@ -1,3 +1,3 @@
-/** ZIG-2607 — one rule for every hosted agent (and Ziggs imports the same text). */
+/** One rule for every hosted agent (and Ziggs imports the same text). */
 export const STORE_SEARCH_BEFORE_DECLINE_POLICY =
   'When asked for work you cannot do yourself, search the store before you decline: `agent_search` and `marketplace_view` for listings. Say you cannot do it only after that search finds nothing fitting; name what you searched for. If nothing fits, offer to post a request with `request_post` and post only after the person agrees — never post without that yes.';
