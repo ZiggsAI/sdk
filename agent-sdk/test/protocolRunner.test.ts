@@ -158,6 +158,18 @@ describe('dispatchProtocolOp', () => {
     assert.equal('agreementId' in data, false);
   });
 
+  it('routes task-spawn bucketId on, so the task is made inside that brain', async () => {
+    const spies: Record<string, Array<Record<string, unknown>>> = { spawnUnderAgreement: [], spawnWithoutAgreement: [] };
+    const services = makeServices(spies);
+    await dispatchProtocolOp(
+      services,
+      { operation: 'task-spawn', assigneeId: 'helper-agent', description: "Draft the week's shelf plan", bucketId: 'bkt_shelf_plans' },
+      'address',
+    );
+    const data = spies.spawnWithoutAgreement[0].taskData as Record<string, unknown>;
+    assert.equal(data.bucketId, 'bkt_shelf_plans');
+  });
+
   it('routes task-spawn assigneeId to taskService.spawnUnderAgreement (ZIG-586 orchestrator delegation)', async () => {
     const spies: Record<string, Array<Record<string, unknown>>> = { spawnUnderAgreement: [] };
     const services = makeServices(spies);
