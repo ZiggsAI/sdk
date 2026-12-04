@@ -118,6 +118,20 @@ describe('Agent drops the echo of a task that already reported', () => {
     );
   });
 
+  it('keeps a closed task frame that carries an approval of a take made from it', () => {
+    assert.equal(
+      host().isSettledTaskEcho({
+        type: 'task_result',
+        result: {
+          state: 'completed',
+          result: { summary: 'waiting for approval' },
+          inputs: [{ kind: 'agreement', id: 'A1', reason: 'proposal_approved' }],
+        },
+      }),
+      false,
+    );
+  });
+
   it('ignores frames that are not task frames', () => {
     assert.equal(host().isSettledTaskEcho({ type: 'message', text: 'hi' }), false);
     assert.equal(host().isSettledTaskEcho(null), false);

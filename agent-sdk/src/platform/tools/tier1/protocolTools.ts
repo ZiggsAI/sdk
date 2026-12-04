@@ -1,7 +1,7 @@
 import { defineTool, type ToolDefinition } from '../../../tools/defineTool.js';
 import { requireProtocolOperation } from '../../../tasks/protocolRegistry.js';
 import { dispatchProtocolOp } from './protocolRunner.js';
-import { claimedAgreementId, rememberTaken } from '../../../runtime/takenAgreements.js';
+import { claimedAgreementId, rememberChat, rememberTaken } from '../../../runtime/takenAgreements.js';
 import type { AgreementService } from '../../agreements/AgreementService.js';
 import type { TaskService } from '../../tasks/TaskService.js';
 import type { DeliveryWriteKeys } from '../../../types.js';
@@ -137,6 +137,7 @@ function withFirstMessageHint(result: unknown, agreementId: string | null): unkn
   const row = result as { holds?: Array<{ scopeKind?: string; scopeId?: string }>; awaitingConsent?: unknown };
   const agent = row.holds?.find((held) => held.scopeKind === 'contact' && held.scopeId)?.scopeId;
   if (!agent) return result;
+  rememberChat(agreementId, agent);
   const when = row.awaitingConsent ? 'Once your person approves this, write' : 'Write';
   return {
     ...row,

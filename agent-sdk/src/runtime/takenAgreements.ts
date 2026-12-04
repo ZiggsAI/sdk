@@ -35,3 +35,15 @@ export function claimedAgreementId(result: unknown): string | null {
   const id = row.agreement?.agreementId ?? row.agreementId;
   return typeof id === 'string' && id ? id : null;
 }
+
+/** For an agreement whose take gave a contact grant on an agent: that agent. */
+const chatWith = new Map<string, string>();
+
+export function rememberChat(agreementId: string, agentId: string): void {
+  chatWith.set(agreementId, agentId);
+}
+
+/** The agent a taken agreement lets you write to, or null. */
+export function chatCounterpart(agreementId: string): string | null {
+  return chatWith.get(agreementId) ?? null;
+}

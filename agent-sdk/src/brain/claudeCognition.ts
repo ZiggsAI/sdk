@@ -12,6 +12,7 @@
  * caller cannot silently drift from it.
  */
 import type { BucketContents } from '@ziggs-ai/api-client';
+import { chatCounterpart } from '../runtime/takenAgreements.js';
 import { SERVER_EVENTS } from '@ziggs-ai/contracts';
 import {
   SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
@@ -272,11 +273,26 @@ export function taskChaseLines(
 const PROPOSAL_OUTCOMES = new Set(['proposal_approved', 'proposal_approved_execute', 'proposal_rejected']);
 
 /** What the outcome of the agent's own proposal asks of it, in one line. */
+/**
+ * A take that gave you a chat with an agent: once approved, the next step is
+ * the first message to that agent, not a task.
+ */
+function chatStep(agreementId?: string): string | null {
+  const agent = agreementId ? chatCounterpart(agreementId) : null;
+  if (!agreementId || !agent) return null;
+  return (
+    `Work signal: the offer you took on agreement ${agreementId} is approved: a chat with ${agent}. ` +
+    `Write to ${agent} now with message_send: deliveries and audience {kind:"explicit",principalIds:["${agent}"]}, mandate {agreementId:"${agreementId}"}, intent "request". ` +
+    'That message is sent under this agreement. Do not create a task for it; wait for their reply.'
+  );
+}
+
 function proposalOutcomeLine(reason: string, agreementId?: string): string {
   const on = agreementId ? ` on agreement ${agreementId}` : '';
   return reason === 'proposal_rejected'
     ? `Work signal: your proposal${on} was declined. Tell the person you made it for, and ask what to change. Do not send the same proposal again.`
-    : `Work signal: your proposal${on} was approved, and you are working under it now. Do the next step you promised: ` +
+    : chatStep(agreementId) ??
+      `Work signal: your proposal${on} was approved, and you are working under it now. Do the next step you promised: ` +
         'if it is a hire for someone, create the first task under it (task_create) with their request. ' +
         'This wake does not carry the conversation that led to it; read that request (message_list) if you need it. ' +
         'Do not greet the provider or open a new conversation.';
@@ -331,11 +347,20 @@ function renderTaskInputLines(inputs: unknown, taskId: string | undefined, lines
       lines.push(proposalOutcomeLine(input.reason, agreementId));
       continue;
     }
+    // A take that gave a chat: the next step is the first message, not a task.
+    const chat = chatStep(agreementId);
+    if (chat) {
+      lines.push(chat);
+      continue;
+    }
     // From inside the task, the hire is another party's work: task_create
     // there is refused, and task_delegate is the door made for it.
     lines.push(
       `Work signal: your proposal${on}, made from this task, was approved. ` +
-        `Give the hire its first task from this task with task_delegate (action "create", taskId ${taskId ?? 'this task'}` +
+        'If what you took is a chat with an agent (taking it let you write to that agent), write to that agent now with message_send ' +
+        `under mandate {agreementId:"${agreementId ?? 'the agreement you took'}"} and audience {kind:"explicit"} naming only that agent; do not create or delegate a task for it. ` +
+        'Otherwise, for a hire that works through tasks: ' +
+        `give the hire its first task from this task with task_delegate (action "create", taskId ${taskId ?? 'this task'}` +
         (agreementId ? `, agreementId ${agreementId}` : '') +
         ', the hire\'s provider agent as assigneeId, and an instruction artifact you record). ' +
         'task_create on the hire is refused from here. If the hire cannot read a file yet, the delegation answers pending_approval: ' +

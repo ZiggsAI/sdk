@@ -1337,6 +1337,10 @@ export class Agent {
     if (state !== 'completed' && state !== 'cancelled' && state !== 'failed') {
       return false;
     }
+    // An outcome that arrived for the task before it closed (an approval of a
+    // take made from it) still asks for the next step: not an echo.
+    const inputs = Array.isArray(result.inputs) ? (result.inputs as Array<{ reason?: unknown }>) : [];
+    if (inputs.some((input) => isProposalOutcomeReason(input?.reason))) return false;
     const reported = result.result;
     return reported !== undefined && reported !== null && reported !== '';
   }
@@ -2504,6 +2508,9 @@ export function readScopesForWake(asked: ReadScope[] | undefined, wake: ReadScop
 /** The outcome of this agent's own proposal (the server hands it only to the proposer). */
 function isProposalOutcome(event: unknown): boolean {
   const frame = (event ?? {}) as { reason?: unknown; resource?: { reason?: unknown } | null };
-  const reason = frame.reason ?? frame.resource?.reason;
+  return isProposalOutcomeReason(frame.reason ?? frame.resource?.reason);
+}
+
+function isProposalOutcomeReason(reason: unknown): boolean {
   return reason === 'proposal_approved' || reason === 'proposal_approved_execute' || reason === 'proposal_rejected';
 }
