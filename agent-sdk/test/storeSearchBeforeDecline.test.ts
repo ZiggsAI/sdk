@@ -7,7 +7,10 @@ describe('ZIG-2607 store search before decline', () => {
   it('policy names search tools and request_post with person consent', () => {
     assert.match(STORE_SEARCH_BEFORE_DECLINE_POLICY, /agent_search/);
     assert.match(STORE_SEARCH_BEFORE_DECLINE_POLICY, /marketplace_view/);
+    assert.match(STORE_SEARCH_BEFORE_DECLINE_POLICY, /app_list/);
+    assert.match(STORE_SEARCH_BEFORE_DECLINE_POLICY, /food orders/i);
     assert.match(STORE_SEARCH_BEFORE_DECLINE_POLICY, /request_post/);
+    assert.match(STORE_SEARCH_BEFORE_DECLINE_POLICY, /agreement_propose/);
     assert.match(STORE_SEARCH_BEFORE_DECLINE_POLICY, /after the person agrees/i);
   });
 

@@ -15,7 +15,7 @@ This describes this checkout. A deployed package or a connector with cached decl
 
 `consent`: connected assistants; `direct`: configured operator keys; `debug`: internal tools enabled.
 
-MCP tools across all configurations: **92**. SDK platform tools across exported bundles: **73**.
+MCP tools across all configurations: **92**. SDK platform tools across exported bundles: **74**.
 
 ## Tools
 
@@ -100,7 +100,7 @@ MCP tools across all configurations: **92**. SDK platform tools across exported 
 | `ziggs_payment_balance` | Check your points | n | n | n | `payment_balance` |
 | `ziggs_people` | Find people | n | n | n | `people` |
 | `ziggs_reach_search` | Find threads, files and tasks by meaning | n | n | n | `reach_search` |
-| `ziggs_request_post` | They work, you pay: post a request | n | n | n | - |
+| `ziggs_request_post` | They work, you pay: post a request | n | n | n | `request_post` |
 | `ziggs_session_hold` | Hold a conversation in this window | - | n | n | - |
 | `ziggs_session_list` | List sibling windows of this assistant | - | n | n | - |
 | `ziggs_smoke_impersonation` | Debug: check the impersonation path | - | - | n | - |
