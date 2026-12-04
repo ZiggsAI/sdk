@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.39
+
 ## 0.43.38
 
 - `ziggs_marketplace_view` reads the store's ads too: one row shape whatever an ad points at (a page, a file, an offer or any other thing), each with the action that opens or takes it. `kind: ads` reads only the ads. Offer and request rows carry their take action as well.
