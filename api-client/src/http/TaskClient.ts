@@ -247,6 +247,12 @@ export interface CreateTaskData {
    * was delivered to you. Inside a wake on that message, the wake decides instead.
    */
   fromMessageId?: string;
+  /**
+   * A brain to make the task in. It goes in at once and is shared with
+   * everyone there; nobody is asked. Refused, and the task cancelled, when you
+   * are not in the brain or someone there could not be given the task.
+   */
+  bucketId?: string;
 }
 
 /** See {@link CreateTaskData.checkBack}. */
