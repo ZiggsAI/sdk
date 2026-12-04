@@ -1,6 +1,14 @@
 import { defineTool, type ToolDefinition } from './defineTool.js';
 import { laneFromToolContext } from './toolCreds.js';
-import type { CapabilityDefinition, CapabilityEnv } from '@ziggs-ai/api-client';
+import {
+  currentWorkExecution,
+  prepareWorkExecution,
+  runWorkExecution,
+  withWorkExecution,
+  type CapabilityDefinition,
+  type CapabilityEnv,
+} from '@ziggs-ai/api-client';
+import { forgetTaken, isTaken } from '../runtime/takenAgreements.js';
 import { resolveBackendUrl } from '../shared/backendUrl.js';
 import { mcpGatewayDoor } from '../platform/tools/tier2/mcpConnectionTools.js';
 
@@ -45,6 +53,17 @@ export function toolFromCapability(cap: CapabilityDefinition): ToolDefinition {
         mcpGateway: mcpGatewayDoor(ctx as Ctx, cap.names.sdk),
         serviceAgreementId: typeof (ctx as Ctx).serviceAgreementId === 'string' ? (ctx as Ctx).serviceAgreementId as string : undefined,
       };
+      const crossing = cap.key === 'message_send' && agentId ? firstSendUnder(agentId, args) : null;
+      if (crossing && agentId) {
+        // Admission happens outside the current run; the send then runs in the
+        // taken agreement's execution, whose readers are its two sides.
+        const context = await withWorkExecution(undefined, () =>
+          prepareWorkExecution({ kind: 'agreement', id: crossing }, operatorKey, agentId, env.baseUrl),
+        );
+        const result = await runWorkExecution(context, operatorKey, () => cap.handler(args, env) as Promise<unknown>, env.baseUrl);
+        forgetTaken(agentId, crossing);
+        return result;
+      }
       return cap.handler(args, env);
     },
     { description: cap.descriptions.sdk, ...(cap.sdkOptions ?? {}) },
@@ -53,4 +72,21 @@ export function toolFromCapability(cap: CapabilityDefinition): ToolDefinition {
 
 export function toolsFromCapabilities(caps: CapabilityDefinition[]): ToolDefinition[] {
   return caps.map(toolFromCapability);
+}
+
+/**
+ * The agreement a send should cross into, or null: only the first message
+ * under an agreement this agent just took, named as the send's mandate, and
+ * only when the run it is called from is not already that agreement's.
+ */
+function firstSendUnder(agentId: string, args: Record<string, unknown>): string | null {
+  const command = args.command as { mandate?: { agreementId?: unknown } } | undefined;
+  const id = command?.mandate?.agreementId;
+  if (typeof id !== 'string' || !isTaken(agentId, id)) return null;
+  const current = currentWorkExecution();
+  if (!current || current.agreementId === id) {
+    forgetTaken(agentId, id);
+    return null;
+  }
+  return id;
 }
