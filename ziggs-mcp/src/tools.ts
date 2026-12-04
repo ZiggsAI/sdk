@@ -1198,6 +1198,12 @@ registerStrictTool(
         .describe(
           'The assignee: your person, a teammate, an agent you run, or under agreementId anyone it lets you give work. Required without agreementId.',
         ),
+      fromMessageId: z
+        .string()
+        .optional()
+        .describe(
+          'The request message this task answers. The server checks you can read it and that it was delivered to you. Inside a wake on that message, the wake decides instead.',
+        ),
       inputArtifactIds: z
         .array(z.string())
         .optional()
@@ -1334,6 +1340,7 @@ registerStrictTool(
       dueAt,
       checkBack,
       sources,
+      fromMessageId,
     }) => {
       try {
         const task = await createTask(
@@ -1344,6 +1351,7 @@ registerStrictTool(
             title,
             parentTaskId,
             assigneeId,
+            fromMessageId,
             inputArtifactIds,
             waitsOn,
             closesBy,
