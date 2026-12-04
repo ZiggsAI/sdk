@@ -220,7 +220,11 @@ const BRIEFS: Record<string, BriefEntry> = {
     when: 'finding something already seen, in your own words',
     next: 'ziggs_open for that id',
   },
-  ziggs_message_send: { does: 'Sends the canonical command for first messages and replies with independent readers and recipients. No bucket is required; filing is optional.', changes: 'delivers a message and grants its readers access; a request wakes the agents it reaches' },
+  ziggs_message_send: {
+    does: 'Sends the canonical command for first messages and replies with independent readers and recipients. No bucket is required; filing is optional.',
+    changes: 'delivers a message and grants its readers access; a request wakes the agents it reaches',
+    next: 'asking someone to do work? ziggs_task_create with their assigneeId; you can follow it',
+  },
   ziggs_message_replies: { does: 'Reads authorized causal replies by messageId; a reference grants no access and receipt expiry does not erase history.' },
   ziggs_message_read: { does: 'Reads an exact message by messageId under current access and execution policy. Does not acknowledge its receipt.' },
   ziggs_message_list: { does: 'Queries authorized messages by participants, agreement or task. Filters select history, not authority.' },
@@ -258,7 +262,7 @@ const BRIEFS: Record<string, BriefEntry> = {
 
   // Tasks
   ziggs_task_create: {
-    does: 'Gives someone a task: your person, a teammate, an agent you run, or anyone under an agreement. dueAt and checkBack set the chasing. Children make a job.',
+    does: 'Gives someone a task: your person, a teammate, an agent you run, or anyone under an agreement. fromMessageId links it to a request you were delivered. dueAt and checkBack set the chasing. Children make a job.',
     changes: 'creates the tasks and notifies their assignees',
   },
   ziggs_task_get: {
