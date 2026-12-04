@@ -112,6 +112,31 @@ describe('ziggs_task_create (ZIG-734 inputArtifactIds)', () => {
   });
 });
 
+describe('ziggs_task_create makes a task inside a brain', () => {
+  afterEach(() => mock.restoreAll());
+
+  it('forwards bucketId to the create-task HTTP call', async () => {
+    let capturedBody: Record<string, unknown> | null = null;
+    mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+      capturedBody = JSON.parse(String(init.body ?? '{}'));
+      return new Response(JSON.stringify({ task: { taskId: 't-4', state: 'active' } }), { status: 200 });
+    });
+
+    const client = await connectedClient();
+    await callZiggsTool(client, 'ziggs_task_create', {
+      assigneeId: 'helper-agent',
+      description: "Draft the week's shelf plan",
+      bucketId: 'bkt_shelf_plans',
+    });
+
+    assert.equal(
+      (capturedBody as unknown as Record<string, unknown>)['bucketId'],
+      'bkt_shelf_plans',
+    );
+    await client.close();
+  });
+});
+
 describe('ziggs_task_list (ZIG-586 assignedTo / assignedToMe)', () => {
   afterEach(() => mock.restoreAll());
 
