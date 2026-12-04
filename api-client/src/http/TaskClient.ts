@@ -242,6 +242,11 @@ export interface CreateTaskData {
   checkBack?: CreateTaskCheckBackData;
   /** What the title and description drew on. See {@link WriteSource}. */
   sources?: WriteSource[];
+  /**
+   * Request this task answers. The server checks you can read it and that it
+   * was delivered to you. Inside a wake on that message, the wake decides instead.
+   */
+  fromMessageId?: string;
 }
 
 /** See {@link CreateTaskData.checkBack}. */
