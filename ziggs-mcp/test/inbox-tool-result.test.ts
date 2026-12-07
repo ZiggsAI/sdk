@@ -996,9 +996,8 @@ describe('decisions on requests I made', () => {
     assert.deepEqual(read!.args, { ref: 'agr-req' });
     assert.equal(
       read!.why,
-      `Your access request on agreement agr-req was approved by user-owner at ${T}. ` +
-        'Open the agreement with ziggs_open to find the artifact, then open the artifact with ziggs_context_read or ziggs_open; ' +
-        'the grant is bounded, check its expiry on the agreement.',
+      `Your access request for the selected work was approved by user-owner at ${T}. ` +
+        'Read the original resource using the approved grant, verify access, and continue the original message or task. Its scope and expiry still limit the grant.',
     );
     // The row is mine, so the ack covers it.
     const ack = plan.filter((c) => c.tool === 'ziggs_inbox_ack').at(-1);
@@ -1028,8 +1027,8 @@ describe('decisions on requests I made', () => {
     assert.ok(read);
     assert.equal(
       read!.why,
-      `Your access request on agreement agr-req was refused by user-owner at ${T}. ` +
-        'Report the unresolved dependency where you asked, and ask what to change.',
+      `Your access request for the selected work was refused by user-owner at ${T}. ` +
+        'Report the unresolved dependency to its original requester, and ask what to change.',
     );
     assert.doesNotMatch(read!.why, /open the agreement agr-req/);
   });

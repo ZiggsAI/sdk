@@ -88,6 +88,28 @@ test('completeFile posts checksum', async (t) => {
   assert.equal(out.extractionStatus, 'pending');
 });
 
+test('activity writes carry the explicitly selected run bucket', async (t) => {
+  const calls = stubFetch(t, () => ({ ok: true, status: 201, body: {
+    artifactId: 'activity', bucket: { bucketId: 'run-bucket', placed: true },
+  } }));
+  const client = new ArtifactsClient('op_test', 'agent_1');
+  await client.recordThought('Thinking', { bucketId: 'run-bucket' });
+  await client.writeStrict({ text: 'tool step', contentType: 'operation', bucketId: 'run-bucket' });
+  for (const call of calls) assert.equal(JSON.parse(String(call.opts.body)).bucketId, 'run-bucket');
+});
+
+test('an explicitly filed artifact must confirm placement in that bucket', async (t) => {
+  let bucket: unknown;
+  stubFetch(t, () => ({ ok: true, status: 201, body: { artifactId: 'activity', bucket } }));
+  const client = new ArtifactsClient('op_test', 'agent_1');
+  for (bucket of [undefined, { bucketId: 'run-bucket', placed: false }, { bucketId: 'another-bucket', placed: true }]) {
+    await assert.rejects(
+      client.writeStrict({ text: 'activity', bucketId: 'run-bucket' }),
+      /not filed in bucket run-bucket/,
+    );
+  }
+});
+
 test('download returns presign fields', async (t) => {
   stubFetch(t, () => ({
     ok: true,

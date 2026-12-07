@@ -332,6 +332,15 @@ function renderDelegationLines(
   }
 }
 
+function accessDecisionLine(reason: unknown): string | null {
+  if (reason !== 'context_request_fulfilled' && reason !== 'context_request_rejected') return null;
+  return 'Work signal: the owner answered your context access request. ' +
+    (reason === 'context_request_fulfilled'
+      ? 'Read the original resource using the approved grant, verify the read succeeds, and continue the selected message or task. '
+      : 'Access was rejected: report the unresolved dependency to the original requester. ') +
+    'Keep the exact work pointer on this wake; do not create a new task or repeat your introduction.';
+}
+
 /**
  * What arrived for this task since its last wake. A proposal made inside the
  * task reports its outcome here, on the task, where the work it is for can be
@@ -340,6 +349,8 @@ function renderDelegationLines(
 function renderTaskInputLines(inputs: unknown, taskId: string | undefined, lines: string[]): void {
   if (!Array.isArray(inputs)) return;
   for (const input of inputs as Array<{ kind?: unknown; id?: unknown; reason?: unknown }>) {
+    const accessDecision = accessDecisionLine(input?.reason);
+    if (accessDecision) { lines.push(accessDecision); continue; }
     if (typeof input?.reason !== 'string' || !PROPOSAL_OUTCOMES.has(input.reason)) continue;
     const agreementId = input.kind === 'agreement' && typeof input.id === 'string' ? input.id : undefined;
     const on = agreementId ? ` on agreement ${agreementId}` : '';
@@ -403,6 +414,10 @@ function renderEventLines(event: RawEvent | undefined, lines: string[], now: Dat
           : 'Message';
     lines.push(`${label}: ${event.text}`);
   }
+  if (event?.type === 'message') {
+    const accessDecision = accessDecisionLine(event.reason);
+    if (accessDecision) lines.push(accessDecision);
+  }
   if (event?.senderId) lines.push(`Sender: ${event.senderId}`);
   if (event?.operation) lines.push(`Operation: ${event.operation}`);
   if (
@@ -452,16 +467,13 @@ function renderEventLines(event: RawEvent | undefined, lines: string[], now: Dat
       agreementId: decisionAgreementId,
       surface: 'sdk',
     });
-    if (reason === 'context_request_fulfilled' || reason === 'context_request_rejected') {
-      lines.push(
-        'Work signal: the owner answered your context access request. ' +
-        (decision ? `${decision.sentence} ` : '') +
-        'Read the permission request and this conversation to recover the pending work. The wake agreementId is the ongoing hire to act under; the resourceId identifies the permission decision. ' +
-        (reason === 'context_request_fulfilled'
-          ? 'Read the original resource using the approved grant (context_read for a workspace), verify the read succeeds, and deliver the requested answer to its original recipient. '
-          : 'Access was rejected: report the unresolved dependency to the original requester. ') +
-        'This is an access decision, not a new hire; do not create a new task or repeat your introduction.',
-      );
+    const accessDecision = accessDecisionLine(reason);
+    if (accessDecision) lines.push(accessDecision);
+    if (/^hand_over_(approved|completed|failed|cancelled)$/.test(reason)) {
+      const taskId = typeof resource.resourceId === 'string' ? resource.resourceId : '';
+      lines.push(`Work signal: the task you requested, ${taskId}, is ${reason.slice('hand_over_'.length)}. ` +
+        `Read it with task_get taskId "${taskId}" to see its current state and result, then continue your own work. ` +
+        'The creator grant authorizes this read; the task remains assigned to its worker.');
     }
     // An approval slot answered on an agreement (`approval:approved` /
     // `approval:rejected`). Left unnamed, this wake read to the model as "a
