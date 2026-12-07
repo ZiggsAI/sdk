@@ -23,6 +23,56 @@ const WORKFLOW = {
 };
 
 describe('ClaudeBrain.tick (mocked query)', () => {
+  it('puts the current conversation and other brain context into every fresh wake', async () => {
+    const toolManager = new ToolManager();
+    toolManager.registerAll([...PROTOCOL_TOOLS, ...CLAUDE_SDK_TOOLS]);
+    const calls: Array<{ prompt: string; options: { resume?: string } }> = [];
+    const brain = new ClaudeBrain({
+      workflow: WORKFLOW, toolManager, description: 'worker',
+      anthropicKey: 'test', operatorKey: 'test', agentId: 'worker',
+      queryFn: (async function* (input: any) {
+        calls.push(input);
+        yield { type: 'result', subtype: 'success', result: 'done', session_id: 'previous-session',
+          usage: { input_tokens: 1, output_tokens: 1 }, total_cost_usd: 0, num_turns: 1 };
+      }) as never,
+    });
+    const snapshot = {
+      history: [
+        { messageId: 'm1', text: 'Create one active client and one prospect.', sender: { id: 'person', type: 'user' }, timestamp: 1000 },
+        { messageId: 'm2', text: 'The client is Morgan Vale.', sender: { id: 'person', type: 'user' }, timestamp: 2000 },
+        { messageId: 'm3', text: 'Please supply the date of birth.', sender: { id: 'worker', type: 'agent' }, timestamp: 3000 },
+      ],
+      agreements: [], users: [], agents: [],
+      work: { agreementId: 'selected-work' },
+      bucket: {
+        bucket: { bucketId: 'b1', name: 'Shared project', audience: ['person', 'worker'] },
+        threads: [
+          { rootMessageId: 'm1', title: 'Clients', yours: true, current: true, messageCount: 3 },
+          { rootMessageId: 'other', title: 'Office', yours: true, current: false, messageCount: 1,
+            recent: [{ from: 'person', text: 'Office opens at nine.' }] },
+        ],
+        artifacts: [{ artifactId: 'brief', name: 'Project brief' }], tasks: [], agreements: [], outOfReach: 0,
+      },
+    };
+    const input = {
+      identity: { agentId: 'worker', sessionId: 'room', laneKey: 'worker:room' },
+      eff: (async () => snapshot) as EffectHandler,
+      event: { type: 'message' as const, text: 'June 4, 1990' },
+    };
+    const first = await brain.tick(input);
+    await brain.tick({ ...input, ctx: first.ctx });
+    for (const call of calls) {
+      assert.equal(call.options.resume, undefined);
+      for (const entry of snapshot.history) {
+        assert.ok(call.prompt.includes(entry.text), `missing current conversation message ${entry.messageId}`);
+        assert.ok(call.prompt.includes(entry.messageId));
+      }
+      assert.match(call.prompt, /Office opens at nine/);
+      assert.match(call.prompt, /Project brief/);
+      assert.match(call.prompt, /selected-work/);
+    }
+  });
+
   it('reloads trusted instructions on every wake and refuses missing instructions without querying', async () => {
     const toolManager = new ToolManager();
     toolManager.registerAll([...PROTOCOL_TOOLS, ...CLAUDE_SDK_TOOLS]);

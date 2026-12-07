@@ -185,8 +185,8 @@ describe('summarizeContext / buildClaudeEventPrompt (ZIG-777)', () => {
   it('summarizes a context snapshot (and empties on null)', () => {
     assert.equal(summarizeContext(null), '');
     assert.equal(
-      summarizeContext({ history: [1, 2], agreements: [1], users: [] }),
-      'history=2 messages, agreements=1, users=0',
+      summarizeContext({ history: [], agreements: [1], users: [] }),
+      'history=0 messages, agreements=1, users=0',
     );
     assert.match(
       summarizeContext({
