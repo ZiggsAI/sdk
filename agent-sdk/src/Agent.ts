@@ -1556,7 +1556,7 @@ export class Agent {
       if (!context) return this._processEventInContext(event, laneKey);
       return runWorkExecution(context, this.options.operatorKey!,
         () => this._processEventInContext(event, laneKey), resolveBackendUrl());
-    });
+    }, context && bucketLaneId(context, session?.bucket) ? session?.bucket : undefined);
   }
 
   private async _processEventInContext(event: unknown, laneKey: string): Promise<void> {

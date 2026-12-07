@@ -10,6 +10,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { assistantRequestHeaders, withWorkExecution, type WorkExecutionContext } from '@ziggs-ai/api-client';
 import { createZiggsEffectHandler } from '../src/platform/ZiggsEffectHandler.js';
+import { runInLane } from '../src/platform/laneKey.js';
 import { createDeliveryWriteKeys } from '../src/runtime/deliveryWriteKeys.js';
 import type { Effect, LlmMessage, LlmToolSchema } from '../src/types.js';
 
@@ -51,6 +52,33 @@ function makeDeps(overrides: Partial<Parameters<typeof createZiggsEffectHandler>
 // ── tests ─────────────────────────────────────────────────────────────────────
 
 describe('ZIG-306: effect observation seam', () => {
+  it('records thoughts and tool operations in the exact running bucket, including concurrent runs', async () => {
+    const recorded: Array<{ contentType: string; bucketId?: string }> = [];
+    const eff = createZiggsEffectHandler(makeDeps({
+      artifactsClient: {
+        write: async (input: any) => { recorded.push(input); },
+        recordThought: async (_text: string, opts: any) => { recorded.push({ contentType: 'thought', ...opts }); },
+      } as any,
+    }));
+    const work = async (bucketId: string) => withWorkExecution({
+      contextId: `run-${bucketId}`, actorId: 'test-agent', principalId: 'owner',
+      agreementId: null, taskId: null, position: 'participant',
+      action: { kind: 'message', id: `message-${bucketId}` }, audienceIds: ['owner'], audienceRevision: 'r1',
+    } as WorkExecutionContext, () => runInLane('test-agent', `lane-${bucketId}`, async () => {
+      await Promise.resolve();
+      await eff({ kind: 'record-event', sessionId: bucketId, entry: { kind: 'thought', text: bucketId } });
+      await eff({ kind: 'tool-call', sessionId: bucketId, name: 't', args: {} });
+    }, { bucketId, revision: 1 }));
+    await Promise.all([work('bucket-a'), work('bucket-b')]);
+    for (const bucketId of ['bucket-a', 'bucket-b']) {
+      const rows = recorded.filter((row) => row.bucketId === bucketId);
+      assert.equal(rows.filter((row) => row.contentType === 'thought').length, 1);
+      assert.equal(rows.filter((row) => row.contentType === 'operation').length, 2);
+    }
+    await eff({ kind: 'record-event', sessionId: 'bucket-a', entry: { kind: 'thought', text: 'outside' } });
+    assert.equal(recorded.at(-1)?.bucketId, undefined, 'a session name never supplies a bucket outside its run');
+  });
+
   it('uses an injected fake LLM adapter for llm-call effects', async () => {
     const deps = makeDeps();
     const eff = createZiggsEffectHandler(deps);

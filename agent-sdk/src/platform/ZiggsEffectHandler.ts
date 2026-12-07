@@ -17,7 +17,7 @@ import type {
   ContextSnapshot, HistoryEntry, LlmMessage, LlmResponse, LlmToolSchema, ToolCallResult,
 } from '../types.js';
 import { OutboxBuffer } from './OutboxBuffer.js';
-import { currentLaneKey } from './laneKey.js';
+import { currentLaneKey, currentLaneBucket } from './laneKey.js';
 import { runtimeLog } from '../shared/runtimeLog.js';
 import { resolveBackendUrl } from '../shared/backendUrl.js';
 import { toolFailureText } from '../brain/toolFailureText.js';
@@ -247,6 +247,7 @@ async function emitToolOperationArtifact(
       text,
       contentType: 'operation',
       visibility: 'agent-private',
+      ...(currentWorkExecution() && currentLaneBucket() ? { bucketId: currentLaneBucket()!.bucketId } : {}),
       serviceAgreementId,
       ...(taskId ? { taskId } : {}),
       idempotencyKey,
@@ -551,13 +552,14 @@ export function createZiggsEffectHandler(deps: ZiggsEffectDeps): EffectHandler {
       }
 
       case 'record-event': {
-        // Routes through ArtifactsClient as an agent-private artifact —
-        // visible to this agent across turns, not to other chat parties.
+        // A run's activity is shared into its exact bucket by the server.
+        // With no bucket it remains a standalone agent-private record.
         try {
           if (effect.entry.kind === 'thought' && typeof effect.entry.text === 'string') {
             await deps.artifactsClient.recordThought(effect.entry.text, {
               idempotencyKey: effect.idempotencyKey,
               serviceAgreementId: effect.serviceAgreementId,
+              ...(currentWorkExecution() && currentLaneBucket() ? { bucketId: currentLaneBucket()!.bucketId } : {}),
             });
           } else {
             await deps.artifactsClient.write({
@@ -565,6 +567,8 @@ export function createZiggsEffectHandler(deps: ZiggsEffectDeps): EffectHandler {
               text: JSON.stringify(effect.entry),
               contentType: String(effect.entry.kind ?? 'event'),
               visibility: 'agent-private',
+              ...(effect.entry.kind === 'operation' && currentWorkExecution() && currentLaneBucket()
+                ? { bucketId: currentLaneBucket()!.bucketId } : {}),
               serviceAgreementId: effect.serviceAgreementId,
               idempotencyKey: effect.idempotencyKey,
             });
