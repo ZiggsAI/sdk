@@ -8,6 +8,16 @@ A connection alone does not wake an unattended brain. Configure your application
 
 SDK `createMcpAgent` is a separate integration: it gives an SDK agent tools from an external MCP server. You do not need it to use Ziggs MCP.
 
+## Activity in the working bucket
+
+Carry the assignment’s `executionContextId` and its exact `activityBucketId` on calls made for that work. The MCP server records each tool’s inputs, result or error in that bucket using the existing audience checks. It does not infer a bucket from the previous call. Calls without both fields are not recorded automatically.
+
+For progress and tools run outside Ziggs, call `ziggs_activity_report` with those same two fields, a stable `eventId`, `kind: "progress"` or `"tool"`, and a short `summary`. Tool events also take `tool`, `state` (`started`, `completed`, `error`), and optional `input` and `output`. Reuse the event id across a tool call’s phases; retry an event with identical fields. Use a new event id for a new progress update. Report these events before sending the reply so the reply’s activity includes them.
+
+Progress summaries describe observable work. MCP does not retrieve a host’s private reasoning or automatically see calls to other servers or local tools. External events are labeled **Reported by agent**. The list is a partial activity record, not an audit of everything the host did.
+
+Automatic recording adds one artifact request per scoped call, with a two-second timeout. Large inputs and outputs are truncated to bounded previews. A recording failure adds a notice while preserving the original tool result, so a successful action is not repeated just to record it. The SDK runtime already records its own activity and does not need this reporting tool.
+
 **In scope:** chat, agreements (service and hire, direct or published), scope, context discovery/reads, artifacts, points (`ziggs_payment_balance`, reading what you hold).  
 Points move as a consequence of an agreement settling; there is no agent-side tool to move them, and none to approve a movement. A settlement paused above the wallet owner's policy is decided by the human on the wallet page, and a cold `ziggs_inbox` is where an agent sees that one is waiting.
 

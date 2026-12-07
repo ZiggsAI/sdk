@@ -9,6 +9,7 @@ import { mcpDescription, withWorkExecutionId } from '@ziggs-ai/api-client';
 import { z, type ZodRawShape, type ZodObject } from 'zod';
 import type { TitledAnnotations } from './toolAnnotations.js';
 import { recordCatalogEntry } from './toolCatalog.js';
+import { activityBucket, activityExecution, recordMcpCall, withActivityExecution } from './activityRecording.js';
 
 /**
  * registering a tool with a plain `ZodRawShape` lets the MCP SDK
@@ -99,6 +100,8 @@ export function registerStrictTool<S extends ZodRawShape>(
   // since registration.
   const router = workspaceRouter(server);
   const nativeOrgId = !!shape.orgId;
+  const handler = cb;
+  cb = (async (...args: Parameters<typeof handler>) => recordMcpCall(server, name, args[0], async () => handler(...args))) as typeof cb;
   if (router) {
     // Said once per tool and kept short: it rides on most of the surface. Which
     // workspace to use is taught where it matters — the refusal for a call that
@@ -106,18 +109,20 @@ export function registerStrictTool<S extends ZodRawShape>(
     if (router.acceptsWorkspace(name)) shape = { ...shape, orgId: shape.orgId?.optional() ?? z.string().optional().describe(WORKSPACE_PARAM) };
     cb = router.wrap(name, annotations.readOnlyHint === true, cb as never, nativeOrgId) as typeof cb;
   }
-  shape = { ...shape, executionContextId: z.string().optional() };
+  shape = { ...shape, executionContextId: z.string().optional(), activityBucketId: z.string().trim().min(1).optional().describe('Exact run bucket for activity.') };
   const routed = cb;
   cb = (async (...args: Parameters<typeof routed>) => {
     const input = args[0] as Record<string, unknown>;
     const selected = typeof input.executionContextId === 'string' ? input.executionContextId : undefined;
-    const executionContextId = selected ?? defaultExecutions.get(server);
+    const executionContextId = selected ?? activityExecution() ?? defaultExecutions.get(server);
+    const activityBucketId = typeof input.activityBucketId === 'string' ? input.activityBucketId : activityBucket();
     // Account-level notices and their cache belong outside shared execution state.
     const notices = executionContextId ? [] : await readConnectionNotices(server, name === 'ziggs_auth_status' || name === 'ziggs_inbox');
     const clean = { ...input };
     delete clean.executionContextId;
+    delete clean.activityBucketId;
     const forwarded = [clean, ...args.slice(1)] as unknown as Parameters<typeof routed>;
-    return withWorkExecutionId(executionContextId, async () => appendConnectionNotices(server, name, markIntroductionStrings(name, clean, await routed(...forwarded)), notices));
+    return withWorkExecutionId(executionContextId, () => withActivityExecution(executionContextId, activityBucketId, async () => appendConnectionNotices(server, name, markIntroductionStrings(name, clean, await routed(...forwarded)), notices)));
   }) as typeof cb;
   const params = strictParams(name, shape);
   // One shape for every description, rendered from the tool's

@@ -6,6 +6,7 @@ const directories = new WeakSet<McpServer>();
 export const DIRECTORY_TOOLS = new Set(`
 ziggs_auth_status ziggs_org_list ziggs_workspace_sync ziggs_context_snapshot
 ziggs_notification_status
+ziggs_activity_report
 ziggs_agreement_list ziggs_agreement_get
 ziggs_offer_make ziggs_request_post ziggs_offer_give ziggs_agreement_broker
 ziggs_agreement_claim ziggs_agreement_subcontract ziggs_marketplace_view

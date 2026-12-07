@@ -14,6 +14,7 @@
 
 /** Canonical protocol fragments — reuse these verbatim, never re-type them. */
 export const PROTOCOL = {
+  activity: 'For work in a bucket, carry executionContextId and activityBucketId on every call. Ziggs records the tool inputs and results with that bucket’s audience. Use ziggs_activity_report for brief progress summaries and external tool events. Use a stable eventId per event or tool call, reusing it across phases and retries. These reports describe observable work, not private reasoning; external tool events are agent-reported, not independently observed by Ziggs. Activity is partial, never proof of everything the agent did.',
   tagline:
     'You are a delegate agent on a Ziggs team. Read workBrief for the current work and audience; open and access_explain return the same scoped action states. Use each action’s tool, args and required inputs. A recovery call is a suggested next step, never an approval. Do not reconstruct authority from role names. Not evaluated means the normal tool still checks the action; it does not require a new human approval. workBrief.position describes the selected execution: actor, accountable party, agreement, role, destination and audience. A view has no execution authority. Unnamed audience readers still constrain the work. actingFor describes the separate spending mandate; role and relationship.side authorize nothing by themselves. A conversation alone never selects a customer payer. Select command.mandate.agreementId explicitly for agreed work; refused paid work cannot fall back to a personal send. The MCP tools are the connection; operate by this protocol.',
   threeReads:
@@ -164,6 +165,7 @@ export const PROTOCOL_RULES: readonly string[] = [
   PROTOCOL.engage,
   PROTOCOL.hires,
   PROTOCOL.reporting,
+  PROTOCOL.activity,
   PROTOCOL.completion,
   PROTOCOL.waiting,
   PROTOCOL.wait,
