@@ -426,8 +426,8 @@ export class ClaudeBrain implements Brain {
 
     let contextSnap: Record<string, unknown> | null = null;
     try {
-      // #5: pre-read is for wake gating + summarizeContext (a count) +
-      // onBehalf agreement resolution — same 12-message cap as the tool path.
+      // Pre-read supplies the prompt's conversation and work context plus
+      // onBehalf agreement resolution, with the tool path's 12-message cap.
       // Uncapped pulls burned 35–47k input tokens/wake on long chats.
       contextSnap = await eff({
         kind: 'read-context',
