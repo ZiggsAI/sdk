@@ -949,28 +949,6 @@ export class Agent {
     const ownAgentId = this.options.agentId;
     if (!ownAgentId) return;
 
-    // A permission decision is a notice about a grant, not authority to run
-    // work under the (now fulfilled/cancelled) request. Resume the hire that
-    // the server recorded when it validated the request; ordinary read/write
-    // gates still recheck that hire. Ignore the duplicate lifecycle echo.
-    let resumeAgreementId: string | undefined;
-    const reason = typeof event.reason === 'string' ? event.reason : '';
-    if (event.kind === 'agreement' && /^(context_request_|approval:|status:cancelled)/.test(reason)) {
-      const requestId = String(event.resourceId || event.agreementId || '');
-      try {
-        const row = await this.agreementService.get(requestId) as unknown as { grantRequest?: unknown } | null;
-        const request = row?.grantRequest;
-        if (isContextAccessRequest(request) && typeof request.resumeAgreementId === 'string' && request.resumeAgreementId) {
-          if (!reason.startsWith('context_request_')) return;
-          resumeAgreementId = request.resumeAgreementId;
-        }
-      } catch {
-        // A revoked or unavailable agreement must not pin the inbox cursor.
-        // Route the original event; normal tool authorization still applies.
-        runtimeLog.debug('Agent', 'Access-decision lookup unavailable; using original event');
-      }
-    }
-
     // Map the event to a candidate session key using the configured resolver
     // on a synthetic normalized-event shape. Agents using a different
     // sessionResolver (agreementId, taskId, counterpartyId) will get the right
@@ -991,14 +969,14 @@ export class Agent {
         null;
       if (agreementId) sessionId = agreementLaneId(agreementId);
     }
-    if (!sessionId) return;
-
     const executionContext = event.executionContext as WorkExecutionContext | undefined;
+    if (!sessionId && executionContext) sessionId = `execution:${executionContext.contextId}`;
+    if (!sessionId) throw new Error('Resource event has no execution destination');
     const laneKey = laneKeyFor(ownAgentId, sessionId, { execution: executionContext });
     if (!this.sessions.has(laneKey)) {
       this.sessions.set(laneKey, { sessionId, ownAgentId, executionContext });
     }
-    const agreementId = resumeAgreementId ||
+    const agreementId =
       (typeof event.agreementId === 'string' && event.agreementId) ||
       (event.kind === 'agreement' && typeof event.resourceId === 'string'
         ? event.resourceId
@@ -1578,7 +1556,7 @@ export class Agent {
       if (!context) return this._processEventInContext(event, laneKey);
       return runWorkExecution(context, this.options.operatorKey!,
         () => this._processEventInContext(event, laneKey), resolveBackendUrl());
-    });
+    }, context && bucketLaneId(context, session?.bucket) ? session?.bucket : undefined);
   }
 
   private async _processEventInContext(event: unknown, laneKey: string): Promise<void> {

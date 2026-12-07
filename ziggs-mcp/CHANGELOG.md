@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Inbox decision summaries and next calls include the created task for hand-over approval and completion, plus the original work for access decisions.
+
 ## 0.43.39
 
 ## 0.43.38

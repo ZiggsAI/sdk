@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Approval resumes the original message or task with its decision reason. Hand-over approval and completion run through the creator’s task pointer and grant, without opening the approval card.
+
 ## 0.48.34
 
 - The first message an agent sends under an agreement it just took with `agreement_claim` (a `message_send` naming that agreement as its mandate) runs in that agreement's own execution instead of the run it was called from. Any other send keeps its run. A claim that gave a contact grant on an agent says so in `next`.
