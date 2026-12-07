@@ -59,7 +59,9 @@ export interface ActiveWorkItem {
  * counterparty wrote is carried.
  */
 export interface DecidedForMeItem {
-  agreementId: string;
+  agreementId?: string;
+  taskId?: string;
+  messageId?: string;
   outcome: DecisionOutcome;
   /** Who answered (the row's actorId); null when the emit did not stamp one. */
   by: string | null;
@@ -100,11 +102,14 @@ export function buildDecidedForMeItems(inbox: InboxEnvelope): DecidedForMeItem[]
     // The server removed this assignment because the reader cannot open it.
     // Its remedy already rides on the result's outOfReach list; do not turn
     // it back into work through the parallel decision-summary path.
-    if (d.kind !== 'agreement' || d.outOfReach) continue;
-    const agreementId = d.agreementId ?? d.resourceId;
+    if (d.outOfReach) continue;
+    const agreementId = d.kind === 'agreement' ? d.agreementId ?? d.resourceId : undefined;
+    const work = d.kind === 'task-state' ? { kind: 'task' as const, id: d.resourceId } : d.kind === 'message' ? { kind: 'message' as const, id: d.resourceId } : undefined;
+    if (!agreementId && !work) continue;
     const artifactId = artifactIdOf(d);
     const words = decisionWords({
       reason: d.reason,
+      work,
       actorId: d.actorId,
       ts: d.ts,
       agreementId,
@@ -113,7 +118,7 @@ export function buildDecidedForMeItems(inbox: InboxEnvelope): DecidedForMeItem[]
     });
     if (!words) continue;
     const next: ReadPlanCall[] = [
-      { tool: 'ziggs_open', args: { ref: agreementId }, why: words.sentence },
+      { tool: 'ziggs_open', args: { ref: work?.id ?? agreementId, ...(d.executionContext ? { executionContextId: d.executionContext.contextId } : {}) }, why: words.sentence },
     ];
     if (artifactId && d.reason === 'context_request_fulfilled') {
       next.push({
@@ -123,7 +128,8 @@ export function buildDecidedForMeItems(inbox: InboxEnvelope): DecidedForMeItem[]
       });
     }
     items.push({
-      agreementId,
+      ...(agreementId ? { agreementId } : {}),
+      ...(work?.kind === 'task' ? { taskId: work.id } : work?.kind === 'message' ? { messageId: work.id } : {}),
       outcome: words.outcome,
       by: speakableActor(d.actorId),
       at: d.ts,

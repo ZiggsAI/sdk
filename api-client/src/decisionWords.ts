@@ -37,6 +37,8 @@ export interface DecisionWordsInput {
   actorId?: string | null;
   /** When it was answered (the row's `ts`), as an ISO instant. */
   ts?: string | null;
+  /** The exact message or task resumed by this decision. */
+  work?: { kind: 'task' | 'message'; id: string } | null;
   /** The request agreement. */
   agreementId?: string | null;
   /**
@@ -90,27 +92,29 @@ export function decisionWords(input: DecisionWordsInput): DecisionWords | null {
   const artifactId =
     input.scope?.kind === 'artifact' && input.scope.id ? input.scope.id : null;
 
-  if (REFUSED_REASONS.has(reason)) {
+  const work = input.work ? `${input.work.kind} ${input.work.id}` : 'the selected work';
+  if (/^hand_over_(approved|completed|failed|cancelled)$/.test(reason) && input.work?.kind === 'task') {
+    const state = reason.slice('hand_over_'.length);
     return {
-      outcome: 'rejected',
-      sentence:
-        `Your ${requestNoun(reason)} on ${on} was refused${by}${at}. ` +
-        'Report the unresolved dependency where you asked, and ask what to change.',
+      outcome: state === 'approved' ? 'approved' : state === 'completed' ? 'fulfilled' : 'rejected',
+      sentence: `The task you requested, ${input.work.id}, is ${state}${by}${at}. ` +
+        `Read the task with ${tool('open')} to see its current state and result, then continue your own work.`,
     };
   }
-
-  if (reason === 'context_request_fulfilled') {
-    const open = artifactId
-      ? `Open the artifact ${artifactId} with ${tool('context_read')} or ${tool('open')}; `
-      : `Open the agreement with ${tool('open')} to find the artifact, then open the artifact with ${tool('context_read')} or ${tool('open')}; `;
-    return {
-      outcome: 'fulfilled',
-      sentence:
-        `Your access request on ${on} was approved${by}${at}. ` +
-        open +
-        'the grant is bounded, check its expiry on the agreement.',
-    };
-  }
+  if (reason === 'context_request_rejected') return {
+    outcome: 'rejected',
+    sentence: `Your access request for ${work} was refused${by}${at}. Report the unresolved dependency to its original requester, and ask what to change.`,
+  };
+  if (reason === 'context_request_fulfilled') return {
+    outcome: 'fulfilled',
+    sentence: `Your access request for ${work} was approved${by}${at}. ` +
+      (artifactId ? `Open the artifact ${artifactId} with ${tool('context_read')} or ${tool('open')}. ` : '') +
+      'Read the original resource using the approved grant, verify access, and continue the original message or task. Its scope and expiry still limit the grant.',
+  };
+  if (REFUSED_REASONS.has(reason)) return {
+    outcome: 'rejected',
+    sentence: `Your ${requestNoun(reason)} on ${on} was refused${by}${at}. Report the unresolved dependency where you asked, and ask what to change.`,
+  };
 
   if (reason === 'connection_request_fulfilled') {
     return {

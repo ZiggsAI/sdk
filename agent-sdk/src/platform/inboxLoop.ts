@@ -338,6 +338,7 @@ async function deliverAssignedMessage(
       await turn.ready;
       const handover = deps.onMessage(row.content.text, {
         ...metadata, assigneeId: deps.ownAgentId, receiptId,
+        ...(ref.reason ? { reason: ref.reason } : {}),
         executionContext: execution,
         ...(ref.agreementId ? { agreementId: ref.agreementId } : {}),
         ...(ref.taskId ? { taskId: ref.taskId } : {}),

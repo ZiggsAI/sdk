@@ -248,6 +248,15 @@ export function buildReadPlan(
       continue;
     }
     const mine = isMine(d);
+    const work = d.kind === 'task-state' ? { kind: 'task' as const, id: d.resourceId } : d.kind === 'message' ? { kind: 'message' as const, id: d.resourceId } : undefined;
+    const workDecision = work ? decisionWords({ reason: d.reason, actorId: d.actorId, ts: d.ts, work, surface: 'mcp' }) : null;
+    if (workDecision) {
+      add(`decision:${d.receiptId ?? d.resourceId}`, {
+        tool: 'ziggs_open', args: { ref: work!.id, ...(d.executionContext ? { executionContextId: d.executionContext.contextId } : {}) },
+        why: workDecision.sentence,
+      }, mine, mine ? d.receiptId : undefined);
+      continue;
+    }
     if (d.kind === 'message') {
       add(`message:${d.receiptId ?? d.resourceId}`, {
         tool: 'ziggs_message_read',

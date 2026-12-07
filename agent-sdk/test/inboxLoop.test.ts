@@ -1315,7 +1315,7 @@ describe('request and fyi rows', () => {
     let prepared = 0;
     mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
       const path = new URL(String(url)).pathname;
-      if (path === '/inbox' && !init?.method) return Response.json(inbox([request('owner-question')]));
+      if (path === '/inbox' && !init?.method) return Response.json(inbox([{ ...request('owner-question'), reason: 'context_request_fulfilled' }]));
       if (path === '/execution/prepare') {
         prepared++;
         const action = JSON.parse(String(init?.body));
@@ -1332,6 +1332,7 @@ describe('request and fyi rows', () => {
       creds: { operatorKey: 'op', agentId: 'agent-1' }, ownAgentId: 'agent-1', seen,
       onMessage: async (text: string, metadata: Record<string, unknown>) => {
         assert.equal(metadata.intent, 'request');
+        assert.equal(metadata.reason, 'context_request_fulfilled');
         assert.equal(metadata.receiptId, 'receipt-owner-question');
         delivered.push(text);
       },

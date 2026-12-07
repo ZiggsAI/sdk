@@ -1,3 +1,4 @@
+import { normalizeIncomingEvent } from '../src/ingress/normalizeIncoming.js';
 /**
  * ZIG-777: the shared Claude-cognition kernel — the lockdown query-options
  * factory and the event→prompt helpers that ClaudeBrain builds on.
@@ -172,9 +173,10 @@ describe('summarizeContext / buildClaudeEventPrompt (ZIG-777)', () => {
   for (const verdict of ['fulfilled', 'rejected']) {
     it(`resumes a context request after ${verdict} without creating a hire`, () => {
       const p = buildClaudeEventPrompt({ type: 'resource_changed',
-        resource: { kind: 'agreement', reason: `context_request_${verdict}` },
+        resource: { kind: 'task-state', resourceId: 'waiting-task', reason: `context_request_${verdict}` },
       }, '');
       assert.match(p, /owner answered your context access request/);
+      assert.doesNotMatch(p, /Read the permission request|ongoing hire to act under/);
       assert.match(p, verdict === 'fulfilled' ? /Read the original resource/ : /Access was rejected/);
       assert.match(p, /do not create a new task/);
     });
@@ -419,4 +421,19 @@ describe('summarizeContext / buildClaudeEventPrompt (ZIG-777)', () => {
     assert.match(p, /Event type: message/);
     assert.doesNotMatch(p, /coalesced/);
   });
+});
+
+it('names the created task and result read on a creator outcome', () => {
+  for (const state of ['approved', 'completed']) {
+    const p = buildClaudeEventPrompt({ type: 'resource_changed', resource: { kind: 'task-state', resourceId: 'given-task', reason: `hand_over_${state}` } }, '');
+    assert.match(p, /given-task/);
+    assert.match(p, /task_get/);
+    assert.doesNotMatch(p, /spawn the first task/);
+  }
+});
+it('keeps the access answer on a resumed message and on task inputs', () => {
+  for (const event of [
+    normalizeIncomingEvent({ text: 'Original question', metadata: { messageId: 'original', reason: 'context_request_fulfilled' } }).event,
+    { type: 'task_result', result: { taskId: 'original', inputs: [{ kind: 'task-state', id: 'original', reason: 'context_request_fulfilled' }] } },
+  ]) assert.match(buildClaudeEventPrompt(event, ''), /owner answered your context access request/);
 });
