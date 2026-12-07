@@ -74,6 +74,7 @@ describe('every description comes from a brief (ZIG-2116)', () => {
  * parameter the tool would refuse.
  */
 const RETURNED_FIELDS = new Set([
+  'artifactId',
   'ackTo',
   'acceptsProposals',
   'approvalAction',

@@ -43,6 +43,11 @@ interface BriefEntry extends McpBrief {
 }
 
 const BRIEFS: Record<string, BriefEntry> = {
+  ziggs_activity_report: {
+    does: 'Records a brief progress summary or an external tool event for selected work.',
+    changes: 'adds agent-reported activity; does not expose private reasoning',
+    returns: 'artifactId',
+  },
   // Session and orientation
   ziggs_auth_status: {
     does: 'Shows who this connection acts as, from GET /context/callers plus MCP binding.',

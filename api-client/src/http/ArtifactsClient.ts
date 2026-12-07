@@ -323,7 +323,7 @@ export class ArtifactsClient {
    * surfaces (the SDK artifact_record tool and ziggs-mcp's
    * ziggs_artifact_record).
    */
-  async writeStrict(input: WriteArtifactInput): Promise<{ artifactId?: string }> {
+  async writeStrict(input: WriteArtifactInput, options: { signal?: AbortSignal } = {}): Promise<{ artifactId?: string }> {
     if (!input.text || !input.text.trim()) {
       throw new Error('ArtifactsClient.writeStrict: text is required');
     }
@@ -339,6 +339,7 @@ export class ArtifactsClient {
     const url = `${getBackendUrl()}/artifacts`;
     const res = await fetch(url, {
       method: 'POST',
+      ...(options.signal ? { signal: options.signal } : {}),
       headers: this._headers(),
       body: JSON.stringify({
         text,

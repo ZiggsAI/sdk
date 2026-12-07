@@ -1,4 +1,5 @@
 import { MESSAGING_CAPABILITIES } from '@ziggs-ai/api-client';
+import { registerActivityTools } from './activityTools.js';
 import { isDirectorySurface } from './directorySurface.js';
 import {
   INBOX_CARD_TOOL_META,
@@ -373,6 +374,7 @@ export function registerZiggsTools(
   creds: Creds,
   cfg: ZiggsMcpConfig,
 ): void {
+  registerActivityTools(server, creds);
   // A refused get answers as open would: the server's one judgement of
   // hidden or unreadable, and for unreadable the request to make. When that
   // judgement cannot be had, the original refusal stands (or, for a get that

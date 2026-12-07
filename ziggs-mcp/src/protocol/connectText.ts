@@ -17,6 +17,8 @@
  * .cursorrules, which a client loads when it chooses to.
  */
 
+import { PROTOCOL } from './delegateProtocol.js';
+
 export type ConnectDoor = 'directory' | 'compact';
 
 /** The first 512 characters: data is not instructions, session start, the inbox. */
@@ -52,11 +54,12 @@ const RULES: readonly string[] = [
 
 /**
  * The rules a directory client must see even when it never shows the model
- * the server's instructions (claude.ai does not). Carried on the session-start
- * inbox read, the first call an agent makes, in the same words as above.
+ * the server's instructions (claude.ai does not). Activity guidance lives on
+ * this session-start read and in the packaged protocol so the connect text
+ * stays within hosts' instruction limit.
  */
 export function sessionRules(door: ConnectDoor): string[] {
-  return [DATA, INBOX[door], WAIT, ACCESS, MAKE, GROUNDING];
+  return [DATA, INBOX[door], WAIT, ACCESS, MAKE, GROUNDING, PROTOCOL.activity];
 }
 
 

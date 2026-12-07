@@ -1334,3 +1334,8 @@ it('plans an exact roomless message read with its execution, never a synthetic c
   assert.ok(result.plan.some(call => call.tool === 'ziggs_message_read' && !('agreementId' in call.args) && call.args.messageId === 'roomless' && call.args.executionContextId === 'ctx'));
   assert.ok(!result.plan.some(call => call.tool === 'ziggs_open' && !call.args.ref));
 });
+
+it('carries the assigned bucket into the first scoped read without guessing one', () => {
+  const result = buildReadPlan({ deliveries: [{ ...delivery({ resourceId: 'message' }), bucket: { bucketId: 'working-bucket', revision: 2 }, executionContext: { contextId: 'ctx' } }], chats: [], tasksAwaitingMe: [], proposalsAwaitingMe: [], connectionRequestsAwaitingMe: [], ackTo: null } as any, new Map(), { agentId: 'agent-self' });
+  assert.ok(result.plan.some(call => call.tool === 'ziggs_message_read' && call.args.executionContextId === 'ctx' && call.args.activityBucketId === 'working-bucket'));
+});

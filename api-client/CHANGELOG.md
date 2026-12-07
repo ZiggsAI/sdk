@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `ArtifactsClient.writeStrict` accepts an abort signal, so activity recording can have a bounded wait without changing the result of the action it records.
 ## 0.42.31
 
 - Decision descriptions identify the message or task to continue and describe hand-over outcomes without treating an approval agreement as work authority.

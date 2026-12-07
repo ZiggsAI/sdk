@@ -248,11 +248,15 @@ export function buildReadPlan(
       continue;
     }
     const mine = isMine(d);
+    const executionArgs = d.executionContext ? {
+      executionContextId: d.executionContext.contextId,
+      ...(d.bucket ? { activityBucketId: d.bucket.bucketId } : {}),
+    } : {};
     const work = d.kind === 'task-state' ? { kind: 'task' as const, id: d.resourceId } : d.kind === 'message' ? { kind: 'message' as const, id: d.resourceId } : undefined;
     const workDecision = work ? decisionWords({ reason: d.reason, actorId: d.actorId, ts: d.ts, work, surface: 'mcp' }) : null;
     if (workDecision) {
       add(`decision:${d.receiptId ?? d.resourceId}`, {
-        tool: 'ziggs_open', args: { ref: work!.id, ...(d.executionContext ? { executionContextId: d.executionContext.contextId } : {}) },
+        tool: 'ziggs_open', args: { ref: work!.id, ...executionArgs },
         why: workDecision.sentence,
       }, mine, mine ? d.receiptId : undefined);
       continue;
@@ -260,7 +264,7 @@ export function buildReadPlan(
     if (d.kind === 'message') {
       add(`message:${d.receiptId ?? d.resourceId}`, {
         tool: 'ziggs_message_read',
-        args: { messageId: d.resourceId, ...(d.executionContext ? { executionContextId: d.executionContext.contextId } : {}) },
+        args: { messageId: d.resourceId, ...executionArgs },
         why: 'Read the exact message. Keep executions separate; reading does not handle the receipt.',
       }, mine, mine ? d.receiptId : undefined);
       continue;
@@ -268,8 +272,8 @@ export function buildReadPlan(
     if (mine && d.executionContext && d.receiptId) {
       const ref = d.resourceId;
       if (ref) add(`execution:${d.receiptId}`, {
-        tool: 'ziggs_open', args: { ref, executionContextId: d.executionContext.contextId },
-        why: `Handle this responsibility as ${d.executionContext.position}. Carry executionContextId on subsequent calls. Use separate model context for different execution contexts.`,
+        tool: 'ziggs_open', args: { ref, ...executionArgs },
+        why: `Handle this responsibility as ${d.executionContext.position}. Carry executionContextId and, when present, activityBucketId on subsequent calls. Use separate model context for different execution contexts.`,
       }, true, d.receiptId);
       continue;
     }

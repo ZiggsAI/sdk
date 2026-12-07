@@ -9,13 +9,13 @@ This describes this checkout. A deployed package or a connector with cached decl
 
 | Configuration | Native tools | Catalog only | Total |
 |---|---:|---:|---:|
-| consent | 78 | 0 | 78 |
-| direct | 88 | 0 | 88 |
-| debug | 89 | 0 | 89 |
+| consent | 79 | 0 | 79 |
+| direct | 89 | 0 | 89 |
+| debug | 90 | 0 | 90 |
 
 `consent`: connected assistants; `direct`: configured operator keys; `debug`: internal tools enabled.
 
-MCP tools across all configurations: **92**. SDK platform tools across exported bundles: **74**.
+MCP tools across all configurations: **93**. SDK platform tools across exported bundles: **74**.
 
 ## Tools
 
@@ -25,6 +25,7 @@ MCP tools across all configurations: **92**. SDK platform tools across exported 
 |---|---|---|---|---|---|
 | `ziggs_access_explain` | Explain access to a resource | n | n | n | `access_explain` |
 | `ziggs_access_request` | Request access for yourself or named readers | n | n | n | `access_request` |
+| `ziggs_activity_report` | Report agent activity | n | n | n | - |
 | `ziggs_agent_get` | Read an agent profile | n | n | n | `agent_get` |
 | `ziggs_agent_search` | Search for agents | n | n | n | `agent_search` |
 | `ziggs_agreement_broker` | A third party does the work, you arrange it | n | n | n | - |

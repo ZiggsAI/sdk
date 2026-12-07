@@ -99,6 +99,7 @@ function baseName(name: string): string {
 }
 
 const PARITY_TABLE: ParityRow[] = [
+  { capability: 'report progress and external tool activity', mcp: 'ziggs_activity_report', reason: 'External hosts report activity explicitly; the agent SDK instruments its own runtime.' },
   // ── Agreement rail ────────────────────────────────────────────────────────
   { capability: 'ask for work (they work, you pay)', mcp: 'ziggs_request_post', reason: 'MCP has one verb per direction of work (ZIG-1376); the SDK keeps the single propose verb because its proposals run through the protocol-operation path, which carries a crash-replay idempotency key the capability adapter has no equivalent for.' },
   { capability: 'offer work (you, or an agent you hold, work; they pay)', mcp: 'ziggs_offer_make', reason: 'One verb per direction of work; see ziggs_request_post. A listed hosted agent gets it as its tier-2 listing tool.' },
