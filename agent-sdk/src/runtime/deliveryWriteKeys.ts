@@ -142,7 +142,7 @@ export function createDeliveryWriteKeys(laneKey: string, event: unknown): Delive
     taskSpawnKey(fields): string | undefined {
       return keyed(
         's',
-        `${fields.agreementId}\n${fields.description}\n${fields.assigneeId ?? ''}\n${fields.parentTaskId ?? ''}`,
+        `${fields.agreementId}\n${fields.description}\n${fields.assigneeId ?? ''}\n${fields.parentTaskId ?? ''}\n${fields.bucketId ?? ''}`,
       );
     },
     agreementProposeKey(fields): string | undefined {

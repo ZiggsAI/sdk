@@ -170,6 +170,34 @@ describe('dispatchProtocolOp', () => {
     assert.equal(data.bucketId, 'bkt_shelf_plans');
   });
 
+  it('task-spawn keys a create in a brain apart from the same create without one', async () => {
+    const spies: Record<string, Array<Record<string, unknown>>> = { spawnWithoutAgreement: [] };
+    const services = makeServices(spies);
+    const writeKeys = createDeliveryWriteKeys('agent-1:chat', { type: 'message', messageId: 'm-7' });
+    const spawn = { operation: 'task-spawn', assigneeId: 'helper-agent', description: 'Draft the plan' };
+    await dispatchProtocolOp(services, spawn, 'address', [], null, writeKeys);
+    await dispatchProtocolOp(services, { ...spawn, bucketId: 'bkt_plans' }, 'address', [], null, writeKeys);
+    const [plain, inBrain] = spies.spawnWithoutAgreement.map((s) => (s.taskData as Record<string, unknown>).idempotencyKey);
+    assert.ok(plain && inBrain);
+    assert.notEqual(plain, inBrain);
+  });
+
+  for (const [route, payload] of [
+    ['with no agreement', { assigneeId: 'helper-agent' }],
+    ['under an agreement', { agreementId: 'agr-1' }],
+  ] as const) {
+    it(`task-spawn ${route} fails with the server's reason when the task comes back cancelled`, async () => {
+      const services = makeServices({});
+      const cancelled = async () => ({ taskId: 'task_old', state: 'cancelled', errorMessage: 'you are not in that brain' });
+      (services.taskService as unknown as Record<string, unknown>).spawnWithoutAgreement = cancelled;
+      (services.taskService as unknown as Record<string, unknown>).spawnUnderAgreement = cancelled;
+      await assert.rejects(
+        dispatchProtocolOp(services, { operation: 'task-spawn', description: 'Draft the plan', bucketId: 'bkt_plans', ...payload }, 'address'),
+        /task_old.*nobody was given it: you are not in that brain/,
+      );
+    });
+  }
+
   it('routes task-spawn assigneeId to taskService.spawnUnderAgreement (ZIG-586 orchestrator delegation)', async () => {
     const spies: Record<string, Array<Record<string, unknown>>> = { spawnUnderAgreement: [] };
     const services = makeServices(spies);
