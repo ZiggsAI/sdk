@@ -23,6 +23,7 @@ describe('grant scope kinds (ZIG-1557)', () => {
       'connection',
       'wallet',
       'platform',
+      'approval',
       'consent',
       'inbox',
     ]);
@@ -42,6 +43,7 @@ describe('grant scope kinds (ZIG-1557)', () => {
       'connection',
       'wallet',
       'platform',
+      'approval',
     ]);
   });
 });
