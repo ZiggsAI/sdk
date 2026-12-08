@@ -14,5 +14,6 @@ export class MessageRecordsClient {
  list(input:MessageQuery={}):Promise<MessagePage>{const query=new URLSearchParams();for(const [key,value]of Object.entries(input))if(value!==undefined)query.set(key,Array.isArray(value)?value.join(','):String(value));return this.request(`messages?${query}`);}
  replies(id:string,input:{before?:string;limit?:number}={}):Promise<MessagePage>{const query=new URLSearchParams();for(const [key,value]of Object.entries(input))if(value!==undefined)query.set(key,String(value));return this.request(`messages/${encodeURIComponent(id)}/replies?${query}`);}
  controls(agreementId:string,taskId?:string):Promise<MessagingControls>{const query=new URLSearchParams({agreementId,...(taskId?{taskId}:{})});return this.request(`controls?${query}`);}
+ async markRequestDone(messageId:string):Promise<MessageRecord>{const row=await this.request<MessageRecord>(`messages/${encodeURIComponent(messageId)}/done`,{method:'POST'});if(row.messageId!==messageId||!isIntent(row.intent))throw new Error('Invalid mark-done response');return row;}
 }
 export type { MessageCommand,MessageCommandResult,MessagePage,MessageRecord,ThreadCurrentPage } from '@ziggs-ai/contracts';

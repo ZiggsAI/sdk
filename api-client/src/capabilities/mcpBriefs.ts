@@ -227,6 +227,7 @@ const BRIEFS: Record<string, BriefEntry> = {
   },
   ziggs_message_replies: { does: 'Reads authorized causal replies by messageId; a reference grants no access and receipt expiry does not erase history.' },
   ziggs_message_read: { does: 'Reads an exact message by messageId under current access and execution policy. Does not acknowledge its receipt.' },
+  ziggs_message_request_done: { does: 'Marks a request done for the person whose inbox grant you hold. Use after message_read shows canDone.' },
   ziggs_message_list: { does: 'Queries authorized messages by participants, agreement or task. Filters select history, not authority.' },
   ziggs_message_controls: { does: 'Inspects recipients and authority for an explicit agreement or task without reading history.' },
   ziggs_task_delegate: {

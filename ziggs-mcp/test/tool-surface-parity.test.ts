@@ -126,6 +126,7 @@ const PARITY_TABLE: ParityRow[] = [
   { capability: 'send an independently shared message', sdk: 'message_send', mcp: 'ziggs_message_send' },
   { capability: 'read authorized replies', sdk: 'message_replies', mcp: 'ziggs_message_replies' },
   { capability: 'read an exact message', sdk: 'message_read', mcp: 'ziggs_message_read' },
+  { capability: 'mark request done', sdk: 'message_request_done', mcp: 'ziggs_message_request_done' },
   { capability: 'delegate isolated work and return an approved result', sdk: 'task_delegate', mcp: 'ziggs_task_delegate' },
   { capability: 'cancel a task', sdk: 'task_cancel', mcp: 'ziggs_task_cancel' },
   { capability: 'pass a task on to another assignee', sdk: 'task_pass_on', mcp: 'ziggs_task_pass_on' },

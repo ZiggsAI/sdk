@@ -96,6 +96,7 @@ const ADDRESS_FIELDS = [
  */
 const REQUIRED_ARGS: Readonly<Record<string, readonly string[]>> = {
   message_read: ['messageId'],
+  message_request_done: ['messageId'],
   message_replies: ['messageId'],
   message_send: ['command'],
   bucket_create: ['name'],
@@ -124,6 +125,10 @@ const HTTP_BINDINGS: Readonly<
   bucket_create: { method: 'POST', path: '/buckets' },
   message_replies: { method: 'GET', path: '/messaging/messages/:messageId/replies' },
   message_read: { method: 'GET', path: '/messaging/messages/:messageId' },
+  message_request_done: {
+    method: 'POST',
+    path: '/messaging/messages/:messageId/done',
+  },
   introduction_list: { method: 'GET', path: '/introductions' },
   introduction_mint: { method: 'POST', path: '/introductions' },
   introduction_redeem: { method: 'POST', path: '/introductions/:token/redeem' },
