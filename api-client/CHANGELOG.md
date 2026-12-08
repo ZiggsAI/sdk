@@ -4,6 +4,8 @@
 
 ## 0.42.33
 
+- `message_request_done` (`ziggs_message_request_done` on MCP) marks a request done for the person whose inbox grant the agent holds, after `message_read` shows `canDone`.
+
 ## 0.42.32
 
 - `ArtifactsClient.writeStrict` accepts an abort signal, so activity recording can have a bounded wait without changing the result of the action it records.
@@ -12,7 +14,6 @@
 - Decision descriptions identify the message or task to continue and describe hand-over outcomes without treating an approval agreement as work authority.
 
 ## 0.42.30
-
 ## 0.42.29
 
 - `marketplace_view` reads `GET /store/ads` (`pullStoreAds`, `toAdRow`): one row per ad with its `action`. Listing rows carry an `action` too.

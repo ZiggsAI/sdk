@@ -89,7 +89,9 @@ export const BUDGET = {
   // looking for a thread, file or task it already saw lists pages and reads them.
   // Exact activity bucket selection on every call plus the external activity
   // reporter add ~5.4k chars. Per-call routing avoids cross-run session state.
-  listChars: { directory: 101_300, compact: 104_300 } as Record<Door, number>,
+  // directory 101,300 -> 102,000, compact 104,300 -> 105,000: ziggs_message_request_done (~570 chars).
+  // Without it an inbox-grant stand-in could read canDone but had no tool to clear the person request.
+  listChars: { directory: 102_000, compact: 105_000 } as Record<Door, number>,
 } as const;
 
 export function approxTokens(chars: number): number {
