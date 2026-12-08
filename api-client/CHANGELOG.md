@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.42.34
+
 ## 0.42.33
 
 - `message_request_done` (`ziggs_message_request_done` on MCP) marks a request done for the person whose inbox grant the agent holds, after `message_read` shows `canDone`.

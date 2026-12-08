@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.48.38
+
 ## 0.48.37
 
 - Every Claude-brain agent and every `createMcpAgent` agent can make a file: `artifact_record` is a default tool, loaded up front on the hosted Claude brain, and the MCP agent's idle state and task intake bind it to an action so the model is offered it. A step-by-step agent woken in a brain is told the brain's name and that files it records go there.
