@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.42.33
+
 ## 0.42.32
 
 - `ArtifactsClient.writeStrict` accepts an abort signal, so activity recording can have a bounded wait without changing the result of the action it records.
