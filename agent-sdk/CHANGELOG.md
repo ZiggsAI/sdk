@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.48.36
+
 ## 0.48.35
 
 - Approval resumes the original message or task with its decision reason. Hand-over approval and completion run through the creator’s task pointer and grant, without opening the approval card.

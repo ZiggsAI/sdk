@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.41
+
 - MCP calls carrying `executionContextId` and `activityBucketId` record tool inputs, results and failures in the exact run bucket. `ziggs_activity_report` accepts progress summaries and external tool events, marked as agent-reported. Recording failures leave the business result intact.
 ## 0.43.40
 
