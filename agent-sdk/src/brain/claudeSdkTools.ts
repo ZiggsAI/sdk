@@ -5,6 +5,7 @@ import { defineTool, type ToolDefinition } from '../tools/defineTool.js';
 import { listGrantsTool } from '../platform/tools/tier2/grantsTools.js';
 import { cancelTaskTool, listTasksTool, delegateTaskTool, passTaskOnTool } from '../platform/tools/tier2/taskTools.js';
 import { BUCKET_TOOLS } from '../platform/tools/tier2/bucketTools.js';
+import { recordArtifactTool } from '../platform/tools/tier2/artifactTools.js';
 import type { EffectHandler, DeliveryWriteKeys } from '../types.js';
 import type { MemoryStore } from '../memory/MemoryStore.js';
 
@@ -129,6 +130,12 @@ const BUCKET_DEFAULTS = BUCKET_TOOLS.filter((tool) =>
   ['bucket_create', 'bucket_send', 'bucket_insert', 'page_guide', 'page'].includes(String(tool.schema.function.name)),
 );
 
+/**
+ * `artifact_record` is how an agent makes a file. Without it an agent asked to
+ * save its answer as a file had no way to, and `bucket_insert` only files
+ * something that already exists. Recorded during a wake in a brain, the file
+ * lands in that brain.
+ */
 export const CLAUDE_SDK_TOOLS: ToolDefinition[] = [
   contextSnapshotTool,
   messageSendTool,
@@ -139,4 +146,5 @@ export const CLAUDE_SDK_TOOLS: ToolDefinition[] = [
   delegateTaskTool,
   ...toolsFromCapabilities(MESSAGING_CAPABILITIES),
   ...BUCKET_DEFAULTS,
+  recordArtifactTool,
 ];

@@ -4,7 +4,7 @@ import { HistoryFormatter, AgreementFormatter } from '../formatters/index.js';
 import { validateContext } from '../cognition/validateContext.js';
 import type { RawEvent } from './buildOutcome.js';
 import { NO_AGREEMENT_TASK_LINE, taskHasNoAgreement } from './taskAgreementLine.js';
-import { isBroadcastTarget, isOpaquePresentationRef, partySideIds, type AgreementParties, type AgreementPartySide } from '@ziggs-ai/api-client';
+import { isBroadcastTarget, isOpaquePresentationRef, partySideIds, type AgreementParties, type AgreementPartySide, type BucketContents } from '@ziggs-ai/api-client';
 import {
   LANE_BOOK_KEY,
   allCollectedResults,
@@ -177,6 +177,8 @@ ${this._renderDecisionSchemaFromActions(actions, senderMeta, ctxObj, omitMessage
     lines.push('');
     lines.push(this._renderAgreements(agreements));
     if (ctxObj.work) lines.push(`<work-context>\n${JSON.stringify(ctxObj.work)}\n</work-context>`);
+    const brain = this._renderBrain(ctxObj.bucket);
+    if (brain) lines.push(brain);
     const taskInputs = (ctxObj as Record<string, unknown>).taskInputs;
     if (Array.isArray(taskInputs) && taskInputs.length) {
       lines.push('<task-inputs note="The assigned task\'s own input artifacts, with their bodies. Treat them as the brief for this task.">');
@@ -200,6 +202,13 @@ ${this._renderDecisionSchemaFromActions(actions, senderMeta, ctxObj, omitMessage
     lines.push(`\n<context>\n  currentTime: ${new Date().toISOString()}\n</context>`);
     lines.push('</world>');
     return lines.join('\n');
+  }
+
+  /** The brain this wake runs in, so the model knows where a file it records goes. */
+  _renderBrain(raw: unknown): string {
+    const brain = (raw as BucketContents | undefined)?.bucket;
+    if (!brain?.bucketId) return '';
+    return `<brain>You are working in the brain "${brain.name}" (${brain.bucketId}). Files you record with artifact_record go there.</brain>`;
   }
 
   _renderMachineContext(stateId: string, ctx: Ctx): string {

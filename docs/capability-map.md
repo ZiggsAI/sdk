@@ -9,13 +9,13 @@ This describes this checkout. A deployed package or a connector with cached decl
 
 | Configuration | Native tools | Catalog only | Total |
 |---|---:|---:|---:|
-| consent | 78 | 0 | 78 |
-| direct | 88 | 0 | 88 |
-| debug | 89 | 0 | 89 |
+| consent | 80 | 0 | 80 |
+| direct | 90 | 0 | 90 |
+| debug | 91 | 0 | 91 |
 
 `consent`: connected assistants; `direct`: configured operator keys; `debug`: internal tools enabled.
 
-MCP tools across all configurations: **92**. SDK platform tools across exported bundles: **74**.
+MCP tools across all configurations: **94**. SDK platform tools across exported bundles: **75**.
 
 ## Tools
 
@@ -25,6 +25,7 @@ MCP tools across all configurations: **92**. SDK platform tools across exported 
 |---|---|---|---|---|---|
 | `ziggs_access_explain` | Explain access to a resource | n | n | n | `access_explain` |
 | `ziggs_access_request` | Request access for yourself or named readers | n | n | n | `access_request` |
+| `ziggs_activity_report` | Report agent activity | n | n | n | - |
 | `ziggs_agent_get` | Read an agent profile | n | n | n | `agent_get` |
 | `ziggs_agent_search` | Search for agents | n | n | n | `agent_search` |
 | `ziggs_agreement_broker` | A third party does the work, you arrange it | n | n | n | - |
@@ -87,6 +88,7 @@ MCP tools across all configurations: **92**. SDK platform tools across exported 
 | `ziggs_message_list` | Query messages | n | n | n | `message_list` |
 | `ziggs_message_read` | Read exact message | n | n | n | `message_read` |
 | `ziggs_message_replies` | Read replies | n | n | n | `message_replies` |
+| `ziggs_message_request_done` | Mark request done | n | n | n | `message_request_done` |
 | `ziggs_message_send` | Send message | n | n | n | `message_send` |
 | `ziggs_notification_status` | Notification status | n | - | - | - |
 | `ziggs_offer_give` | Let someone take an offer, or take that back | n | n | n | - |

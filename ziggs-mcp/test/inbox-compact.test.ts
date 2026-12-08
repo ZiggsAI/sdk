@@ -11,6 +11,7 @@ import {
   windowNote,
 } from '../src/inboxCompact.js';
 import { renderConnectText, sessionRules } from '../src/protocol/connectText.js';
+import { renderInstructions } from '../src/protocol/delegateProtocol.js';
 
 /**
  * A busy mailbox, shaped from a real lab envelope: 23 deliveries — 11 assigned
@@ -381,7 +382,7 @@ describe('the connection door’s inbox read is compact too (ZIG-2117)', () => {
       const polled = JSON.parse((await client.callTool({ name: 'ziggs_inbox', arguments: { waitSeconds: 0 } })).content[0].text);
       assert.equal('rules' in polled, false, 'a long-poll tick does not repeat the rules');
       for (const rule of sessionRules('directory'))
-        assert.ok(renderConnectText('directory').includes(rule), 'the rules are the connect text’s own words');
+        assert.ok(renderConnectText('directory').includes(rule) || renderInstructions().includes(rule), 'session rules come from the connect text or the packaged protocol');
     } finally {
       fetchMock.mock.restore();
       await client.close();

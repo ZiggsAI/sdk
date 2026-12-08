@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Every Claude-brain agent and every `createMcpAgent` agent can make a file: `artifact_record` is a default tool, loaded up front on the hosted Claude brain, and the MCP agent's idle state and task intake bind it to an action so the model is offered it. A step-by-step agent woken in a brain is told the brain's name and that files it records go there.
+- A `task_create` the server answers with an already cancelled task fails with the server's reason instead of counting as given. Its idempotency key now includes the brain, so a create in a brain and the same create without one are different writes.
+
+## 0.48.36
+
+## 0.48.35
+
+- Approval resumes the original message or task with its decision reason. Hand-over approval and completion run through the creator’s task pointer and grant, without opening the approval card.
+
+## 0.48.34
+
+- The first message an agent sends under an agreement it just took with `agreement_claim` (a `message_send` naming that agreement as its mandate) runs in that agreement's own execution instead of the run it was called from. Any other send keeps its run. A claim that gave a contact grant on an agent says so in `next`.
+
 ## 0.48.31
 
 - The listing tool is `offer_make` (it was `agreement_bid`), and the protocol text names it. A claim through the protocol runner carries `holds` and the next step.

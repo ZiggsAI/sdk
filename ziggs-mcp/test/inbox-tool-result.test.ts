@@ -996,9 +996,8 @@ describe('decisions on requests I made', () => {
     assert.deepEqual(read!.args, { ref: 'agr-req' });
     assert.equal(
       read!.why,
-      `Your access request on agreement agr-req was approved by user-owner at ${T}. ` +
-        'Open the agreement with ziggs_open to find the artifact, then open the artifact with ziggs_context_read or ziggs_open; ' +
-        'the grant is bounded, check its expiry on the agreement.',
+      `Your access request for the selected work was approved by user-owner at ${T}. ` +
+        'Read the original resource using the approved grant, verify access, and continue the original message or task. Its scope and expiry still limit the grant.',
     );
     // The row is mine, so the ack covers it.
     const ack = plan.filter((c) => c.tool === 'ziggs_inbox_ack').at(-1);
@@ -1028,8 +1027,8 @@ describe('decisions on requests I made', () => {
     assert.ok(read);
     assert.equal(
       read!.why,
-      `Your access request on agreement agr-req was refused by user-owner at ${T}. ` +
-        'Report the unresolved dependency where you asked, and ask what to change.',
+      `Your access request for the selected work was refused by user-owner at ${T}. ` +
+        'Report the unresolved dependency to its original requester, and ask what to change.',
     );
     assert.doesNotMatch(read!.why, /open the agreement agr-req/);
   });
@@ -1334,4 +1333,9 @@ it('plans an exact roomless message read with its execution, never a synthetic c
   const result = buildReadPlan({ deliveries: [{ ...delivery({ addressId: null, agreementId: 'work', taskId: 'task', resourceId: 'roomless' }), executionContext: { contextId: 'ctx', actorId: 'agent-self', principalId: 'owner', position: 'provider', agreementId: 'work', addressId: null, audienceIds: ['owner'] } }], chats: [], tasksAwaitingMe: [], proposalsAwaitingMe: [], connectionRequestsAwaitingMe: [], ackTo: null } as any, new Map(), { agentId: 'agent-self' });
   assert.ok(result.plan.some(call => call.tool === 'ziggs_message_read' && !('agreementId' in call.args) && call.args.messageId === 'roomless' && call.args.executionContextId === 'ctx'));
   assert.ok(!result.plan.some(call => call.tool === 'ziggs_open' && !call.args.ref));
+});
+
+it('carries the assigned bucket into the first scoped read without guessing one', () => {
+  const result = buildReadPlan({ deliveries: [{ ...delivery({ resourceId: 'message' }), bucket: { bucketId: 'working-bucket', revision: 2 }, executionContext: { contextId: 'ctx' } }], chats: [], tasksAwaitingMe: [], proposalsAwaitingMe: [], connectionRequestsAwaitingMe: [], ackTo: null } as any, new Map(), { agentId: 'agent-self' });
+  assert.ok(result.plan.some(call => call.tool === 'ziggs_message_read' && call.args.executionContextId === 'ctx' && call.args.activityBucketId === 'working-bucket'));
 });

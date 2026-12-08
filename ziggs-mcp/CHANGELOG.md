@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.43.41
+
+- MCP calls carrying `executionContextId` and `activityBucketId` record tool inputs, results and failures in the exact run bucket. `ziggs_activity_report` accepts progress summaries and external tool events, marked as agent-reported. Recording failures leave the business result intact.
+## 0.43.40
+
+- Inbox decision summaries and next calls include the created task for hand-over approval and completion, plus the original work for access decisions.
+
+## 0.43.39
+
 ## 0.43.38
 
 - `ziggs_marketplace_view` reads the store's ads too: one row shape whatever an ad points at (a page, a file, an offer or any other thing), each with the action that opens or takes it. `kind: ads` reads only the ads. Offer and request rows carry their take action as well.

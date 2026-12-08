@@ -9,6 +9,7 @@ import type { ToolDefinition } from '../tools/defineTool.js';
 import { laneFromToolContext } from '../tools/toolCreds.js';
 import { thinkingDefaults } from '../runtime/defaults.js';
 import { injectTaskIntakeDefault, TASK_INTAKE_STATE } from '../runtime/taskIntake.js';
+import { recordArtifactTool } from '../platform/tools/tier2/artifactTools.js';
 import type { Action, Workflow } from '../types.js';
 
 export type McpTransportConfig =
@@ -363,9 +364,22 @@ export function mcpAgentWorkflow(workflow: Workflow | undefined, description: st
   // without doing it.
   return {
     ...wf,
-    states: { ...wf.states, [TASK_INTAKE_STATE]: { ...intake, actions: { ...mcpToolActions(mcpTools), ...intake.actions } } },
+    states: { ...wf.states, [TASK_INTAKE_STATE]: { ...intake, actions: { ...mcpToolActions(mcpTools), ...RECORD_FILE_ACTION, ...intake.actions } } },
   };
 }
+
+/**
+ * `artifact_record` as an action, so an MCP agent can make a file: save an
+ * answer, write a report. Recorded during a wake in a brain, the file lands in
+ * that brain. Only tools bound to an action reach the model, so registering
+ * the tool alone would leave the agent saying it has no way to save a file.
+ */
+const RECORD_FILE_ACTION: Record<string, Action> = {
+  recordFile: {
+    tool: 'artifact_record',
+    prompt: { when: 'You are asked to save something as a file, or the answer is a deliverable worth keeping as one.' },
+  } as unknown as Action,
+};
 
 /** Each MCP tool as an explicit action, so runTurn offers it to the model. */
 function mcpToolActions(mcpTools: McpTool[]): Record<string, Action> {
@@ -400,6 +414,7 @@ function buildDefaultWorkflow(description: string, mcpTools: McpTool[]): Workflo
         actions: {
           ...dflt.actions,
           ...toolActions,
+          ...RECORD_FILE_ACTION,
           respond: {
             prompt: {
               instruction: 'Send your final answer to the user.',
@@ -555,7 +570,7 @@ export async function createMcpAgent(options: CreateMcpAgentOptions): Promise<Mc
     if (!toolSchema || toolSchema.length === 0) {
       throw new Error('ziggs-per-user MCP transport requires toolSchema (no boot connection to discover tools)');
     }
-    const tools = capTools(toolSchema as McpTool[], agentId, maxTools, extraTools.length, allowedTools);
+    const tools = capTools(toolSchema as McpTool[], agentId, maxTools, extraTools.length + 1, allowedTools);
 
     const clients = new Map<string, Promise<Client>>();
     const clientFor = (
@@ -708,7 +723,7 @@ export async function createMcpAgent(options: CreateMcpAgentOptions): Promise<Mc
     const agent = createAgent({
       ...agentOptions,
       workflow: mcpAgentWorkflow(workflow, agentOptions.description ?? '', tools),
-      tools: [...mapMcpTools(caller, tools), ...extraTools],
+      tools: [...mapMcpTools(caller, tools), recordArtifactTool, ...extraTools],
     });
     return {
       agent,
@@ -727,7 +742,7 @@ export async function createMcpAgent(options: CreateMcpAgentOptions): Promise<Mc
   try {
     await client.connect(transport);
 
-    const rawTools = capTools((await client.listTools()).tools as McpTool[], agentOptions.agentId, maxTools, extraTools.length, allowedTools);
+    const rawTools = capTools((await client.listTools()).tools as McpTool[], agentOptions.agentId, maxTools, extraTools.length + 1, allowedTools);
     // A brokered gateway session is bound to the work it was opened in, so a
     // call made inside a selected execution opens (and keeps) a session of its
     // own; the boot session serves calls made outside any execution.
@@ -759,7 +774,7 @@ export async function createMcpAgent(options: CreateMcpAgentOptions): Promise<Mc
     const agent = createAgent({
       ...agentOptions,
       workflow: resolvedWorkflow,
-      tools: [...mcpTools, ...extraTools],
+      tools: [...mcpTools, recordArtifactTool, ...extraTools],
     });
 
     return {

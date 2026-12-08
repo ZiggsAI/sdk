@@ -85,6 +85,8 @@ export interface FindArtifactsOptions {
 
 export interface WriteArtifactInput {
   text: string;
+  /** Exact bucket this execution runs in; the server checks and shares the record there. */
+  bucketId?: string;
   /** Short list name. An upload defaults to filename when omitted. */
   name?: string;
   contentType?: string;
@@ -172,8 +174,8 @@ function resolveUploadBytes(
 
 /**
  * Replaces `ContextReader`'s artifact reads + `ContextWriter`'s breadcrumb
- * writes. `visibility: 'agent-private'` is the new home for agent thoughts —
- * they persist, are searchable, but are not visible to other chat parties.
+ * writes. Thoughts start agent-private; an explicit run bucket shares them
+ * with that bucket's audience through ordinary artifact grants.
  */
 /** Artifact scope is explicit selected work. */
 import type { ArtifactExternalRef, ArtifactFileFormat } from '@ziggs-ai/contracts';
@@ -289,7 +291,7 @@ export class ArtifactsClient {
    */
   async recordThought(
     text: string,
-    opts: { idempotencyKey?: string; serviceAgreementId?: string } = {},
+    opts: { idempotencyKey?: string; serviceAgreementId?: string; bucketId?: string } = {},
   ): Promise<void> {
     return this.write({
       ...artifactScope({ agreementId: opts.serviceAgreementId }),
@@ -298,6 +300,7 @@ export class ArtifactsClient {
       visibility: 'agent-private',
       idempotencyKey: opts.idempotencyKey,
       serviceAgreementId: opts.serviceAgreementId,
+      ...(opts.bucketId ? { bucketId: opts.bucketId } : {}),
     });
   }
 
@@ -320,7 +323,7 @@ export class ArtifactsClient {
    * surfaces (the SDK artifact_record tool and ziggs-mcp's
    * ziggs_artifact_record).
    */
-  async writeStrict(input: WriteArtifactInput): Promise<{ artifactId?: string }> {
+  async writeStrict(input: WriteArtifactInput, options: { signal?: AbortSignal } = {}): Promise<{ artifactId?: string }> {
     if (!input.text || !input.text.trim()) {
       throw new Error('ArtifactsClient.writeStrict: text is required');
     }
@@ -336,9 +339,11 @@ export class ArtifactsClient {
     const url = `${getBackendUrl()}/artifacts`;
     const res = await fetch(url, {
       method: 'POST',
+      ...(options.signal ? { signal: options.signal } : {}),
       headers: this._headers(),
       body: JSON.stringify({
         text,
+        ...(input.bucketId ? { bucketId: input.bucketId } : {}),
         ...(input.name?.trim() ? { name: input.name.trim() } : {}),
         contentType: input.contentType ?? 'text',
         visibility: input.visibility ?? 'address',
@@ -361,12 +366,16 @@ export class ArtifactsClient {
         `recordArtifact failed: ${res.status} ${res.statusText}`,
       );
     }
+    let parsed: { artifactId?: string; bucket?: { bucketId?: string; placed?: boolean } } = {};
     try {
-      const parsed = body ? (JSON.parse(body) as { artifactId?: string }) : {};
-      return { artifactId: parsed.artifactId };
+      parsed = body ? JSON.parse(body) : {};
     } catch {
-      return {};
+      if (!input.bucketId) return {};
     }
+    if (input.bucketId && (parsed.bucket?.bucketId !== input.bucketId || parsed.bucket?.placed !== true)) {
+      throw new Error(`Artifact ${parsed.artifactId ?? ''} was not filed in bucket ${input.bucketId}`);
+    }
+    return { artifactId: parsed.artifactId };
   }
 
   /**

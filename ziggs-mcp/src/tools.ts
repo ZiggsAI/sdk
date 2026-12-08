@@ -1,4 +1,5 @@
 import { MESSAGING_CAPABILITIES } from '@ziggs-ai/api-client';
+import { registerActivityTools } from './activityTools.js';
 import { isDirectorySurface } from './directorySurface.js';
 import {
   INBOX_CARD_TOOL_META,
@@ -373,6 +374,7 @@ export function registerZiggsTools(
   creds: Creds,
   cfg: ZiggsMcpConfig,
 ): void {
+  registerActivityTools(server, creds);
   // A refused get answers as open would: the server's one judgement of
   // hidden or unreadable, and for unreadable the request to make. When that
   // judgement cannot be had, the original refusal stands (or, for a get that
@@ -1204,6 +1206,12 @@ registerStrictTool(
         .describe(
           'The request message this task answers. The server checks you can read it and that it was delivered to you. Inside a wake on that message, the wake decides instead.',
         ),
+      bucketId: z
+        .string()
+        .optional()
+        .describe(
+          'A brain (bucket) to make the task in. It goes in at once and everyone there can read it; nobody is asked. Refused, and the task cancelled, when you are not in it or someone there could not be given the task.',
+        ),
       inputArtifactIds: z
         .array(z.string())
         .optional()
@@ -1341,6 +1349,7 @@ registerStrictTool(
       checkBack,
       sources,
       fromMessageId,
+      bucketId,
     }) => {
       try {
         const task = await createTask(
@@ -1352,6 +1361,7 @@ registerStrictTool(
             parentTaskId,
             assigneeId,
             fromMessageId,
+            bucketId,
             inputArtifactIds,
             waitsOn,
             closesBy,

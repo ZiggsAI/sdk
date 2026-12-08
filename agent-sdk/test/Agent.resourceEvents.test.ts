@@ -99,41 +99,31 @@ describe('access decision continuation', () => {
     }
     assert.equal(internals(host).sessions.size, 0);
   });
-  it('does not pin the inbox when the approval agreement is no longer readable', async () => {
+  it('routes an access decision through its exact task without reading an approval card', async () => {
     const host = makeHost();
     const emitted: Record<string, unknown>[] = [];
     const internal = host as unknown as {
       agreementService: { get: (id: string) => Promise<unknown> };
       eventQueue: { enqueue: (event: Record<string, unknown>, lane: string) => Promise<void> };
     };
-    internal.agreementService.get = async () => { throw new Error('Forbidden'); };
+    internal.agreementService.get = async () => { throw new Error('An approval card is not execution authority'); };
     internal.eventQueue.enqueue = async event => { emitted.push(event); };
-    for (const reason of ['approval:approved', 'status:cancelled', 'context_request_rejected']) {
-      await host.handleResourceEvent({ kind: 'agreement', resourceId: 'unreadable', reason });
-    }
-    assert.equal(emitted.length, 3);
-    assert.ok(emitted.every(event => event.agreementId === 'unreadable'));
+    await host.handleResourceEvent({ kind: 'task-state', taskId: 'waiting-task', resourceId: 'waiting-task', reason: 'context_request_fulfilled', executionContext: { contextId: 'resumed-run' } });
+    assert.equal(emitted.length, 1);
+    assert.equal(emitted[0].taskId, 'waiting-task');
+    assert.equal(emitted[0].agreementId, undefined);
   });
-  it('resumes the recorded hire while preserving the permission decision reference', async () => {
-    const host = makeHost();
-    const emitted: Record<string, unknown>[] = [];
-    const internal = host as unknown as {
-      agreementService: { get: (id: string) => Promise<unknown> };
-      eventQueue: { enqueue: (event: Record<string, unknown>, lane: string) => Promise<void> };
-    };
-    internal.agreementService.get = async id => {
-      assert.equal(id, 'permission-request');
-      return { grantRequest: { primitive: 'context', kind: 'access-request', resumeAgreementId: 'standing-hire' } };
-    };
-    internal.eventQueue.enqueue = async event => { emitted.push(event); };
-    for (const reason of ['approval:rejected', 'status:cancelled', 'context_request_rejected', 'context_request_fulfilled']) {
-      await host.handleResourceEvent({ kind: 'agreement', resourceId: 'permission-request', agreementId: 'permission-request', reason });
-    }
-    assert.equal(emitted.length, 2, 'only the authoritative access decision wakes the model');
-    for (const event of emitted) {
-      assert.equal(event.agreementId, 'standing-hire');
-      assert.equal((event.resource as Record<string, unknown>).resourceId, 'permission-request');
-      assert.equal('addressId' in event, false);
-    }
-  });
+});
+
+
+it('routes a task outcome with no agreement through its exact execution', async () => {
+  const host = makeHost();
+  const internal = host as unknown as { sessionResolver: () => null; eventQueue: { enqueue: (event: unknown, lane: string, execution: unknown) => Promise<void> } };
+  internal.sessionResolver = () => null;
+  const queued: unknown[] = [];
+  internal.eventQueue.enqueue = async (...args) => { queued.push(args); };
+  const executionContext = { contextId: 'creator-run', actorId: 'agent-me', principalId: 'owner', agreementId: null, taskId: null, position: 'participant', audienceIds: ['owner'], audienceRevision: 'grant', action: { kind: 'task-outcome', id: 'child' } };
+  await host.handleResourceEvent({ kind: 'task-state', resourceId: 'child', taskId: 'child', reason: 'hand_over_completed', executionContext });
+  assert.equal(queued.length, 1);
+  assert.equal((queued[0] as unknown[])[2], executionContext);
 });

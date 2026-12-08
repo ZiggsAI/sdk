@@ -39,11 +39,16 @@ export function bucketLaneId(execution: LaneExecution | undefined, bucket: LaneB
 }
 
 /** The lane a wake is running on right now, for calls that hold only a session id. */
-const runningLane = new AsyncLocalStorage<{ agentId: string; laneKey: string }>();
+const runningLane = new AsyncLocalStorage<{ agentId: string; laneKey: string; bucket?: LaneBucket }>();
 
 /** Run `work` as the wake of `laneKey`, so a lane named inside it names this one. */
-export function runInLane<T>(agentId: string, laneKey: string, work: () => T): T {
-  return runningLane.run({ agentId, laneKey }, work);
+export function runInLane<T>(agentId: string, laneKey: string, work: () => T, bucket?: LaneBucket): T {
+  return runningLane.run({ agentId, laneKey, ...(bucket ? { bucket: { ...bucket } } : {}) }, work);
+}
+
+/** The exact bucket captured for this wake, never inferred from a session name. */
+export function currentLaneBucket(): LaneBucket | undefined {
+  return runningLane.getStore()?.bucket;
 }
 
 /** The lane of the wake running now, if any. */

@@ -481,8 +481,8 @@ export interface DeliveryWriteKeys {
     sessionId?: string;
     receiverId?: string;
   }): string | undefined;
-  /** Key for a task spawn. Derived from what the spawn writes (agreement, description, assignee, parent), so it is stable regardless of tool-call order within the wake. */
-  taskSpawnKey(fields: { agreementId: string; description: string; assigneeId?: string; parentTaskId?: string }): string | undefined;
+  /** Key for a task spawn. Derived from what the spawn writes (agreement, description, assignee, parent, brain), so it is stable regardless of tool-call order within the wake. */
+  taskSpawnKey(fields: { agreementId: string; description: string; assigneeId?: string; parentTaskId?: string; bucketId?: string }): string | undefined;
   /** Key for an agreement proposal (`agreement_propose`). Derived from what the proposal writes (proposedTo, provider, description, parent), so a crash-replay dedups the row instead of minting a duplicate proposal — and multiple proposals in one wake stay distinct. */
   agreementProposeKey(fields: { proposedTo: string; providerId?: string; description: string; parentAgreementId?: string }): string | undefined;
   /** Key for a sub-agreement (`agreement_subcontract`). Derived from what the subcontract writes (executor, description, parent), so a replay dedups the row. */

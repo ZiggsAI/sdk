@@ -38,6 +38,7 @@ export interface NormalizedEvent {
     /** The message's own flag. Only a request wakes an agent; an fyi never reaches a wake. */
     intent?: MessageIntent;
     operation?: string;
+    reason?: string;
     agreementId?: string;
     taskId?: string;
     /** Agreement row stamp — host skip for agent-formed activation reads this. */
@@ -230,6 +231,7 @@ export function normalizeIncomingEvent({ text, metadata = {} }: NormalizeArgs): 
     ...(entryType ? { entryType } : {}),
     ...(metadata.intent === 'fyi' || metadata.intent === 'request' ? { intent: metadata.intent } : {}),
     ...(metadata.taskId ? { taskId: metadata.taskId } : {}),
+    ...(typeof metadata.reason === 'string' ? { reason: metadata.reason } : {}),
     ...(wakeAgreementId ? { agreementId: wakeAgreementId } : {}),
     ...(formedBy ? { formedBy } : {}),
   };

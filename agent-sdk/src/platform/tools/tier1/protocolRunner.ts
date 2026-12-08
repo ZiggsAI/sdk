@@ -26,6 +26,19 @@ function normalizeState(state: string): string {
   return state;
 }
 
+/**
+ * A task create can come back already cancelled: the server made it and
+ * cancelled it at once (it could not be filed in the brain named), or a repeat
+ * of the same create matched a task cancelled earlier. That task is not given
+ * to anyone, so it is a failure with the server's reason, never a success.
+ */
+function refuseCancelledTask<T>(created: T): T {
+  const task = created as { taskId?: unknown; state?: unknown; errorMessage?: unknown } | null;
+  if (task?.state !== 'cancelled') return created;
+  const reason = typeof task.errorMessage === 'string' && task.errorMessage ? task.errorMessage : 'no reason given';
+  throw new Error(`task_create: the task came back cancelled (${String(task.taskId)}), so nobody was given it: ${reason}`);
+}
+
 interface Services {
   agreementService: AgreementService;
   taskService: TaskService;
@@ -210,16 +223,22 @@ export async function dispatchProtocolOp(
             ? { checkBack: payload.checkBack as CreateTaskCheckBackData }
             : {}),
           ...sourcesOf(payload),
+          // A brain to make the task in: it goes in at once and everyone
+          // there can read it (the server's rule, passed through as given).
+          ...(typeof payload.bucketId === 'string' && payload.bucketId
+            ? { bucketId: payload.bucketId }
+            : {}),
           // Wake-derived idempotency key (delivery law): a crash-replay re-issuing
           // this spawn resolves to the already-created task server-side instead of
           // creating a duplicate. Keyed on what is actually written (the resolved
-          // agreement, not the LLM-cited one), so multiple spawns in one wake stay
-          // distinct.
+          // agreement, not the LLM-cited one, and the brain), so multiple spawns in
+          // one wake stay distinct, and a create in a brain never replays one without.
           idempotencyKey: writeKeys?.taskSpawnKey({
             agreementId: agreementKey,
             description,
             assigneeId: payload.assigneeId,
             parentTaskId: payload.parentTaskId,
+            bucketId: typeof payload.bucketId === 'string' && payload.bucketId ? payload.bucketId : undefined,
           }),
         };
       };
@@ -227,7 +246,7 @@ export async function dispatchProtocolOp(
       // none named, the server decides from the caller's right to give the
       // assignee work: none for a teammate or an agent the owner runs, the
       // one agreement that allows it, or a refusal listing several.
-      if (!payload.agreementId) return taskService.spawnWithoutAgreement(spawnData(''));
+      if (!payload.agreementId) return refuseCancelledTask(await taskService.spawnWithoutAgreement(spawnData('')));
       let spawnAgreementId = payload.agreementId;
       const ags = await agreementsForWork(services, payload.agreementId, cachedAgreements);
       // b2: if the assignee is not a party on the cited agreement,
@@ -282,7 +301,7 @@ export async function dispatchProtocolOp(
           agreementId: spawnAgreementId,
         };
       }
-      return taskService.spawnUnderAgreement(spawnAgreementId, spawnData(spawnAgreementId));
+      return refuseCancelledTask(await taskService.spawnUnderAgreement(spawnAgreementId, spawnData(spawnAgreementId)));
     }
     case 'task-update': {
       // `state` only — legacy `status` alias removed. Fleet prompts

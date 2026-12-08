@@ -87,7 +87,11 @@ export const BUDGET = {
   // with it joins a brain as, and the add is refused with no way on.
   // directory 95,000 -> 96,000: ziggs_reach_search (~955 chars on connect). Without it an assistant
   // looking for a thread, file or task it already saw lists pages and reads them.
-  listChars: { directory: 96_000, compact: 98_700 } as Record<Door, number>,
+  // Exact activity bucket selection on every call plus the external activity
+  // reporter add ~5.4k chars. Per-call routing avoids cross-run session state.
+  // directory 101,300 -> 102,000, compact 104,300 -> 105,000: ziggs_message_request_done (~570 chars).
+  // Without it an inbox-grant stand-in could read canDone but had no tool to clear the person request.
+  listChars: { directory: 102_000, compact: 105_000 } as Record<Door, number>,
 } as const;
 
 export function approxTokens(chars: number): number {

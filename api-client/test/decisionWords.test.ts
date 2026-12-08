@@ -19,8 +19,8 @@ describe('decisionWords', () => {
     assert.equal(out!.outcome, 'rejected');
     assert.equal(
       out!.sentence,
-      'Your access request on agreement agr_req was refused by user_owner at 2026-09-21T10:00:00.000Z. ' +
-        'Report the unresolved dependency where you asked, and ask what to change.',
+      'Your access request for the selected work was refused by user_owner at 2026-09-21T10:00:00.000Z. ' +
+        'Report the unresolved dependency to its original requester, and ask what to change.',
     );
   });
 
@@ -46,17 +46,17 @@ describe('decisionWords', () => {
     assert.equal(out?.outcome, 'fulfilled');
     assert.equal(
       out!.sentence,
-      'Your access request on agreement agr_req was approved by user_owner at 2026-09-21T10:00:00.000Z. ' +
-        'Open the artifact art_1 with ziggs_context_read or ziggs_open; ' +
-        'the grant is bounded, check its expiry on the agreement.',
+      'Your access request for the selected work was approved by user_owner at 2026-09-21T10:00:00.000Z. ' +
+        'Open the artifact art_1 with ziggs_context_read or ziggs_open. ' +
+        'Read the original resource using the approved grant, verify access, and continue the original message or task. Its scope and expiry still limit the grant.',
     );
   });
 
-  it('sends the reader to the agreement when the artifact id is not known', () => {
+  it('resumes the original work when the artifact id is not named', () => {
     const out = decisionWords({ ...row, reason: 'context_request_fulfilled' });
     assert.equal(out?.outcome, 'fulfilled');
-    assert.match(out!.sentence, /Open the agreement with ziggs_open to find the artifact/);
-    assert.match(out!.sentence, /check its expiry on the agreement/);
+    assert.match(out!.sentence, /continue the original message or task/);
+    assert.match(out!.sentence, /scope and expiry/);
     assert.doesNotMatch(out!.sentence, /art_/);
   });
 
@@ -67,7 +67,7 @@ describe('decisionWords', () => {
       scope: { kind: 'artifact', id: 'art_1' },
       surface: 'sdk',
     });
-    assert.match(out!.sentence, /with context_read or open;/);
+    assert.match(out!.sentence, /with context_read or open\./);
     assert.doesNotMatch(out!.sentence, /ziggs_/);
   });
 
@@ -101,7 +101,7 @@ describe('decisionWords', () => {
 
   it('leaves out the actor and instant when the row does not carry them', () => {
     const out = decisionWords({ reason: 'context_request_fulfilled', agreementId: 'agr_x' });
-    assert.match(out!.sentence, /^Your access request on agreement agr_x was approved\. /);
+    assert.match(out!.sentence, /^Your access request for the selected work was approved\. /);
     assert.doesNotMatch(out!.sentence, / by /);
     assert.doesNotMatch(out!.sentence, / at /);
   });
@@ -149,6 +149,6 @@ describe('decisionWords', () => {
       scope: { kind: 'address', id: 'chat_9' },
     });
     assert.doesNotMatch(chat!.sentence, /chat_9/);
-    assert.match(chat!.sentence, /to find the artifact/);
+    assert.match(chat!.sentence, /Read the original resource/);
   });
 });

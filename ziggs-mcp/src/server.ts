@@ -1,4 +1,5 @@
 import { setConnectionExecution } from './strictParams.js';
+import { installActivityRecording } from './activityRecording.js';
 import { installDirectorySurface } from './directorySurface.js';
 import { installConnectionNotices } from './connectionNotices.js';
 import { installWorkspaceRouting } from './workspaceRouting.js';
@@ -47,6 +48,7 @@ export function createZiggsMcpServer(
   if (cfg.directConnection === false) installDirectorySurface(server);
   installConnectionNotices(server, creds, version);
   const routedCreds = installWorkspaceRouting(server, creds);
+  installActivityRecording(server, routedCreds);
   registerZiggsTools(server, routedCreds, cfg.directConnection === false
     ? { ...cfg, debugTools: false } : cfg);
   // Directory clients get every registered operation directly. The compact

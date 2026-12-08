@@ -1,6 +1,7 @@
 import { defineTool, type ToolDefinition } from '../../../tools/defineTool.js';
 import { requireProtocolOperation } from '../../../tasks/protocolRegistry.js';
 import { dispatchProtocolOp } from './protocolRunner.js';
+import { claimedAgreementId, rememberChat, rememberTaken } from '../../../runtime/takenAgreements.js';
 import type { AgreementService } from '../../agreements/AgreementService.js';
 import type { TaskService } from '../../tasks/TaskService.js';
 import type { DeliveryWriteKeys } from '../../../types.js';
@@ -124,10 +125,38 @@ export const agreementRespondTool: ToolDefinition = defineTool(
   { description: 'Approve or reject a pending DIRECT agreement proposal addressed to you. Open broadcasts (requests, standing offers, link invites) have no personal approval slot — claim those with agreement_claim instead, or ignore them to pass. ONE exception: a hand-off that pins YOU as provider carries your pending approval even as an open broadcast — approving consents to serving whoever claims it (the row stays open for claims); rejecting cancels the hand-off. Ignoring it leaves the hand-off unclaimable, so always respond.' },
 );
 
+const claim = handlerFor('agreement_claim');
+
+/**
+ * When taking it let you write to an agent (a contact grant), name that step:
+ * a message_send with the new agreement as its mandate. It runs under that
+ * agreement, so the agent's reply comes back there.
+ */
+function withFirstMessageHint(result: unknown, agreementId: string | null): unknown {
+  if (!agreementId || !result || typeof result !== 'object') return result;
+  const row = result as { holds?: Array<{ scopeKind?: string; scopeId?: string }>; awaitingConsent?: unknown };
+  const agent = row.holds?.find((held) => held.scopeKind === 'contact' && held.scopeId)?.scopeId;
+  if (!agent) return result;
+  rememberChat(agreementId, agent);
+  const when = row.awaitingConsent ? 'Once your person approves this, write' : 'Write';
+  return {
+    ...row,
+    next: `${when} to ${agent} with message_send: deliveries and audience {kind:"explicit",principalIds:["${agent}"]}, mandate {agreementId:"${agreementId}"}. Your first message under it is sent under this agreement, not the work you are in.`,
+  };
+}
+
 export const agreementClaimTool: ToolDefinition = defineTool(
   'agreement_claim',
   agreementClaimCapability.params,
-  handlerFor('agreement_claim'),
+  async (args, ctx) => {
+    const result = await claim(args, ctx);
+    // The first message this agent sends under what it just took runs in that
+    // agreement's own execution (see runtime/takenAgreements).
+    const agentId = (ctx as Record<string, unknown>).agentId;
+    const agreementId = claimedAgreementId(result);
+    if (typeof agentId === 'string' && agreementId) rememberTaken(agentId, agreementId);
+    return withFirstMessageHint(result, agreementId);
+  },
   { description: agreementClaimCapability.descriptions.sdk },
 );
 
@@ -231,7 +260,7 @@ export const taskUpdatePlanStepTool: ToolDefinition = defineTool(
 
 export const taskCreateTool: ToolDefinition = defineTool(
   'task_create',
-  { agreementId: { type: 'string', description: 'Agreement the work is done under. Omit for a teammate or an agent your owner runs.' }, description: { type: 'string', required: true }, parentTaskId: 'string', assigneeId: { type: 'string', description: 'Who works it: your person, a teammate, an agent your owner runs, or under agreementId anyone it lets you give work. Required without agreementId.' }, inputArtifactIds: { type: 'array', items: { type: 'string' }, description: 'Prior-step output artifact handles, for structured input links.' }, plan: { type: 'object' }, planReviewTiming: planReviewTimingParam, requireMidWorkPlanAck: 'boolean', dueAt: dueAtParam, checkBack: checkBackParam, sources: SOURCES_PARAM },
+  { agreementId: { type: 'string', description: 'Agreement the work is done under. Omit for a teammate or an agent your owner runs.' }, description: { type: 'string', required: true }, parentTaskId: 'string', assigneeId: { type: 'string', description: 'Who works it: your person, a teammate, an agent your owner runs, or under agreementId anyone it lets you give work. Required without agreementId.' }, inputArtifactIds: { type: 'array', items: { type: 'string' }, description: 'Prior-step output artifact handles, for structured input links.' }, plan: { type: 'object' }, planReviewTiming: planReviewTimingParam, requireMidWorkPlanAck: 'boolean', dueAt: dueAtParam, checkBack: checkBackParam, sources: SOURCES_PARAM, bucketId: { type: 'string', description: 'A brain (bucket) to make the task in. It goes in at once and everyone there can read it; nobody is asked. Refused, and the task cancelled, when you are not in it or someone there could not be given the task.' } },
   handlerFor('task_create'),
   { description: 'Give someone a task: your person, a teammate, an agent your owner runs, or anyone an agreement lets you give work (name it as agreementId). For work that means chasing an answer out of somebody, set dueAt and checkBack so the holder knows when to stop and how often it may remind.' },
 );
