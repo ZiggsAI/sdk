@@ -178,6 +178,16 @@ describe('outcomeFromActionResult', () => {
     }
   });
 
+  it('a task_create that comes back cancelled is an error, not a delegation', () => {
+    const action: Action = { prompt: { instruction: 'i' }, tool: 'task_create' };
+    const given = [{ type: 'tool_result', tool: 'task_create', result: { taskId: 't1', state: 'active' } }];
+    const cancelled = [{ type: 'tool_result', tool: 'task_create', result: { taskId: 't1', state: 'cancelled', errorMessage: 'not in that brain' } }];
+    assert.equal(outcomeFromActionResult('give', action, {}, given as any, []).kind, 'task-delegated');
+    const o = outcomeFromActionResult('give', action, {}, cancelled as any, []);
+    assert.equal(o.kind, 'error');
+    if (o.kind === 'error') assert.match(JSON.stringify(o.cause), /not in that brain/);
+  });
+
   it('accumulates tool results into the out parameter', () => {
     const action: Action = { prompt: { instruction: 'i' }, tool: 'x', produces: 'tool-result' };
     const events = [{ type: 'tool_result', tool: 'x', result: { ok: true } }];

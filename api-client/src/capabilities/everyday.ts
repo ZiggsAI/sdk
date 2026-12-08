@@ -46,9 +46,11 @@ const noSdkTwin = new Set<string>(EVERYDAY_NO_SDK_TWIN);
  * keeps them in the catalog. The bucket pair organizes work. The app pair is
  * how an agent uses an app shared with it: a person names the app ("use
  * PlayMCP") and expects it used, so the agent must see these without first
- * guessing to search for them. Loaded only for an agent that registers them.
+ * guessing to search for them. `artifact_record` is how an agent makes a file:
+ * asked to save its answer as one, it must see the tool without searching.
+ * Loaded only for an agent that registers them.
  */
-export const EVERYDAY_SDK_ONLY = ['bucket_create', 'bucket_send', 'app_list', 'app_call'] as const;
+export const EVERYDAY_SDK_ONLY = ['bucket_create', 'bucket_send', 'app_list', 'app_call', 'artifact_record'] as const;
 
 /** SDK names of the everyday set: the MCP list's twins in its order, then the hosted-only ones. */
 export const EVERYDAY_SDK_TOOLS: readonly string[] = [

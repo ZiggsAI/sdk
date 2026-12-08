@@ -79,6 +79,9 @@ describe('createDeliveryWriteKeys', () => {
     assert.notEqual(keys.taskSpawnKey(spawn), keys.taskSpawnKey({ ...spawn, assigneeId: 'agent-3' }));
     assert.notEqual(keys.taskSpawnKey(spawn), keys.taskSpawnKey({ ...spawn, agreementId: 'agr-2' }));
     assert.notEqual(keys.taskSpawnKey(spawn), keys.taskSpawnKey({ ...spawn, parentTaskId: 'task-9' }));
+    // A create in a brain and the same create without one are different writes.
+    assert.notEqual(keys.taskSpawnKey(spawn), keys.taskSpawnKey({ ...spawn, bucketId: 'bkt_1' }));
+    assert.notEqual(keys.taskSpawnKey({ ...spawn, bucketId: 'bkt_1' }), keys.taskSpawnKey({ ...spawn, bucketId: 'bkt_2' }));
     assert.ok(keys.taskSpawnKey(spawn)!.length <= 128);
   });
 

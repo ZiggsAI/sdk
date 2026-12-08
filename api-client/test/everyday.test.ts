@@ -33,6 +33,7 @@ describe('everyday tool set (ZIG-1418)', () => {
       'bucket_send',
       'app_list',
       'app_call',
+      'artifact_record',
     ]);
     for (const name of EVERYDAY_NO_SDK_TWIN) {
       assert.ok(EVERYDAY_MCP_TOOLS.includes(name));

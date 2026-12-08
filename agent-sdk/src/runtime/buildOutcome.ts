@@ -353,7 +353,8 @@ function isStateChangingProtocolEvent(ev: EmittedEvent): boolean {
   if (op === 'task-update') {
     return state === 'completed' || state === 'failed' || state === 'cancelled';
   }
-  if (op === 'task-spawn') return !!task?.taskId;
+  // A task that comes back cancelled was never given to anyone.
+  if (op === 'task-spawn') return !!task?.taskId && state !== 'cancelled';
   return false;
 }
 
@@ -395,6 +396,9 @@ function inferKindFromProtocolOp(op: string | undefined, result: unknown): Outco
     return 'proposal-made';
   }
   if (op === 'task-spawn') {
+    // A task the server returns already cancelled is a failed create, not a
+    // delegation (the runner refuses it; this keeps any other route honest).
+    if ((task?.state || r.state) === 'cancelled') return 'error';
     // A task was just spawned under an active agreement. From the spawner's
     // side this is a delegation; the executor sees `task-assigned` via the
     // task_result event channel.
