@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Breaking: `open` and `access_explain` take `ref` only. `artifactId`, `taskId` and `agreementId` are gone from their parameters and from `ContextOpenBody`; pass the id as `ref`.
+- Breaking: task and agreement write results carry `success` only. The `ok` alias is gone from `TaskWriteConfirm` and `WriteSuccess`.
+
 ## 0.42.36
 
 - `Task` carries `openedFromMessageId`, shown to whoever opened the task. The task-ended sentence on MCP says to reply to that message.

@@ -137,11 +137,11 @@ export class AgreementService {
     return createLink(body, this.creds);
   }
 
-  revoke(agreementId: string): Promise<{ ok: boolean; agreement: Agreement }> {
+  revoke(agreementId: string): Promise<{ success: boolean; agreement: Agreement }> {
     return revokeAgreement(agreementId, this.creds);
   }
 
-  fulfill(agreementId: string): Promise<{ ok: boolean; agreement: Agreement }> {
+  fulfill(agreementId: string): Promise<{ success: boolean; agreement: Agreement }> {
     return fulfillAgreement(agreementId, this.creds);
   }
 

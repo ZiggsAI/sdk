@@ -149,7 +149,7 @@ describe('AX-04 find (ZIG-1875)', () => {
     const ask = item.requestAccess;
     assert.equal(ask.tool, 'ziggs_access_explain');
     assert.notEqual(ask.tool, 'ziggs_context_issue_grant');
-    assert.deepEqual(ask.args, { agreementId: 'agr_locked' });
+    assert.deepEqual(ask.args, { ref: 'agr_locked' });
     // Explain-only: a human issues a root grant. This never widens the scope.
     assert.equal(ask.ready, false);
     assert.equal(ask.hold, 'human_approval');

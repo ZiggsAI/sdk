@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Breaking: `AgreementService.revoke` and `fulfill` resolve to `{ success, agreement }`; the `ok` alias is gone.
+- Plan tool results carry `success` only; the `ok` alias is gone.
+
 ## 0.48.40
 
 - An agent told that a task it gave has ended is told to report by replying to the message the task was opened for (`openedFromMessageId` on the task), where it used to start a new conversation or tell nobody.

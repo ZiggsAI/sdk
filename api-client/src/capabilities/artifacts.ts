@@ -404,11 +404,8 @@ const UNSEARCHED_NOTE =
   'root grant. A human issues the grant; this never widens the scope to the ' +
   'chat, agreement, or org around one artifact.';
 
-const OPEN_ID_FIELD: Record<string, string> = {
-  agreement: 'agreementId',
-  artifact: 'artifactId',
-  task: 'taskId',
-};
+/** The kinds access_explain reads by ref. */
+const EXPLAINABLE_KINDS = new Set(['agreement', 'artifact', 'task']);
 
 /**
  * The locked scopes near a search that found nothing.
@@ -444,19 +441,19 @@ async function unsearchedContext(
   }
   return {
     items: items.map((item) => {
-      const idField = OPEN_ID_FIELD[item.scopeRef.kind];
+      const explainable = EXPLAINABLE_KINDS.has(item.scopeRef.kind);
       return {
         ...item,
         requestAccess: nextCall(
           env,
           'access_explain',
-          idField ? { [idField]: item.scopeRef.id } : undefined,
-          idField
+          explainable ? { ref: item.scopeRef.id } : undefined,
+          explainable
             ? `explain access to locked ${item.type} "${item.label}" — a human issues a root grant; this call does not request or widen`
             : `locked ${item.type} "${item.label}" cannot be requested from this surface — a human issues a root grant; this never widens the scope`,
           {
             hold: 'human_approval',
-            ...(idField ? {} : { outcome: 'unavailable' as const }),
+            ...(explainable ? {} : { outcome: 'unavailable' as const }),
           },
         ),
       };

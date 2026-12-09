@@ -86,7 +86,7 @@ export async function loadPageCard(ref: string, creds: Creds) {
     throw Object.assign(new Error('That message does not carry a page.'), { code: 'NOT_A_PAGE' });
   }
   const [opened, who] = await Promise.all([
-    open.open({ artifactId: message.page.id, html: true }),
+    open.open({ ref: message.page.id, html: true }),
     callers.getCallers(),
   ]);
   const html = htmlOf(opened);

@@ -591,7 +591,7 @@ describe('AgreementClient — CRUD', () => {
   // The link rail. This used to be `createAgreement` against POST /agreements,
   // which also created work agreements inline and skipped the proposal path's
   // term normalisation and consent gates. Work goes through proposeAgreement.
-  it('createLink accepts the canonical success field without the compatibility alias', async () => {
+  it('createLink reads success', async () => {
     const { baseUrl, close } = await startServer(async (_req, res) => {
       res.writeHead(201, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ success: true, status: 'sent', agreementId: 'agr_link', shareUrl: null }));
@@ -599,7 +599,7 @@ describe('AgreementClient — CRUD', () => {
     try {
       const { createLink } = await loadAgreementClient(baseUrl);
       assert.deepEqual(await createLink({ to: 'ag-1' }, CREDS), {
-        success: true, ok: true, status: 'sent', agreementId: 'agr_link', shareUrl: null,
+        success: true, status: 'sent', agreementId: 'agr_link', shareUrl: null,
       });
     } finally { await close(); }
   });
@@ -618,14 +618,13 @@ describe('AgreementClient — CRUD', () => {
       assert.equal(j['to'], 'ag-1');
       res.writeHead(201, { 'content-type': 'application/json' });
       res.end(
-        JSON.stringify({ ok: true, status: 'sent', agreementId: 'agr_link', shareUrl: null }),
+        JSON.stringify({ success: true, status: 'sent', agreementId: 'agr_link', shareUrl: null }),
       );
     });
     try {
       const { createLink } = await loadAgreementClient(baseUrl);
       assert.deepEqual(await createLink({ to: 'ag-1' }, CREDS), {
         success: true,
-        ok: true,
         status: 'sent',
         agreementId: 'agr_link',
         shareUrl: null,
@@ -640,7 +639,7 @@ describe('AgreementClient — CRUD', () => {
     // invent one from an absent field.
     const { baseUrl, close } = await startServer(async (_req, res) => {
       res.writeHead(201, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, status: 'sent', agreementId: null, shareUrl: null }));
+      res.end(JSON.stringify({ success: true, status: 'sent', agreementId: null, shareUrl: null }));
     });
     try {
       const { createLink } = await loadAgreementClient(baseUrl);
@@ -657,7 +656,7 @@ describe('AgreementClient — CRUD', () => {
       res.writeHead(201, { 'content-type': 'application/json' });
       res.end(
         JSON.stringify({
-          ok: true,
+          success: true,
           status: 'sent',
           agreementId: 'a4',
           shareUrl: 'https://app.test/connect/a4',
@@ -705,7 +704,7 @@ describe('AgreementClient — CRUD', () => {
       assert.equal(req.method, 'DELETE');
       assert.equal(req.url, '/agreements/a5');
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, agreement: { agreementId: 'a5', status: 'cancelled' } }));
+      res.end(JSON.stringify({ success: true, agreement: { agreementId: 'a5', status: 'cancelled' } }));
     });
     try {
       const { revokeAgreement } = await loadAgreementClient(baseUrl);

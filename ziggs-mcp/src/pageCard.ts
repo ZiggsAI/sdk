@@ -156,7 +156,7 @@ export const PAGE_CARD_HTML = `<!doctype html>
       if (filters.id) return callTool("ziggs_agreement_get", { agreementId: filters.id });
       return callTool("ziggs_agreement_list", {});
     }
-    if (kind === "artifact" && filters.id) return callTool("ziggs_open", { artifactId: filters.id, html: true });
+    if (kind === "artifact" && filters.id) return callTool("ziggs_open", { ref: filters.id, html: true });
     if (kind === "person") return callTool("ziggs_people", filters.q ? { q: filters.q } : {});
     if (kind === "agent") return callTool("ziggs_agent_search", filters.q ? { q: filters.q } : {});
     if (kind === "bucket") return callTool("ziggs_bucket_list", {});

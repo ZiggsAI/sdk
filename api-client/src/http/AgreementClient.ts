@@ -823,13 +823,10 @@ export interface CreateLinkBody {
 
 export interface WriteSuccess {
   success: boolean;
-  /** @deprecated Use success. */
-  ok: boolean;
 }
 
 function writeSuccess(data: Record<string, unknown>): WriteSuccess {
-  const success = data['success'] === true || (data['success'] === undefined && data['ok'] === true);
-  return { success, ok: success };
+  return { success: data['success'] === true };
 }
 
 /**
@@ -923,7 +920,7 @@ export async function revokeAgreement(
   if (!data?.['agreement']) {
     throw new Error('Invalid response: expected { success, agreement } from DELETE /agreements/:id');
   }
-  const envelope = data as unknown as { ok: boolean; agreement: Agreement };
+  const envelope = data as unknown as { agreement: Agreement };
   return { ...envelope, ...writeSuccess(data), agreement: shapeAgreement(envelope.agreement) };
 }
 
@@ -950,7 +947,7 @@ export async function fulfillAgreement(
   if (!data?.['agreement']) {
     throw new Error('Invalid response: expected { success, agreement } from POST /agreements/:id/fulfill');
   }
-  const envelope = data as unknown as { ok: boolean; agreement: Agreement };
+  const envelope = data as unknown as { agreement: Agreement };
   return { ...envelope, ...writeSuccess(data), agreement: shapeAgreement(envelope.agreement) };
 }
 
@@ -1043,7 +1040,6 @@ export async function claimAgreement(
   // and a request (you do the work) reads the same shape as a standing offer (you
   // pay for it) unless you know which slot you landed in.
   const envelope = data as unknown as {
-    ok: boolean;
     agreement: Agreement;
     kind?: ClaimedKind;
     holds?: HeldGrant[];

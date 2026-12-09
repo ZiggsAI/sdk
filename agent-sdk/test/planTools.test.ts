@@ -6,7 +6,7 @@ import { PLAN_TOOLS, taskReplacePlanTool } from '../src/index.js';
 import { ToolManager } from '../src/tools/ToolManager.js';
 
 const CTX = { operatorKey: 'op_test', agentId: 'sales_inventory', addressId: 'chat_hire' };
-const CONFIRM = { ok: true, taskId: 'tsk_1', state: 'in_progress', stepCount: 2 };
+const CONFIRM = { success: true, taskId: 'tsk_1', state: 'in_progress', stepCount: 2 };
 
 test('the public SDK exports a callable task plan replacement tool', async () => {
   assert.deepEqual(PLAN_TOOLS, [taskReplacePlanTool]);
@@ -32,7 +32,7 @@ test('plan replacement persists approval ids and completed progress with the hos
   const manager = new ToolManager();
   manager.registerAll(PLAN_TOOLS);
   const result = await manager.executeTool('task_replace_plan', { taskId: 'tsk_1', steps }, CTX);
-  assert.deepEqual(result, { ...CONFIRM, success: true });
+  assert.deepEqual(result, CONFIRM);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, 'https://api.example.test/tasks/tsk_1/plan');
   assert.equal(calls[0].init.method, 'PATCH');

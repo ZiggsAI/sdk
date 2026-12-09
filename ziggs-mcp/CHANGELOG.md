@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `ziggs_open` and `ziggs_access_explain` take `ref` only; `artifactId`, `taskId` and `agreementId` are gone. `ziggs_page_show` and a page's `ziggs.open` read the page by `ref`.
+- Task write tool results carry `success` only; the `ok` alias is gone.
+
 ## 0.43.45
 
 ## 0.43.44
