@@ -427,6 +427,7 @@ it('names the created task and result read on a creator outcome', () => {
   for (const state of ['approved', 'completed']) {
     const p = buildClaudeEventPrompt({ type: 'resource_changed', resource: { kind: 'task-state', resourceId: 'given-task', reason: `hand_over_${state}` } }, '');
     assert.match(p, /given-task/);
+    assert.match(p, /openedFromMessageId, someone asked you for it there: tell them how it ended by replying to that message/);
     assert.match(p, /task_get/);
     assert.doesNotMatch(p, /spawn the first task/);
   }
