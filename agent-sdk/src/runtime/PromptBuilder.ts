@@ -204,11 +204,11 @@ ${this._renderDecisionSchemaFromActions(actions, senderMeta, ctxObj, omitMessage
     return lines.join('\n');
   }
 
-  /** The brain this wake runs in, so the model knows where a file it records goes. */
+  /** The brain this wake runs in, and how the model puts a file in it. */
   _renderBrain(raw: unknown): string {
     const brain = (raw as BucketContents | undefined)?.bucket;
     if (!brain?.bucketId) return '';
-    return `<brain>You are working in the brain "${brain.name}" (${brain.bucketId}). Files you record with artifact_record go there.</brain>`;
+    return `<brain>You are working in the brain "${brain.name}" (${brain.bucketId}). To put a text artifact in it for everyone here, pass bucketId "${brain.bucketId}" to artifact_record. Without bucketId the artifact is only for whoever you are working for, until you attach it to a message here.</brain>`;
   }
 
   _renderMachineContext(stateId: string, ctx: Ctx): string {

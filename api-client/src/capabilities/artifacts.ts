@@ -231,6 +231,11 @@ export const recordArtifactCapability: CapabilityDefinition = {
       description:
         'Optional agreement scope — for a hire deliverable, prefer this. This names work, not a discussion.',
     },
+    bucketId: {
+      type: 'string',
+      description:
+        "The run's brain to file this text in.",
+    },
     taskId: {
       type: 'string',
       description:
@@ -279,7 +284,16 @@ export const recordArtifactCapability: CapabilityDefinition = {
     if (text != null && contentBase64 != null) {
       throw new Error('Pass text or contentBase64, not both');
     }
+    const bucketId =
+      typeof args['bucketId'] === 'string' && args['bucketId'].trim()
+        ? args['bucketId'].trim()
+        : undefined;
     if (contentBase64 != null) {
+      if (bucketId) {
+        throw new Error(
+          'bucketId is for a text artifact. Record the file without it, then attach it to a message in the brain.',
+        );
+      }
       return recordFileArtifact(args, env, visibility);
     }
     if (text == null) {
@@ -300,6 +314,7 @@ export const recordArtifactCapability: CapabilityDefinition = {
       serviceAgreementId: (args['serviceAgreementId'] as string | undefined) ?? (!taskId && !agreementId ? env.serviceAgreementId : undefined),
       contentType,
       idempotencyKey: args['idempotencyKey'] as string | undefined,
+      ...(bucketId ? { bucketId } : {}),
       ...(externalRef ? { externalRef } : {}),
       ...sourcesArg(args),
     });
@@ -309,6 +324,7 @@ export const recordArtifactCapability: CapabilityDefinition = {
       visibility,
       agreementId,
       taskId,
+      ...(bucketId ? { bucketId } : {}),
       reportingHint: reportingHint(env, contentType, taskId),
     };
   },
