@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `artifact_record` (`ziggs_artifact_record` on MCP) takes `bucketId`: a text artifact is put in the brain the run works in and shared with everyone there, and the call fails if the server did not file it there. A file upload refuses `bucketId` and says to attach the file to a message instead.
+
 ## 0.42.35
 
 ## 0.42.34

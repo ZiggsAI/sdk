@@ -1,6 +1,8 @@
 import { describe, it, mock, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { ArtifactsClient } from '../src/http/ArtifactsClient.js';
+import { recordArtifactCapability } from '../src/capabilities/artifacts.js';
+import type { CapabilityEnv } from '../src/capabilities/types.js';
 
 function mockFetch(
   responder: (url: string, init?: RequestInit) => Response | Promise<Response>,
@@ -236,5 +238,72 @@ describe('ArtifactsClient.attach (ZIG-1070)', () => {
     assert.equal(calls[0]?.method, 'POST');
     assert.match(calls[0]?.url ?? '', /\/agreements\/agr_1\/artifacts$/);
     assert.deepEqual(calls[0]?.body, { artifactId: 'art_1' });
+  });
+});
+
+describe('artifact_record names the brain it puts a text artifact in', () => {
+  afterEach(() => {
+    mock.restoreAll();
+  });
+  const env: CapabilityEnv = {
+    surface: 'sdk',
+    creds: { operatorKey: 'op', agentId: 'agent-a' },
+  };
+
+  it('sends bucketId and answers with it once the server says it was filed there', async () => {
+    const calls = mockFetch(
+      () =>
+        new Response(
+          JSON.stringify({ artifactId: 'art_1', bucket: { bucketId: 'bkt_1', placed: true } }),
+          { status: 201 },
+        ),
+    );
+    const out = (await recordArtifactCapability.handler(
+      { text: 'A poem', name: 'Poem', visibility: 'address', bucketId: ' bkt_1 ' },
+      env,
+    )) as Record<string, unknown>;
+    assert.equal((calls[0]?.body as Record<string, unknown>)['bucketId'], 'bkt_1');
+    assert.equal(out['bucketId'], 'bkt_1');
+  });
+
+  it('fails when the server did not file it in that brain', async () => {
+    mockFetch(
+      () =>
+        new Response(
+          JSON.stringify({ artifactId: 'art_1', bucket: { bucketId: 'bkt_1', placed: false } }),
+          { status: 201 },
+        ),
+    );
+    await assert.rejects(
+      recordArtifactCapability.handler(
+        { text: 'A poem', visibility: 'address', bucketId: 'bkt_1' },
+        env,
+      ) as Promise<unknown>,
+      /was not filed in bucket bkt_1/,
+    );
+  });
+
+  it('sends no bucketId when none is named', async () => {
+    const calls = mockFetch(
+      () => new Response(JSON.stringify({ artifactId: 'art_2' }), { status: 201 }),
+    );
+    await recordArtifactCapability.handler({ text: 'A note', visibility: 'address' }, env);
+    assert.equal('bucketId' in (calls[0]?.body as Record<string, unknown>), false);
+  });
+
+  it('refuses bucketId on a file and says what to do', async () => {
+    await assert.rejects(
+      recordArtifactCapability.handler(
+        {
+          contentBase64: 'aGk=',
+          filename: 'a.txt',
+          mime: 'text/plain',
+          visibility: 'address',
+          bucketId: 'bkt_1',
+        },
+        env,
+      ) as Promise<unknown>,
+      /attach it to a message in the brain/,
+    );
   });
 });

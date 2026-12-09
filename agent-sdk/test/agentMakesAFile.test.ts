@@ -81,9 +81,10 @@ describe('a step-by-step agent knows the brain it works in', () => {
     ctx,
   });
 
-  it('names the brain and says recorded files go there', () => {
+  it('names the brain and says how to put an artifact in it', () => {
     const prompt = build({ bucket: { bucket: { bucketId: 'bkt_launch', name: 'Launch plan', audience: ['user-1'] }, threads: [], artifacts: [] } });
-    assert.match(prompt, /You are working in the brain "Launch plan" \(bkt_launch\)\. Files you record with artifact_record go there\./);
+    assert.match(prompt, /You are working in the brain "Launch plan" \(bkt_launch\)\. To put a text artifact in it for everyone here, pass bucketId "bkt_launch" to artifact_record\./);
+    assert.match(prompt, /Without bucketId the artifact is only for whoever you are working for/);
   });
 
   it('says nothing about a brain when the wake is not in one', () => {
