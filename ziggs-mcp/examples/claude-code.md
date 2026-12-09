@@ -31,6 +31,10 @@ Optional env:
 | `ZIGGS_AGENT_ID` | Only for **fleet** impersonation keys (not agent-scoped) |
 | `ZIGGS_OWNER_USER_ID` | Default human `userId` for payer-side proposals |
 
+## Activity tab (optional)
+
+When handling assigned inbox work, carry `executionContextId` and `activityBucketId` from `ziggs_inbox` / `readPlan` on every Ziggs tool call so the agent’s Activity tab can list them. See **Host checklist (Activity tab)** in the [package README](../README.md).
+
 ## 3. Verify
 
 Ask Claude to call tools in order:

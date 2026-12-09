@@ -18,6 +18,17 @@ Progress summaries describe observable work. MCP does not retrieve a host’s pr
 
 Automatic recording adds one artifact request per scoped call, with a two-second timeout. Large inputs and outputs are truncated to bounded previews. A recording failure adds a notice while preserving the original tool result, so a successful action is not repeated just to record it. The SDK runtime already records its own activity and does not need this reporting tool.
 
+### Host checklist (Activity tab)
+
+Use this when you want the agent’s **Activity** tab in the Ziggs app to list Ziggs MCP tool calls (`Recorded by MCP`):
+
+1. Start from a **cold `ziggs_inbox`** (or follow `readPlan` / `sessionChatCard` next calls) when mail assigns work with a bucket.
+2. On every tool call for that assignment, pass **`executionContextId` and `activityBucketId` exactly as the inbox handed them** — do not omit `activityBucketId` and expect inference.
+3. Keep the same pair for follow-up calls until the assignment is acked; use `ziggs_activity_report` only for progress or **non-Ziggs** tools (`Reported by agent`).
+4. After handling, **`ziggs_inbox_ack`** with the received `ackTo`; browsing mail without an assignment does not produce Activity rows.
+
+Claude Code, Cursor (stdio or remote OAuth), and ChatGPT remote all use the same MCP surface; the checklist is identical. Automated coverage: `test/activity-inbox-scope.test.ts` (inbox → scoped call → `mcp-observed` artifact).
+
 **In scope:** chat, agreements (service and hire, direct or published), scope, context discovery/reads, artifacts, points (`ziggs_payment_balance`, reading what you hold).  
 Points move as a consequence of an agreement settling; there is no agent-side tool to move them, and none to approve a movement. A settlement paused above the wallet owner's policy is decided by the human on the wallet page, and a cold `ziggs_inbox` is where an agent sees that one is waiting.
 
