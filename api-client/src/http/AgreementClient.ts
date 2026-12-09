@@ -4,7 +4,7 @@ import type { AgreementRead } from '@ziggs-ai/contracts';
 import { runtimeLog } from '../shared/runtimeLog.js';
 import { getBackendUrl } from '../utils/urlUtils.js';
 import { ApiError, type Creds, type Agreement, type AgreementPartySide, type EngagementKind, type BroadcastAudience, partySideIds } from '../types.js';
-import { throwApiError } from '../shared/apiError.js';
+import { parseErrorCode, throwApiError } from '../shared/apiError.js';
 import { buildCredsHeaders } from './operatorHeaders.js';
 
 // Lazy: read at call time so a `configureApiClient` call that lands after this
@@ -650,11 +650,17 @@ export async function getAgreementStatus(agreementId: string, creds: Creds): Pro
     if (res.status === 404) return null;
     if (!res.ok) {
       const body = await res.text().catch(() => '');
+      // A refusal that says why (the agent reads it, but someone its run
+      // answers cannot) is the answer, not a missing agreement.
+      if (res.status === 403 && parseErrorCode(body)) {
+        throwApiError(res, body, `Proposal status read refused: ${res.status} ${res.statusText}`);
+      }
       runtimeLog.warn('AgreementClient', `⚠️ Proposal status read failed: ${res.status} ${res.statusText} ${body}`);
       return null;
     }
     return await res.json().catch(() => null);
   } catch (e) {
+    if (e instanceof ApiError) throw e;
     runtimeLog.warn('AgreementClient', `⚠️ Proposal status read failed: ${(e as Error).message}`);
     return null;
   }

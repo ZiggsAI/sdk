@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `access_request` takes `holders` for a message, a task or an agreement as well as an artifact, so an agent can ask an owner to share one with readers its run answers who cannot read it.
+- A proposal status read (`agreement_get`) that the server refuses with a reason now fails with that reason, where it used to come back as no result.
+- `task_list` passes on `withheld`: how many tasks the caller can read that the run may not list.
+
 - `artifact_record` (`ziggs_artifact_record` on MCP) takes `bucketId`: a text artifact is put in the brain the run works in and shared with everyone there, and the call fails if the server did not file it there. A file upload refuses `bucketId` and says to attach the file to a message instead.
 
 ## 0.42.35

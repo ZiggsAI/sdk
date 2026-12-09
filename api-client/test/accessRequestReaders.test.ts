@@ -79,14 +79,43 @@ describe('access_request for named readers', () => {
     assert.match(out.note, /Nothing was asked/);
   });
 
-  it('refuses readers outside one artifact to read, before any call', async () => {
+  it('asks an owner to share an agreement with readers the run answers', async () => {
+    let sent: Record<string, unknown> = {};
+    mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body));
+      return new Response(
+        JSON.stringify({ status: 'pending_approval', agreementId: 'agr_2', accessGranted: false }),
+        { status: 201 },
+      );
+    });
+    await accessRequestCapability.handler(
+      {
+        ...ask,
+        scopeKind: 'agreement',
+        scopeId: 'deal_1',
+        holders: [{ kind: 'user', id: 'teammate' }],
+      },
+      env,
+    );
+    assert.equal(sent['scopeKind'], 'agreement');
+    assert.deepEqual(sent['holders'], [{ kind: 'user', id: 'teammate' }]);
+  });
+
+  it('refuses readers on a kind that takes none, or not to read, before any call', async () => {
     const fetched = mock.method(globalThis, 'fetch', async () => new Response('{}'));
     await assert.rejects(
       accessRequestCapability.handler(
-        { ...ask, scopeKind: 'agreement', holders: [{ kind: 'agent', id: 'a' }] },
+        { ...ask, scopeKind: 'thread', holders: [{ kind: 'agent', id: 'a' }] },
         env,
       ),
-      /one artifact/,
+      /one artifact, message, task or agreement/,
+    );
+    await assert.rejects(
+      accessRequestCapability.handler(
+        { ...ask, scopeKind: 'agreement', permission: 'work', holders: [{ kind: 'agent', id: 'a' }] },
+        env,
+      ),
+      /to read/,
     );
     await assert.rejects(
       accessRequestCapability.handler(
