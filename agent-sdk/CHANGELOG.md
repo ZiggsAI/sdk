@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An agent told that a task it gave has ended is told to report by replying to the message the task was opened for (`openedFromMessageId` on the task), where it used to start a new conversation or tell nobody.
+
 ## 0.48.39
 
 ## 0.48.38

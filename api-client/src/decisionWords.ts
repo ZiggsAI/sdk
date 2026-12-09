@@ -81,7 +81,7 @@ export function decisionWords(input: DecisionWordsInput): DecisionWords | null {
   const reason = typeof input.reason === 'string' ? input.reason : '';
   if (!reason) return null;
 
-  const tool = (key: 'open' | 'context_read' | 'app_list'): string =>
+  const tool = (key: 'open' | 'context_read' | 'app_list' | 'message_send'): string =>
     input.surface === 'sdk' ? key : `ziggs_${key}`;
   const on = input.agreementId
     ? `agreement ${input.agreementId}`
@@ -98,7 +98,8 @@ export function decisionWords(input: DecisionWordsInput): DecisionWords | null {
     return {
       outcome: state === 'approved' ? 'approved' : state === 'completed' ? 'fulfilled' : 'rejected',
       sentence: `The task you requested, ${input.work.id}, is ${state}${by}${at}. ` +
-        `Read the task with ${tool('open')} to see its current state and result, then continue your own work.`,
+        `Read the task with ${tool('open')} to see its current state and result, then continue your own work. ` +
+        `When it shows openedFromMessageId, tell whoever asked by replying to that message with ${tool('message_send')}.`,
     };
   }
   if (reason === 'context_request_rejected') return {

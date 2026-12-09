@@ -480,7 +480,9 @@ function renderEventLines(event: RawEvent | undefined, lines: string[], now: Dat
       const taskId = typeof resource.resourceId === 'string' ? resource.resourceId : '';
       lines.push(`Work signal: the task you requested, ${taskId}, is ${reason.slice('hand_over_'.length)}. ` +
         `Read it with task_get taskId "${taskId}" to see its current state and result, then continue your own work. ` +
-        'The creator grant authorizes this read; the task remains assigned to its worker.');
+        'The creator grant authorizes this read; the task remains assigned to its worker. ' +
+        'When the task shows openedFromMessageId, someone asked you for it there: tell them how it ended by replying to that message ' +
+        '(message_send with relationships.replyToMessageId set to it), not in a new conversation.');
     }
     // An approval slot answered on an agreement (`approval:approved` /
     // `approval:rejected`). Left unnamed, this wake read to the model as "a

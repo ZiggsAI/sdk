@@ -95,6 +95,8 @@ export interface PlanStep {
 
 export interface Task {
   executorIsYou?: boolean;
+  /** The request message this task was opened for, shown to whoever opened it. Reply to it to report how the task ended. */
+  openedFromMessageId?: string;
   control?: import('./http/TaskClient.js').TaskControl | null;
   taskId: string;
   description: string;
