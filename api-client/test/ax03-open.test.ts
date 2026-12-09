@@ -63,7 +63,7 @@ describe('AX-03 open (ZIG-1874)', () => {
     assert.equal(result.outcome, 'pending');
   });
 
-  it('POSTs /context/open with an ordinary artifactId — no via, type, or grant id', async () => {
+  it('POSTs /context/open with a ref — no via, type, or grant id', async () => {
     let calledUrl = '';
     let calledInit: RequestInit | undefined;
     mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
@@ -91,22 +91,22 @@ describe('AX-03 open (ZIG-1874)', () => {
     });
 
     const client = new ContextOpenClient('op', 'agent-1', 'http://test');
-    const out = await client.open({ artifactId: 'art_1' });
+    const out = await client.open({ ref: 'art_1' });
     assert.match(calledUrl, /\/context\/open$/);
     assert.equal(calledInit?.method, 'POST');
     const body = JSON.parse(String(calledInit?.body));
-    assert.deepEqual(body, { artifactId: 'art_1' });
+    assert.deepEqual(body, { ref: 'art_1' });
     assert.equal('via' in body, false);
     assert.equal('type' in body, false);
     assert.equal('contextGrantId' in body, false);
     assert.equal(out.outcome, 'ok');
   });
 
-  it('refuses a client call that reconstructs more than one id', async () => {
+  it('refuses a client call without a ref', async () => {
     const client = new ContextOpenClient('op', 'agent-1', 'http://test');
     await assert.rejects(
-      () => client.open({ artifactId: 'art_1', taskId: 'task_1' }),
-      /exactly one/,
+      () => client.open({ artifactId: 'art_1' } as never),
+      /Pass ref/,
     );
   });
 
@@ -194,8 +194,8 @@ describe('AX-03 open (ZIG-1874)', () => {
   });
 
   it('nextCall binds open to POST /context/open on both surfaces', () => {
-    const mcp = nextCall(env('mcp'), 'open', { artifactId: 'art_1' }, 'open it');
-    const sdk = nextCall(env('sdk'), 'open', { artifactId: 'art_1' }, 'open it');
+    const mcp = nextCall(env('mcp'), 'open', { ref: 'art_1' }, 'open it');
+    const sdk = nextCall(env('sdk'), 'open', { ref: 'art_1' }, 'open it');
     assert.equal(mcp.tool, 'ziggs_open');
     assert.equal(sdk.tool, 'open');
     assert.deepEqual(mcp.http, { method: 'POST', path: '/context/open' });
@@ -212,7 +212,7 @@ describe('resource action projection', () => {
         ref: { kind: 'agreement', id: 'room' }, workContext: { laneId: 'work-lane' },
         access: { summary: 'Read available.' },
         actions: [
-          { action: 'read', state: 'available', tool: 'open', args: { agreementId: 'work' } },
+          { action: 'read', state: 'available', tool: 'open', args: { ref: 'work' } },
           { action: 'reply', state: 'needs_decision', scope: { kind: 'agreement', id: 'room', agreementId: 'work' },
             recovery: { tool: 'access_request', args: { scopeKind: 'agreement', scopeId: 'room', permission: 'work' }, required: ['reason'] } },
         ],
@@ -232,8 +232,8 @@ describe('resource action projection', () => {
 });
 
 describe('ZIG-2113 — which input opens an agreement, and which filters a chat', () => {
-  it('open accepts ref and cached typed references, and leaves filtering to context_read', () => {
-    assert.ok(openCapability.params?.['agreementId']);
+  it('open takes ref alone, and leaves filtering to context_read', () => {
+    for (const old of ['agreementId', 'artifactId', 'taskId']) assert.equal(openCapability.params?.[old], undefined);
     assert.equal(openCapability.params?.['addressId'], undefined);
     assert.match(String(openCapability.params?.['ref']?.description), /T7K2QXD/);
     // It says where the filter lives instead.

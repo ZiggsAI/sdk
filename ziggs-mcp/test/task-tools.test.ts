@@ -251,7 +251,7 @@ describe('ziggs_task_update_steps (ZIG-1443 named-step progress)', () => {
       capturedBody = JSON.parse(String(init.body ?? '{}'));
       return new Response(
         JSON.stringify({
-          ok: true,
+          success: true,
           status: 'updated',
           taskId: 'task_abc',
           state: 'active',
@@ -275,7 +275,7 @@ describe('ziggs_task_update_steps (ZIG-1443 named-step progress)', () => {
     });
     assert.equal('steps' in (capturedBody ?? {}), false);
     const parsed = JSON.parse(callText(result));
-    assert.equal(parsed.ok, true);
+    assert.equal(parsed.success, true);
     assert.equal(parsed.patchedCount, 1);
     await client.close();
   });

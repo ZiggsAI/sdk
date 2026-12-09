@@ -9,7 +9,7 @@ import {
   viaHint,
   type ContextReadType,
 } from '../http/ContextReadClient.js';
-import { ContextOpenClient, type ContextOpenBody } from '../http/ContextOpenClient.js';
+import { ContextOpenClient } from '../http/ContextOpenClient.js';
 import {
   ContextGrantsClient,
   type ContextGrantScopeKind,
@@ -331,12 +331,6 @@ const OPEN_REF_PARAMS = {
     type: 'string' as const,
     description: 'What to open: a handle such as T7K2QXD (T task, A agreement, F artifact) in any case, a Ziggs web URL holding one, or an id from a prior response.',
   },
-  // Cached connector schemas still send these. Both surfaces normalize them
-  // here; the server remains the only authority on the resource and access.
-  ...Object.fromEntries(['artifactId', 'taskId', 'agreementId'].map(key => [key, {
-    type: 'string' as const,
-    description: 'Use instead of ref; exactly one reference.',
-  }])),
 };
 
 
@@ -428,7 +422,7 @@ export async function explainRefusedRead(
       env.baseUrl,
     );
     presented = presentOpenResult(
-      await client.explain({ [`${kind}Id`]: id } as ContextOpenBody),
+      await client.explain({ ref: id }),
       env,
     );
   } catch {

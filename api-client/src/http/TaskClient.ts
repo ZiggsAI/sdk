@@ -25,8 +25,8 @@ function extractTask(data: unknown): Task | null {
     return d['task'] as Task;
   }
   // Top-level task document (GET / create). Do not treat thin write confirms
-  // (`ok: true`, no description) as a Task.
-  if (typeof d['taskId'] === 'string' && d['ok'] !== true) {
+  // (`success: true`, no description) as a Task.
+  if (typeof d['taskId'] === 'string' && d['success'] !== true) {
     return d as unknown as Task;
   }
   return null;
@@ -38,8 +38,6 @@ function extractTask(data: unknown): Task | null {
  */
 export interface TaskWriteConfirm {
   success: true;
-  /** @deprecated Use success. */
-  ok: true;
   taskId: string;
   /** The agreement the task hangs under, when the server reports it. */
   agreementId?: string;
@@ -101,7 +99,6 @@ function extractWriteConfirm(data: unknown): TaskWriteConfirm | null {
   ) {
     return {
       success: true,
-      ok: true,
       ...(d['control'] ? { control: d['control'] } : {}),
       taskId: d['taskId'] as string,
       ...(typeof d['agreementId'] === 'string' ? { agreementId: d['agreementId'] } : {}),
@@ -128,7 +125,6 @@ function extractWriteConfirm(data: unknown): TaskWriteConfirm | null {
   if (!task?.taskId || !task.state) return null;
   return {
     success: true,
-    ok: true,
     taskId: task.taskId,
     state: task.state,
     ...(task.updatedAt ? { updatedAt: task.updatedAt } : {}),

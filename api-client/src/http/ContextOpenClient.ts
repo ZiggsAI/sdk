@@ -22,10 +22,7 @@ export interface ContextOpenRef {
 
 export interface ContextOpenBody {
   /** A handle (T…/A…/F…), a Ziggs URL holding one, or an older id. */
-  ref?: string;
-  artifactId?: string;
-  taskId?: string;
-  agreementId?: string;
+  ref: string;
   cursor?: string;
   after?: string;
   limit?: number;
@@ -73,15 +70,16 @@ export class ContextOpenClient {
     if (!operatorKey) throw new Error('ContextOpenClient: operatorKey is required');
   }
 
-  async open(body: ContextOpenBody): Promise<ContextOpenResult> {
+  /** Tool arguments are checked here, so they may come as they arrived. */
+  async open(body: ContextOpenBody | Record<string, unknown>): Promise<ContextOpenResult> {
     return this.post<ContextOpenResult>('/context/open', body);
   }
 
-  async explain(body: ContextOpenBody): Promise<ContextExplainResult> {
+  async explain(body: ContextOpenBody | Record<string, unknown>): Promise<ContextExplainResult> {
     return this.post<ContextExplainResult>('/context/access/explain', body);
   }
 
-  private async post<T>(path: string, body: ContextOpenBody): Promise<T> {
+  private async post<T>(path: string, body: ContextOpenBody | Record<string, unknown>): Promise<T> {
     const normalized = normalizeContextOpenBody({ ...body });
     const url = `${this.baseUrl || getBackendUrl()}${path}`;
     const res = await fetch(url, {
@@ -115,15 +113,12 @@ export function normalizeContextOpenBody(args: Record<string, unknown>): Context
   // fails. Any other id goes to the server, which knows older shapes.
   const invalid = (message: string) => Object.assign(new Error(message), { code: 'INVALID_INPUT' });
   if ('addressId' in args) throw invalid('addressId is retired; select an exact artifact, task or agreement');
-  const keys = ['ref', 'artifactId', 'taskId', 'agreementId'].filter(key => args[key] !== undefined);
-  if (keys.length !== 1) throw invalid('Pass exactly one resource reference: ref, artifactId, taskId, or agreementId');
-  const key = keys[0]!;
-  const raw = typeof args[key] === 'string' ? (args[key] as string).trim() : '';
-  if (!raw) throw invalid(`${key} must be a non-empty resource reference`);
+  const raw = typeof args['ref'] === 'string' ? args['ref'].trim() : '';
+  if (!raw) throw invalid('Pass ref: a handle such as T7K2QXD, a Ziggs URL holding one, or an id');
   const ref = parseRef(raw);
   if (isRetiredRoomRef(raw)) throw invalid('Room references are retired; select an exact artifact, task or agreement');
   if (!ref && looksLikeHandle(raw)) throw invalid(`${raw} is not a handle: its check letter does not match. Check it for a typo`);
-  const body: ContextOpenBody = { [key]: ref?.id ?? raw };
+  const body: ContextOpenBody = { ref: ref?.id ?? raw };
   if (typeof args['cursor'] === 'string') body.cursor = args['cursor'];
   if (typeof args['after'] === 'string') body.after = args['after'];
   if (typeof args['limit'] === 'number') body.limit = args['limit'];

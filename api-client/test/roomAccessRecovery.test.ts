@@ -26,19 +26,17 @@ describe('resource access recovery across tool surfaces', () => {
       assert.deepEqual(describeOperationError(error, surface).choices, []);
     });
     for (const capability of [openCapability, accessExplainCapability]) {
-      it(`${surface} ${capability.key} accepts typed resource ids and the current ref through the same client`, async () => {
+      it(`${surface} ${capability.key} sends ref and refuses the retired typed ids`, async () => {
         const bodies: unknown[] = [];
         mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
           bodies.push(JSON.parse(String(init?.body)));
           return new Response(JSON.stringify(response));
         });
-        for (const key of ['ref', 'artifactId', 'taskId', 'agreementId']) {
-          assert.ok(capability.params?.[key]);
-          await capability.handler({ [key]: 'older-id', limit: 5 }, env(surface));
-          assert.deepEqual(bodies.at(-1), { [key]: 'older-id', limit: 5 });
-        }
+        assert.ok(capability.params?.['ref']);
+        await capability.handler({ ref: 'older-id', limit: 5 }, env(surface));
+        assert.deepEqual(bodies.at(-1), { ref: 'older-id', limit: 5 });
         const count = bodies.length;
-        for (const args of [{}, { ref: '' }, { ref: 'room', addressId: 'other' }, { addressId: 'room', ref: '' }, { ref: 42 }]) {
+        for (const args of [{}, { ref: '' }, { ref: 'room', addressId: 'other' }, { addressId: 'room', ref: '' }, { ref: 42 }, { artifactId: 'older-id' }, { taskId: 'older-id' }, { agreementId: 'older-id' }]) {
           await assert.rejects(capability.handler(args, env(surface)), { code: 'INVALID_INPUT' });
         }
         assert.equal(bodies.length, count);
@@ -57,7 +55,7 @@ describe('resource access recovery across tool surfaces', () => {
   }
   it('direct client calls use the same strict reference validation', async () => {
     const fetch = mock.method(globalThis, 'fetch');
-    await assert.rejects(new ContextOpenClient('op', 'assistant').open({ ref: 'work', artifactId: '' }), { code: 'INVALID_INPUT' });
+    await assert.rejects(new ContextOpenClient('op', 'assistant').open({ ref: '  ' }), { code: 'INVALID_INPUT' });
     assert.equal(fetch.mock.callCount(), 0);
   });
 });

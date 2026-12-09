@@ -182,14 +182,14 @@ describe('TaskClient (integration, local HTTP)', () => {
       assert.equal(req.url, '/tasks/t1/state');
       assert.deepEqual(JSON.parse(body || '{}'), { state: 'completed', note: 'n' });
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ status: 'updated', ok: true, taskId: 't1', state: 'completed' }));
+      res.end(JSON.stringify({ status: 'updated', success: true, taskId: 't1', state: 'completed' }));
     });
     try {
       const { updateTaskState } = await loadTaskClient(baseUrl);
       const out = await updateTaskState('t1', 'completed', { note: 'n' }, CREDS) as Record<string, unknown>;
       assert.equal(out['state'], 'completed');
       assert.equal(out['taskId'], 't1');
-      assert.equal(out['ok'], true);
+      assert.equal(out['success'], true);
     } finally {
       await close();
     }
@@ -201,13 +201,13 @@ describe('TaskClient (integration, local HTTP)', () => {
       assert.equal(req.url, '/tasks/t7/plan');
       assert.deepEqual(JSON.parse(body || '{}'), { stepId: 's1', status: 'completed', result: 'shipped' });
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, status: 'updated', taskId: 't7', state: 'active', stepId: 's1', stepStatus: 'completed' }));
+      res.end(JSON.stringify({ success: true, status: 'updated', taskId: 't7', state: 'active', stepId: 's1', stepStatus: 'completed' }));
     });
     try {
       const { updateTaskPlanStep } = await loadTaskClient(baseUrl);
       const out = await updateTaskPlanStep('t7', 's1', 'completed', 'shipped', CREDS) as Record<string, unknown>;
       assert.equal(out['taskId'], 't7');
-      assert.equal(out['ok'], true);
+      assert.equal(out['success'], true);
     } finally {
       await close();
     }
@@ -219,7 +219,7 @@ describe('TaskClient (integration, local HTTP)', () => {
       assert.equal(req.url, '/tasks/t8/plan');
       assert.deepEqual(JSON.parse(body || '{}'), { stepId: 's2', status: 'in_progress' });
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, taskId: 't8', state: 'active', stepId: 's2', stepStatus: 'in_progress' }));
+      res.end(JSON.stringify({ success: true, taskId: 't8', state: 'active', stepId: 's2', stepStatus: 'in_progress' }));
     });
     try {
       const { updateTaskPlanStep } = await loadTaskClient(baseUrl);
@@ -237,13 +237,13 @@ describe('TaskClient (integration, local HTTP)', () => {
         patches: [{ stepId: 's3', status: 'completed', result: 'done' }],
       });
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, status: 'updated', taskId: 't9', state: 'active', patchedCount: 1 }));
+      res.end(JSON.stringify({ success: true, status: 'updated', taskId: 't9', state: 'active', patchedCount: 1 }));
     });
     try {
       const { updateTaskPlanSteps } = await loadTaskClient(baseUrl);
       const out = await updateTaskPlanSteps('t9', [{ stepId: 's3', status: 'completed', result: 'done' }], CREDS) as Record<string, unknown>;
       assert.equal(out['taskId'], 't9');
-      assert.equal(out['ok'], true);
+      assert.equal(out['success'], true);
     } finally {
       await close();
     }

@@ -18,8 +18,8 @@ test('known room refs and aliases refuse locally without guessing a replacement'
 test('open refusal preserves exact execution and makes no replacement request',async t=>{
  const calls:Array<{body:unknown;headers:Record<string,string>}>=[];
  t.mock.method(globalThis,'fetch',async(_url:unknown, init:RequestInit)=>{calls.push({body:JSON.parse(String(init.body)),headers:init.headers as Record<string,string>});return new Response('revoked',{status:403});});
- await assert.rejects(withWorkExecutionId('selected',()=>new ContextOpenClient('op','agent','http://test').open({taskId:'task-1'})),/revoked/);
- assert.equal(calls.length,1);assert.deepEqual(calls[0].body,{taskId:'task-1'});assert.equal(calls[0].headers['X-Ziggs-Execution'],'selected');
+ await assert.rejects(withWorkExecutionId('selected',()=>new ContextOpenClient('op','agent','http://test').open({ref:'task-1'})),/revoked/);
+ assert.equal(calls.length,1);assert.deepEqual(calls[0].body,{ref:'task-1'});assert.equal(calls[0].headers['X-Ziggs-Execution'],'selected');
 });
 
 test('an opaque reference resolved as a room never exposes owner content or actions',async t=>{
@@ -50,7 +50,7 @@ test('message approvals resume through the message owner and do not open a room'
  const result=await accessRequestCapability.handler({scopeKind:'message',scopeId:'message-1',reason:'Read the source'},env) as any;
  assert.equal(body.scopeKind,'message');assert.deepEqual(result.resumeAfterApproval,{tool:'ziggs_message_read',args:{messageId:'message-1'}});assert.equal(result.accessGranted,false);
  t.mock.method(globalThis,'fetch',async()=>Response.json({outcome:'ok',ref:{kind:'agreement',id:'approval'},access:{},page:{items:[{status:'active',grantRequest:{primitive:'context',kind:'access-request',holderId:'agent',scope:{kind:'message',id:'message-1'}}},{status:'active',grantRequest:{primitive:'context',kind:'access-request',holderId:'agent',scope:{kind:'address',id:'retired'}}}]}}));
- const approved=await openCapability.handler({agreementId:'approval-agreement'},env) as any;
+ const approved=await openCapability.handler({ref:'approval-agreement'},env) as any;
  assert.equal(approved.actions.length,1);assert.equal(approved.actions[0].tool,'ziggs_message_read');assert.deepEqual(approved.actions[0].args,{messageId:'message-1'});
 });
 

@@ -132,7 +132,7 @@ describe('one directory contract for ChatGPT, Claude and Cursor', () => {
   });
 
   for (const name of ['ziggs_open', 'ziggs_access_explain']) {
-    it(`${name} accepts its advertised and cached arguments through the MCP transport`, async () => {
+    it(`${name} takes ref through the MCP transport and refuses the retired typed ids`, async () => {
       const calls: Array<{ path: string; body: unknown }> = [];
       mock.method(globalThis, 'fetch', async (input: unknown, init?: RequestInit) => {
         const path = new URL(String(input)).pathname;
@@ -144,16 +144,19 @@ describe('one directory contract for ChatGPT, Claude and Cursor', () => {
       try {
         const tool = (await client.listTools()).tools.find(tool => tool.name === name)!;
         assert.equal(tool.inputSchema.properties?.addressId, undefined);
-        for (const field of ['ref', 'artifactId', 'taskId', 'agreementId']) {
-          assert.ok(tool.inputSchema.properties?.[field], `tools/list omitted ${field}`);
-          const result = await client.callTool({ name, arguments: { [field]: 'agreement-1' } });
-          assert.notEqual(result.isError, true, text(result));
-          assert.deepEqual(calls.at(-1), {
-            path: name === 'ziggs_open' ? '/context/open' : '/context/access/explain',
-            body: { [field]: 'agreement-1' },
-          });
-        }
+        assert.ok(tool.inputSchema.properties?.ref, 'tools/list omitted ref');
+        const result = await client.callTool({ name, arguments: { ref: 'agreement-1' } });
+        assert.notEqual(result.isError, true, text(result));
+        assert.deepEqual(calls.at(-1), {
+          path: name === 'ziggs_open' ? '/context/open' : '/context/access/explain',
+          body: { ref: 'agreement-1' },
+        });
         const before = calls.length;
+        for (const field of ['artifactId', 'taskId', 'agreementId']) {
+          assert.equal(tool.inputSchema.properties?.[field], undefined);
+          const retired = await client.callTool({ name, arguments: { [field]: 'agreement-1' } });
+          assert.equal(retired.isError, true);
+        }
         const invalid = await client.callTool({ name, arguments: { ref: 'room', addressId: 'other' } });
         assert.equal(invalid.isError, true);
         assert.equal(calls.length, before);
