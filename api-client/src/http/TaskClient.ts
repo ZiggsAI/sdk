@@ -759,6 +759,11 @@ export interface ListTasksResult {
   count: number;
   hasMore: boolean;
   nextCursor?: string | null;
+  /**
+   * Tasks the caller can read that this run may not list, because someone
+   * the run answers cannot read them. Absent when nothing was left out.
+   */
+  withheld?: { count: number; reasonCode: string; message: string };
 }
 
 export async function listTasks(options: ListTasksOptions = {}, creds: Creds): Promise<ListTasksResult> {
@@ -789,6 +794,7 @@ export async function listTasks(options: ListTasksOptions = {}, creds: Creds): P
     count: tasks.length,
     hasMore: Boolean(data?.['hasMore']),
     nextCursor: (data?.['nextCursor'] as string | null | undefined) ?? null,
+    ...(data?.['withheld'] ? { withheld: data['withheld'] as ListTasksResult['withheld'] } : {}),
   };
 }
 
