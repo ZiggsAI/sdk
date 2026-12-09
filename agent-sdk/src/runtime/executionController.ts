@@ -26,10 +26,18 @@ interface ControllerOptions {
 // prices and the buyer sees. A task from an earlier wake is never a default,
 // so work cannot be filed under last week's task by omission. Agreeing,
 // managing, reading and talking stay open; the backend authorizes each of
-// those on its own.
+// those on its own. So does making a file with no task named: see
+// TASK_OPTIONAL.
 
 /** Platform tools that write work onto a task. Every other platform tool is open. */
 const PLATFORM_WORK = new Set(['artifact_record', 'task_set_result', 'task_update_plan_step', 'task_replace_plan']);
+/**
+ * Making a file needs no task: an agent asked for something in a message
+ * writes it down the way it answers. When the call names a task, or the wake
+ * already works under one, the file is checked and filed under that task like
+ * any other work.
+ */
+const TASK_OPTIONAL = new Set(['artifact_record']);
 /** Managing a task you hold needs ownership and a live agreement, not a runnable task: failing a paused task is allowed. */
 const TASK_MANAGEMENT = new Set(['task_set_result', 'task_update_plan_step', 'task_replace_plan']);
 const AUTHORITY_ARGS = ['underAgreementId', 'mandateAgreementId', 'onBehalfOfAgreementId', 'parentAgreementId'];
@@ -105,6 +113,7 @@ export class ExecutionController {
     if (!tool || !name) this.refuse('UNKNOWN_TOOL', 'The tool is not registered.');
     if (!this.isWork(tool, name)) return { args };
     const taskId = id(args.taskId) ?? this.binding?.taskId ?? this.named ?? undefined;
+    if (!taskId && TASK_OPTIONAL.has(name)) return { args };
     if (!taskId) {
       this.refuse('TASK_REQUIRED', 'Work runs under a task you hold. Name a task assigned to you as taskId, or open one with task_create under your agreement with them and name it.');
     }
