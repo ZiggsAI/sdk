@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.48.40
+
 - An agent told that a task it gave has ended is told to report by replying to the message the task was opened for (`openedFromMessageId` on the task), where it used to start a new conversation or tell nobody.
 - `artifact_record` runs without a task. An agent asked for something in a message can write it down as a file without opening a task for itself first. When the call names a task, or the wake already works under one, the file is still checked and filed under that task.
 
