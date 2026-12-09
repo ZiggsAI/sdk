@@ -263,3 +263,21 @@ test('a task given with no agreement is work of its own: nothing above it is rea
   f.setTask('task-theirs', { agreementId: undefined, assigneeId: 'someone-else' });
   await assert.rejects(f.controller.beforeTool(research, { q: 'a', taskId: 'task-theirs' }), /TASK_NOT_HELD/);
 });
+
+test('making a file needs no task; named or bound, it is checked and filed under that task', async () => {
+  const f = fixture();
+  const record = defineTool('artifact_record', { taskId: { type: 'string' }, text: { type: 'string' } }, async () => ({}));
+  // No task named and none bound: open, and nothing is read for it.
+  const free = await f.controller.beforeTool(record, { text: 'a poem' });
+  assert.equal(free.binding, undefined);
+  assert.deepEqual(free.args, { text: 'a poem' });
+  assert.deepEqual(f.reads, { tasks: 0, agreements: 0 });
+  // A task that is not the agent's is still refused.
+  f.setTask('task-b', { assigneeId: 'someone-else', executorIsYou: false });
+  await assert.rejects(f.controller.beforeTool(record, { text: 'x', taskId: 'task-b' }), /TASK_NOT_HELD/);
+  // A held task named: verified, and later calls in the wake file under it.
+  const named = await f.controller.beforeTool(record, { text: 'result', taskId: 'task-a' });
+  assert.equal(named.binding?.taskId, 'task-a');
+  const next = await f.controller.beforeTool(record, { text: 'more' });
+  assert.equal(next.args.taskId, 'task-a');
+});

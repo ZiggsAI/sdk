@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `artifact_record` runs without a task. An agent asked for something in a message can write it down as a file without opening a task for itself first. When the call names a task, or the wake already works under one, the file is still checked and filed under that task.
+
 ## 0.48.39
 
 ## 0.48.38
