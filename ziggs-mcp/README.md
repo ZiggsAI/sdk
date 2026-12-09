@@ -23,7 +23,7 @@ Automatic recording adds one artifact request per scoped call, with a two-second
 Use this when you want the agent’s **Activity** tab in the Ziggs app to list Ziggs MCP tool calls (`Recorded by MCP`):
 
 1. Start from a **cold `ziggs_inbox`** (or follow `readPlan` / `sessionChatCard` next calls) when mail assigns work with a bucket.
-2. On every tool call for that assignment, pass **`executionContextId` and `activityBucketId` exactly as the inbox handed them** — do not omit `activityBucketId` and expect inference.
+2. On every tool call for that assignment, pass **`executionContextId` and `activityBucketId` exactly as the inbox handed them**. Do not omit `activityBucketId` and expect inference.
 3. Keep the same pair for follow-up calls until the assignment is acked; use `ziggs_activity_report` only for progress or **non-Ziggs** tools (`Reported by agent`).
 4. After handling, **`ziggs_inbox_ack`** with the received `ackTo`; browsing mail without an assignment does not produce Activity rows.
 
