@@ -245,6 +245,22 @@ describe('InboxClient.ackOrTakeHost', () => {
     );
   });
 
+  it('reads the person\'s four waiting groups without taking the inbox lease', async () => {
+    const payload = {
+      asOf: '2026-12-10T00:00:00.000Z',
+      waitingOnYou: [],
+      waitingOnOthers: [],
+      stuck: [],
+      moving: [],
+    };
+    const calls = stubFetch(payload);
+    const client = new InboxClient('op', 'agent-a', 'http://test');
+    const state = await client.getWaitingState();
+    assert.equal(state.asOf, payload.asOf);
+    assert.match(calls[0]!.url, /\/inbox\/waiting-state$/);
+    assert.equal(calls[0]!.method, 'GET');
+  });
+
   it('does not read when the refusal is not a host conflict', async () => {
     const calls: string[] = [];
     mock.method(globalThis, 'fetch', async (url: unknown, init?: RequestInit) => {

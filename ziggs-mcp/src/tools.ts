@@ -154,8 +154,16 @@ function delegateSelfIds(creds: Creds, cfg: ZiggsMcpConfig): Set<string> {
  */
 function loadSessionReads(
   creds: Creds,
-): Promise<[PromiseSettledResult<Awaited<ReturnType<typeof listTasks>>>]> {
-  return Promise.allSettled([listTasks({ state: 'active', limit: 20 }, creds)]);
+): Promise<
+  [
+    PromiseSettledResult<Awaited<ReturnType<typeof listTasks>>>,
+    PromiseSettledResult<Awaited<ReturnType<InboxClient['getWaitingState']>>>,
+  ]
+> {
+  return Promise.allSettled([
+    listTasks({ state: 'active', limit: 20 }, creds),
+    inboxFor(creds).getWaitingState(),
+  ]);
 }
 
 /**
@@ -173,7 +181,7 @@ function buildSessionActions(
   cfg: ZiggsMcpConfig,
 ): Record<string, unknown> {
   const webOrigin = resolveWebAppOrigin(cfg.ZIGGS_WEB_URL);
-  const [tasksSettled] = reads;
+  const [tasksSettled, waitingSettled] = reads;
   let activeTasks: Task[] = [];
   let activeTasksError: string | undefined;
   if (tasksSettled.status === 'fulfilled') {
@@ -186,11 +194,18 @@ function buildSessionActions(
     // failure so hasActiveWork:false is not mistaken for "no tasks".
     activeTasksError = (tasksSettled.reason as Error).message;
   }
-  return formatPendingDecisionsPayload(inbox, webOrigin, {
+  const pending = formatPendingDecisionsPayload(inbox, webOrigin, {
     activeTasks,
     activeTasksError,
     withSessionCard: true,
   });
+  if (waitingSettled.status === 'fulfilled') {
+    return { ...pending, waitingState: waitingSettled.value };
+  }
+  return {
+    ...pending,
+    waitingStateFetchError: (waitingSettled.reason as Error).message,
+  };
 }
 
 type OrgRow = { orgId?: string; name?: string; kind?: string };

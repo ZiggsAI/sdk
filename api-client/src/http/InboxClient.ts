@@ -8,6 +8,7 @@ import type {
   InboxReadOptions,
   InboxChangesOptions,
   InboxChangesResult,
+  WaitingState,
 } from '../types.js';
 import {
   INBOX_HOST_CLAIMANT_HEADER,
@@ -154,6 +155,22 @@ export class InboxClient {
       throw pollSurfaceError('InboxClient.peek', res, body);
     }
     return JSON.parse(body) as InboxPeek;
+  }
+
+  /**
+   * One read of the person's work in four groups: waiting on you, waiting
+   * on others, stuck, moving. Writes nothing. An operator key answers for
+   * its owner, the same way GET /decisions does.
+   */
+  async getWaitingState(): Promise<WaitingState> {
+    const res = await fetch(`${this.baseUrl}/inbox/waiting-state`, {
+      headers: this.headers(),
+    });
+    const body = await res.text().catch(() => '');
+    if (!res.ok) {
+      throw pollSurfaceError('InboxClient.getWaitingState', res, body);
+    }
+    return JSON.parse(body) as WaitingState;
   }
 
   /**

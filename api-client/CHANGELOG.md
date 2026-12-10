@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `InboxClient.getWaitingState` reads `GET /inbox/waiting-state`: waiting on you, waiting on others, stuck, and moving. Opening or reading does not move a row. A request records who answered and how.
+
 ## 0.43.1
 
 ## 0.43.0
