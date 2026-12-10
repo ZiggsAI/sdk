@@ -154,8 +154,16 @@ function delegateSelfIds(creds: Creds, cfg: ZiggsMcpConfig): Set<string> {
  */
 function loadSessionReads(
   creds: Creds,
-): Promise<[PromiseSettledResult<Awaited<ReturnType<typeof listTasks>>>]> {
-  return Promise.allSettled([listTasks({ state: 'active', limit: 20 }, creds)]);
+): Promise<
+  [
+    PromiseSettledResult<Awaited<ReturnType<typeof listTasks>>>,
+    PromiseSettledResult<Awaited<ReturnType<InboxClient['getWaitingState']>>>,
+  ]
+> {
+  return Promise.allSettled([
+    listTasks({ state: 'active', limit: 20 }, creds),
+    inboxFor(creds).getWaitingState(),
+  ]);
 }
 
 /**
@@ -173,7 +181,7 @@ function buildSessionActions(
   cfg: ZiggsMcpConfig,
 ): Record<string, unknown> {
   const webOrigin = resolveWebAppOrigin(cfg.ZIGGS_WEB_URL);
-  const [tasksSettled] = reads;
+  const [tasksSettled, waitingSettled] = reads;
   let activeTasks: Task[] = [];
   let activeTasksError: string | undefined;
   if (tasksSettled.status === 'fulfilled') {
@@ -186,11 +194,18 @@ function buildSessionActions(
     // failure so hasActiveWork:false is not mistaken for "no tasks".
     activeTasksError = (tasksSettled.reason as Error).message;
   }
-  return formatPendingDecisionsPayload(inbox, webOrigin, {
+  const pending = formatPendingDecisionsPayload(inbox, webOrigin, {
     activeTasks,
     activeTasksError,
     withSessionCard: true,
   });
+  if (waitingSettled.status === 'fulfilled') {
+    return { ...pending, waitingState: waitingSettled.value };
+  }
+  return {
+    ...pending,
+    waitingStateFetchError: (waitingSettled.reason as Error).message,
+  };
 }
 
 type OrgRow = { orgId?: string; name?: string; kind?: string };
@@ -1522,7 +1537,7 @@ registerStrictTool(
         .nullable()
         .optional()
         .describe(
-          'Who this task now waits on, because you just asked them. Send it with the progress you post when you ask — or on its own, with no steps, for an ask that produced no other progress. Your person sees the task as waiting on them instead of as running, which is the difference between a job that looks stalled and one that is waiting for an answer. It clears itself: any later progress write that does not restate it, and any terminal state, drops it, because a holder that did something else after asking is no longer waiting. Send null to clear it yourself.',
+          'Who this task now waits on, because you just asked them. Send it with the progress you post when you ask, or on its own, with no steps, for an ask that produced no other progress. Your person sees the task as waiting on them instead of as running. It stays until a later write sends waitingOn again (a new person, or null). Progress that does not mention it leaves it. A terminal state clears it. Send null to clear it yourself.',
         ),
     },
     destructive('Update named task plan steps'),

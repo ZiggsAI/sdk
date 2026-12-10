@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The hosted brain is told a request records who answered and how, and that `waitingOn` stays until the next write sends it again.
+
 ## 0.49.1
 
 - The hosted Claude brain is told that Ziggs chat shows message text as Markdown, so it writes a list as bullet lines instead of inline (1) (2) inside a paragraph.

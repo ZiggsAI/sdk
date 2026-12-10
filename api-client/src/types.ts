@@ -584,6 +584,36 @@ export interface InboxPeek {
   count: number;
 }
 
+/** One row in GET /inbox/waiting-state. Opening or reading does not move it. */
+export type WaitingKind =
+  | 'decision'
+  | 'request'
+  | 'task'
+  | 'sent-request'
+  | 'stuck-task'
+  | 'moving-task';
+
+export interface WaitingRow {
+  kind: WaitingKind;
+  id: string;
+  title: string;
+  why: string;
+  at: string | null;
+  threadId?: string | null;
+}
+
+/**
+ * GET /inbox/waiting-state — one read of a person's work, in four groups.
+ * Owner keyed, like GET /decisions. Writes nothing.
+ */
+export interface WaitingState {
+  asOf: string;
+  waitingOnYou: WaitingRow[];
+  waitingOnOthers: WaitingRow[];
+  stuck: WaitingRow[];
+  moving: WaitingRow[];
+}
+
 /** Private observation position, renewed on read for 24 idle hours; never pass to ack(). */
 export interface InboxChangesOptions extends InboxReadOptions { cursor?: string; signal?: AbortSignal }
 export interface InboxChangesResult {

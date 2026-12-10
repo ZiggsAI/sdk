@@ -660,9 +660,8 @@ export async function updateTaskPlanStep(
   const res = await fetch(`${getTaskBaseUrl()}/${taskId}/plan`, {
     method: 'PATCH',
     headers: buildHeaders(creds),
-    // One write, not two: the server clears `waitingOn` on a progress write
-    // that does not restate it, so posting the tick and the ask separately
-    // would set it and then immediately drop it.
+    // Omit waitingOn to leave it. Send null to clear. A later progress write
+    // that does not mention it no longer drops it.
     body: JSON.stringify({
       stepId,
       status,

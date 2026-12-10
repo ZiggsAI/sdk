@@ -285,7 +285,7 @@ const BRIEFS: Record<string, BriefEntry> = {
     changes: 'the assignee; the previous one loses write on the task',
   },
   ziggs_task_update_steps: {
-    does: 'Updates the status of named plan steps. waitingOn shows who you are waiting on until your next progress.',
+    does: 'Updates the status of named plan steps. waitingOn shows who you are waiting on; it stays until a later write sends it again or null.',
     changes: 'only the steps named',
   },
   ziggs_task_replace_plan: {

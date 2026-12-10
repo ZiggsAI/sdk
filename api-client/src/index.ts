@@ -72,6 +72,9 @@ export type {
   InboxEnvelope,
   InboxAckResult,
   InboxPeek,
+  WaitingState,
+  WaitingRow,
+  WaitingKind,
   InboxReadOptions,
 } from './types.js';
 export type {
