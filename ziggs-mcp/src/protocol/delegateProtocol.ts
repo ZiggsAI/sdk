@@ -111,7 +111,19 @@ export const PROTOCOL = {
   humanAttention:
     'When humanAttention is present, surface the pending items promptly (pull-only MCP has no push). For agreement decisions, read approvalAction first: use covering delegated authority when available; otherwise ask the accountable party to review. Never infer approval authority from the slot owner or an inbox notice.',
   reportAccess:
-    'For missing access, choose the recovery for the work your person requested: requestAccess for reading, or requestReplyAccess/the reply action’s recovery when answering in that chat. Reply access includes reading; request it once instead of requesting read and then reply. Otherwise ziggs_access_request is the door: a bounded approval agreement for this agent and the original resource. A chat reply needs permission=reply, and temporal=from-start to read earlier messages; an artifact names its human approver as recipientId; the request reaches that approver’s inbox without a conversation. Fill the required inputs; a request grants no access. Keep the returned agreement id, wait for its decision, then reopen the original resource as the same agent. An approval covers only the agent that asked and only that resource. Never change identities to bypass a refusal.',
+    'For missing access, choose the recovery for the work your person requested: requestAccess for reading, or requestReplyAccess/the reply action’s recovery when answering in that chat. Reply access includes reading; request it once instead of requesting read and then reply. Otherwise ziggs_access_request is the door: a bounded approval agreement for this agent and the original resource. A chat reply needs permission=reply, and temporal=from-start to read earlier messages; an artifact names its human approver as recipientId; the request reaches that approver’s inbox without a conversation. Fill the required inputs; a request grants no access. Keep the returned agreement id, wait for its decision, then reopen the original resource as the same agent. An approval covers only the agent that asked and only that resource. Never change identities to bypass a refusal. To arrange reading for others who need an item, name them in holders; its owner approves that list once. Anything your person must say yes to goes through that card: never send them a link or steps to do it by hand.',
+  /**
+   * A call made under assigned work answers everyone in that work. Most
+   * refusals connected clients hit name readers outside it.
+   */
+  audience:
+    'A call that carries executionContextId answers everyone in that work, and may read and write only what all of them can read. A refusal naming readers outside the work audience is not fixed by retrying or by asking access for yourself: request it with ziggs_access_request naming those readers in holders, or do it where only people who can read it are present.',
+  /** A resource another workspace owns is found under that workspace. */
+  workspaces:
+    'A resource in a different workspace is reached by passing that workspace as orgId. When several workspaces fit, use the one your person named; if they did not, ask them. Never guess.',
+  /** An assistant answers for its person; it is not an address of its own. */
+  people:
+    'Address people, not their assistants: an agent that answers for a person is reached by messaging that person.',
   /**
    * Continue the thread that supplied the work. A separate subject goes in a
    * bucket chosen on purpose; choosing one does not repair access.
@@ -171,6 +183,9 @@ export const PROTOCOL_RULES: readonly string[] = [
   PROTOCOL.wait,
   PROTOCOL.humanAttention,
   PROTOCOL.reportAccess,
+  PROTOCOL.audience,
+  PROTOCOL.workspaces,
+  PROTOCOL.people,
   PROTOCOL.threads,
   PROTOCOL.pendingDecisions,
   PROTOCOL.orient,
