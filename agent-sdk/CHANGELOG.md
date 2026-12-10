@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.0
+
 - Breaking: `AgreementService.revoke` and `fulfill` resolve to `{ success, agreement }`; the `ok` alias is gone.
 - Plan tool results carry `success` only; the `ok` alias is gone.
 

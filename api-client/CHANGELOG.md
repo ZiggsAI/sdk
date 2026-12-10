@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.0
+
 - Breaking: `open` and `access_explain` take `ref` only. `artifactId`, `taskId` and `agreementId` are gone from their parameters and from `ContextOpenBody`; pass the id as `ref`.
 - Breaking: task and agreement write results carry `success` only. The `ok` alias is gone from `TaskWriteConfirm` and `WriteSuccess`.
 
