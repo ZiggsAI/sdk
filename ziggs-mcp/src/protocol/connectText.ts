@@ -33,7 +33,7 @@ const INBOX: Record<ConnectDoor, string> = {
 };
 
 const WAIT = 'If finishing the request needs a reply or decision, keep checking ziggs_inbox with waitSeconds: 55; handle arrivals and continue. After ten minutes, report what is missing. Promise later updates only with a configured host wake or schedule.';
-const ACCESS = 'Missing access: use ziggs_access_request for that resource. Choose requestAccess for reading or requestReplyAccess/the reply recovery for answering; reply includes read. A request grants nothing until approved.';
+const ACCESS = 'Missing access: ziggs_access_request (requestAccess to read, requestReplyAccess to answer; reply includes read); holders names others who must read it. A yes is that card, never a link or steps.';
 /**
  * What to make from a person's ask. Without it an assistant sends a message
  * for everything, because sending is the one write every session uses.

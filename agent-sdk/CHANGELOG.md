@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The hosted Claude brain is told that Ziggs chat shows message text as Markdown, so it writes a list as bullet lines instead of inline (1) (2) inside a paragraph.
+- The hosted Claude brain files anything that needs a person's yes as a card (`access_request`), never a link or steps, and is told a yes typed in chat records no approval.
+- The hosted Claude brain is told a run reads and writes only what everyone it answers can read, and that a refusal about other readers is fixed by an `access_request` naming them in `holders`.
+- The hosted Claude brain opens a new task when the one it worked under was closed with work left, addresses people rather than their assistants, and does not resend an unchanged blocked status.
+
 ## 0.49.0
 
 - Breaking: `AgreementService.revoke` and `fulfill` resolve to `{ success, agreement }`; the `ok` alias is gone.
