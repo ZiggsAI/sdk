@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.1
+
 ## 0.43.0
 
 - Breaking: `open` and `access_explain` take `ref` only. `artifactId`, `taskId` and `agreementId` are gone from their parameters and from `ContextOpenBody`; pass the id as `ref`.
