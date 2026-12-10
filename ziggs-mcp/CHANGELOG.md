@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.44.1
+
 - The connect text says a person's yes is an access request card, never a link or steps, and that `holders` names others who must read an item. It stays the same length.
 - The full protocol (SKILL.md and .cursorrules) adds three rules: a call with `executionContextId` reads and writes only what everyone in that work can read, and a refusal naming outside readers is fixed with `holders`; a resource in another workspace is reached with its `orgId`, never a guessed one; people are addressed, not their assistants.
 
