@@ -92,7 +92,7 @@ export const PROTOCOL = {
    * like a task that had stalled. Only the holder knows which it is.
    */
   waiting:
-    'When you ask somebody and stop, say so on the task: ziggs_task_update_steps with waitingOn ({ kind, id }) — with the steps you are ticking, or on its own when the ask is all that happened. Your person then sees the task as waiting on them rather than as running. It clears itself on the next progress you post without it, and on any terminal state.',
+    'When you ask somebody and stop, say so on the task: ziggs_task_update_steps with waitingOn ({ kind, id }) — with the steps you are ticking, or on its own when the ask is all that happened. Your person then sees the task as waiting on them rather than as running. It stays until the next write sends waitingOn again (a new person, or null). Progress that does not mention it leaves it. A terminal state clears it.',
   /**
    * Waiting is a call, not a promise to call.
    *

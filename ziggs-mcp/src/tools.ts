@@ -1537,7 +1537,7 @@ registerStrictTool(
         .nullable()
         .optional()
         .describe(
-          'Who this task now waits on, because you just asked them. Send it with the progress you post when you ask — or on its own, with no steps, for an ask that produced no other progress. Your person sees the task as waiting on them instead of as running, which is the difference between a job that looks stalled and one that is waiting for an answer. It clears itself: any later progress write that does not restate it, and any terminal state, drops it, because a holder that did something else after asking is no longer waiting. Send null to clear it yourself.',
+          'Who this task now waits on, because you just asked them. Send it with the progress you post when you ask, or on its own, with no steps, for an ask that produced no other progress. Your person sees the task as waiting on them instead of as running. It stays until a later write sends waitingOn again (a new person, or null). Progress that does not mention it leaves it. A terminal state clears it. Send null to clear it yourself.',
         ),
     },
     destructive('Update named task plan steps'),

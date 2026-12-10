@@ -237,8 +237,7 @@ test('TaskService', async (t) => {
       id: 'user-dana',
     });
 
-    // One write: the server clears waitingOn on progress that does not
-    // restate it, so a second call would set it and immediately drop it.
+    // A tick may still carry waitingOn in the same write. Omit it later to leave it.
     const args = mockArgs(mockUpdatePlanStep);
     expect_(args.length >= 6, 'waitingOn rides the same call');
     expect_(

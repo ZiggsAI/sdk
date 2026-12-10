@@ -251,7 +251,7 @@ export const taskUpdatePlanStepTool: ToolDefinition = defineTool(
         id: { type: 'string', description: 'Who you asked.' },
       },
       description:
-        "Who this task now waits on, because you just asked them: { kind: 'user' | 'agent', id } — both fields required. Send it when you ask — with the step you are ticking, or on its own when the ask is all that happened. Your person then sees the task as waiting on them rather than as running, which is the difference between a job that looks stalled and one that is waiting for an answer. It clears itself: any later progress that does not restate it, and any terminal state, drops it.",
+        "Who this task now waits on, because you just asked them: { kind: 'user' | 'agent', id } — both fields required. Send it when you ask, with the step you are ticking, or on its own when the ask is all that happened. Your person then sees the task as waiting on them rather than as running. It stays until a later write sends waitingOn again (a new person, or null). Progress that does not mention it leaves it. A terminal state clears it.",
     },
   },
   handlerFor('task_update_plan_step'),
