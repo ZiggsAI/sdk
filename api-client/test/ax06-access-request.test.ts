@@ -154,6 +154,30 @@ describe('AX-06 access request receipts', () => {
     assert.equal(out.accessGranted, false);
   });
 
+  it('sends a task-giving ask with no permission, and resumes by giving the task', async () => {
+    let body: Record<string, unknown> = {};
+    mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      return new Response(
+        JSON.stringify({
+          status: 'pending_approval',
+          agreementId: 'agr_work',
+          accessGranted: false,
+          scope: { kind: 'work', id: 'psn_neighbour' },
+        }),
+        { status: 201 },
+      );
+    });
+    const out = (await accessRequestCapability.handler(
+      { scopeKind: 'work', scopeId: 'psn_neighbour', reason: 'The crates need counting' },
+      env('sdk'),
+    )) as { resumeAfterApproval: { tool: string; args: Record<string, unknown> } };
+    assert.equal(body.scopeKind, 'work');
+    assert.equal('permission' in body, false);
+    assert.equal('durationHours' in body, false);
+    assert.deepEqual(out.resumeAfterApproval, { tool: 'task_create', args: { assigneeId: 'psn_neighbour' } });
+  });
+
   it('posts spendingMaxAmount on a wallet ask, in hundredths of a point', async () => {
     let body: Record<string, unknown> = {};
     mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
