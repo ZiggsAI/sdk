@@ -92,7 +92,8 @@ test('a custom tool names the task it holds; the host verifies it in this lane, 
   assert.deepEqual(f.results[0].execution, { agreementId: 'agreement-a', taskId: 'task-a' });
   const reads = f.network.filter(r => r.method === 'GET').map(r => new URL(r.url).pathname);
   assert.ok(reads.some(p => p.endsWith('/tasks/task-a')));
-  assert.ok(reads.some(p => p.endsWith('/agreements/agreement-a')));
+  // The task's agreement is carried from the task, never read.
+  assert.ok(!reads.some(p => p.includes('/agreements/')));
   // The host's own control read of a named task carries no lane; the controller's verification read does.
   assert.ok(f.network.some(r => new URL(r.url).pathname.endsWith('/tasks/task-a') && r.headers.get('x-ziggs-lane') === null));
   const ctx = f.internal.sessions.get('worker:room-a')!.ctx as { activeTaskId: string; tasks: Record<string, { agreementId: string }> };

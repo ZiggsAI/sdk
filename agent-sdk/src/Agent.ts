@@ -69,7 +69,7 @@ import {
   ConnectionsClient,
   ContextReadClient,
   TelemetryClient,
-  getAgreement, getTask, annotationForSdkTool,
+  getTask, annotationForSdkTool,
   type TaskControl,
 } from '@ziggs-ai/api-client';
 import {
@@ -850,7 +850,7 @@ export class Agent {
 
   /**
    * The door every work tool passes: the agent names a task it holds, the
-   * host verifies it with the backend, and the task's agreement is the
+   * host verifies it with the backend, and holding the open task is the
    * permission. Reads use the agent's own credentials in this lane.
    */
   private executionController(identity: Identity, signal: AbortSignal, onTaskBound?: (taskId: string) => void): ExecutionController | undefined {
@@ -859,7 +859,6 @@ export class Agent {
     return new ExecutionController({
       agentId: identity.agentId, signal, onTaskBound,
       readTask: id => getTask(id, creds),
-      readAgreement: id => getAgreement(id, creds),
     });
   }
 
