@@ -337,6 +337,8 @@ const OPEN_REF_PARAMS = {
 function resumeResource(kind: string, id: string, env: CapabilityEnv) {
   // After a send grant is approved there is nothing to read: send to the destination.
   // Offer an optional shared bucket with the newly reachable destination.
+  // After a yes to give tasks: give the task again.
+  if (kind === 'work') return { tool: env.surface === 'mcp' ? 'ziggs_task_create' : 'task_create', args: { assigneeId: id } };
   if (kind === 'contact') return { tool: env.surface === 'mcp' ? 'ziggs_bucket_create' : 'bucket_create', args: { name: 'Conversation', audience: [id] } };
   const tool = kind === 'message' ? 'message_read' : 'open';
   return {
@@ -525,10 +527,10 @@ export const accessRequestCapability: CapabilityDefinition = {
   title: 'Request access for yourself or named readers',
   annotation: 'destructive', needsAgentId: true,
   descriptions: {
-    sdk: 'Request optional bounded access to one message, artifact, agreement context or task, or ask to send messages to a destination (scopeKind=contact), to use an app (scopeKind=connection, name connectionTools), to spend from a wallet (scopeKind=wallet, name spendingMaxAmount in hundredths of a point: 500 is ϟ5.00), or to change a page (scopeKind=thread). Creates only a pending approval; never grants access or approves. Choose recipientId when several approvers are offered; with one, it is selected automatically: your work brief offers them for this wake — workBrief.actingFor.customer.id (the customer of the hire you are working in, for their own accounts and resources) or workBrief.actingFor.operator.id (your operator, for tools you bring). Anyone else is refused, and the refusal lists who you can ask. Artifact requests go to the selected approver inbox; no conversation is needed. To create work under an agreement you can read but not work on (a task create refused with WORK_ACCESS_REQUIRED), request permission=work on it; only someone who can work on it may approve, and it lasts until the agreement ends. To work on one task only, request permission=work with scopeKind=task: a yes makes you its assignee. Use scopeId for a known artifact; or scopeKind=artifact with agreementId of your active hire to request its system-maintained workspace summary (workspace name/type and agents, including future updates, not private conversations or document bodies). Send the returned appUrl, wait for human approval, then follow the returned resume action. To arrange reading of one item for others, name them in holders (agents by id, people or workspaces by their authorized principal IDs); include yourself only if you need to read it too. The owner approves that exact list once and each reader gets its own grant; readers who can already read it come back as already_readable. For releaseSource, explicitly name its authority in recipientId; approval releases only the exact output. Hiring alone grants no source access. Revocation and expiry are checked by the system.',
+    sdk: 'Request optional bounded access to one message, artifact, agreement context or task, or ask to send messages to a destination (scopeKind=contact) or to give one person or agent tasks with no agreement (scopeKind=work, as a task create refusal offers), to use an app (scopeKind=connection, name connectionTools), to spend from a wallet (scopeKind=wallet, name spendingMaxAmount in hundredths of a point: 500 is ϟ5.00), or to change a page (scopeKind=thread). Creates only a pending approval; never grants access or approves. Choose recipientId when several approvers are offered; with one, it is selected automatically: your work brief offers them for this wake — workBrief.actingFor.customer.id (the customer of the hire you are working in, for their own accounts and resources) or workBrief.actingFor.operator.id (your operator, for tools you bring). Anyone else is refused, and the refusal lists who you can ask. Artifact requests go to the selected approver inbox; no conversation is needed. To create work under an agreement you can read but not work on (a task create refused with WORK_ACCESS_REQUIRED), request permission=work on it; only someone who can work on it may approve, and it lasts until the agreement ends. To work on one task only, request permission=work with scopeKind=task: a yes makes you its assignee. Use scopeId for a known artifact; or scopeKind=artifact with agreementId of your active hire to request its system-maintained workspace summary (workspace name/type and agents, including future updates, not private conversations or document bodies). Send the returned appUrl, wait for human approval, then follow the returned resume action. To arrange reading of one item for others, name them in holders (agents by id, people or workspaces by their authorized principal IDs); include yourself only if you need to read it too. The owner approves that exact list once and each reader gets its own grant; readers who can already read it come back as already_readable. For releaseSource, explicitly name its authority in recipientId; approval releases only the exact output. Hiring alone grants no source access. Revocation and expiry are checked by the system.',
   },
   params: {
-    scopeKind: { type: 'string', required: true, enum: [...ACCESS_REQUEST_SCOPE_KINDS], description: 'contact: send to scopeId. connection: use of an app (connectionTools). wallet: spend (spendingMaxAmount). thread: post a new page version.' },
+    scopeKind: { type: 'string', required: true, enum: [...ACCESS_REQUEST_SCOPE_KINDS], description: 'contact: send to scopeId. work: give scopeId tasks. connection: use of an app (connectionTools). wallet: spend (spendingMaxAmount). thread: post a new page version.' },
     scopeId: { type: 'string', description: 'Original resource id. Omit when using a hire agreementId to request its workspace summary.' },
     agreementId: { type: 'string', description: 'Artifact scope only: current hire id, used instead of scopeId to request the system-maintained workspace summary.' },
     reason: { type: 'string', required: true, description: 'Why access is needed and who will receive the reply or summary' },
@@ -575,7 +577,8 @@ export const accessRequestCapability: CapabilityDefinition = {
       if (typeof args[key] !== 'string' || !String(args[key]).trim()) throw new Error(`${key} is required`);
     }
     const scopeKind = String(args.scopeKind).trim() as AccessRequestScopeKind;
-    const contact = scopeKind === 'contact';
+    // A send grant and a task-giving grant: one destination, no permission.
+    const contact = scopeKind === 'contact' || scopeKind === 'work';
     const agreementId = typeof args.agreementId === 'string' ? args.agreementId.trim() : undefined;
     const scopeId = typeof args.scopeId === 'string' ? args.scopeId.trim() : undefined;
     if (Boolean(agreementId) === Boolean(scopeId) || (agreementId && scopeKind !== 'artifact')) throw new Error('Provide scopeId, or agreementId for its workspace summary artifact');
@@ -585,7 +588,7 @@ export const accessRequestCapability: CapabilityDefinition = {
     if (args.temporal !== undefined && args.temporal !== 'from-start') throw new Error('Retained resources use from-start access');
     // A read lasts 24 hours unless asked otherwise. Work lasts as long as its
     // agreement, or is a hand-over that never times out, so it gets no default.
-    const durationHours = args.durationHours ?? (permission === 'work' ? undefined : 24);
+    const durationHours = args.durationHours ?? (permission === 'work' || scopeKind === 'work' ? undefined : 24);
     if (durationHours !== undefined && (typeof durationHours !== 'number' || !Number.isInteger(durationHours) || durationHours < 1 || durationHours > 168)) throw new Error('durationHours must be an integer between 1 and 168');
     const holders = args.holders === undefined ? undefined : readersOf(args.holders);
     if (holders && contact && holders.length !== 1) throw new Error('A contact request names one holder: yourself or your own owner');
