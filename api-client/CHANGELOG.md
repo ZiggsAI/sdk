@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.3
+
 - `WaitingState` is the contracts type, not a copy in this package.
 
 ## 0.43.2
