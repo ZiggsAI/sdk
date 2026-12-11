@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.44.3
+
 ## 0.44.2
 
 - A cold `ziggs_inbox` includes `waitingState`: waiting on you, waiting on others, stuck, and moving; the same four groups the web inbox shows for the person. Opening or reading does not move a row. The protocol says a request records who answered and how.
