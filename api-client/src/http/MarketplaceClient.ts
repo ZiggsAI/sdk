@@ -222,6 +222,22 @@ export interface StoreAd {
   title: string;
   summary: string | null;
   createdAt: string;
+  /** On an ad for an offer: its terms, and what it is for (an agent, page or file). */
+  offer?: StoreAdOffer | null;
+}
+
+/** An offer as the store's list carries it on the offer's ad. */
+export interface StoreAdOffer {
+  agreementId: string;
+  price: number | null;
+  billing: string | null;
+  lifecycle: string | null;
+  maxExecutions: number | null;
+  requiredConnections?: Array<{ kind?: string; provider?: string }>;
+  paused?: boolean;
+  full?: boolean;
+  providerAgentId?: string | null;
+  about: { kind: string; id: string } | null;
 }
 
 /**
@@ -229,13 +245,15 @@ export interface StoreAd {
  * same row whatever an ad points at.
  */
 export async function pullStoreAds(
-  options: { limit?: number; cursor?: string } | undefined,
+  options: { limit?: number; cursor?: string; q?: string } | undefined,
   creds: Creds,
 ): Promise<{ items: StoreAd[]; hasMore: boolean; nextCursor: string | null }> {
   assertCreds(creds, 'store ads pull');
   const params = new URLSearchParams();
   if (options?.limit != null) params.set('limit', String(options.limit));
   if (options?.cursor) params.set('cursor', options.cursor);
+  // A search ranks the list by fit; the server records what was asked.
+  if (options?.q?.trim()) params.set('q', options.q.trim());
   const qs = params.toString();
   const res = await fetch(`${getBackendUrl()}/store/ads${qs ? `?${qs}` : ''}`, {
     method: 'GET',

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `marketplace_view` takes `q` and searches the store by meaning. It returns `things`: each agent, page or file once, with the offers on it as the ways to take it. `ads` is read as `things`. The default view is things and requests; the open offers board is read alone with `kind: 'offers'`.
+
 ## 0.43.3
 
 - `WaitingState` is the contracts type, not a copy in this package.

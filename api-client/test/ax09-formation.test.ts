@@ -143,22 +143,28 @@ describe('marketplace browse carries a formation receipt', () => {
       if (u.includes('/marketplace/requests')) {
         return new Response(JSON.stringify({ agreements: [] }), { status: 200 });
       }
-      if (u.includes('/marketplace/offers')) {
+      // The store's list carries the offer on its own ad.
+      if (u.includes('/store/ads')) {
         return new Response(
           JSON.stringify({
-            offers: [
+            items: [
               {
-                agreementId: 'agr_listed',
-                terms: { description: 'standing help' },
-                money: { price: 0 },
+                adId: 'ad_listed',
+                thing: { kind: 'agreement', id: 'agr_listed' },
+                gives: [],
+                audience: { kind: 'everyone' },
+                publisherId: 'user_seller',
+                title: 'standing help',
+                summary: null,
+                createdAt: '2026-12-01T00:00:00.000Z',
+                offer: { agreementId: 'agr_listed', price: 0, billing: null, lifecycle: null, maxExecutions: null, about: { kind: 'agent', id: 'agent_helper' } },
               },
             ],
+            hasMore: false,
+            nextCursor: null,
           }),
           { status: 200 },
         );
-      }
-      if (u.includes('/store/ads')) {
-        return new Response(JSON.stringify({ items: [], hasMore: false, nextCursor: null }), { status: 200 });
       }
       throw new Error(`unexpected fetch ${u}`);
     });
@@ -219,7 +225,8 @@ describe('marketplace browse carries a formation receipt', () => {
     const row = { agreementId: 'agr_1', terms: { description: 'help' }, money: { price: 0 } };
 
     board({ offers: [row], total: 86, hasMore: true });
-    const capped = (await marketplaceViewCapability.handler({ limit: 1 }, env())) as {
+    // The open offers board is read on its own with kind offers.
+    const capped = (await marketplaceViewCapability.handler({ kind: 'offers', limit: 1 }, env())) as {
       offerCount?: number;
       moreOffers?: { total?: number | null; note?: string };
     };
@@ -230,11 +237,11 @@ describe('marketplace browse carries a formation receipt', () => {
     mock.restoreAll();
     // All of them, or an older server with no total: nothing extra is said.
     board({ offers: [row], total: 1, hasMore: false });
-    const whole = (await marketplaceViewCapability.handler({}, env())) as { moreOffers?: unknown };
+    const whole = (await marketplaceViewCapability.handler({ kind: 'offers' }, env())) as { moreOffers?: unknown };
     assert.equal(whole.moreOffers, undefined);
     mock.restoreAll();
     board({ offers: [row] });
-    const older = (await marketplaceViewCapability.handler({}, env())) as { moreOffers?: unknown };
+    const older = (await marketplaceViewCapability.handler({ kind: 'offers' }, env())) as { moreOffers?: unknown };
     assert.equal(older.moreOffers, undefined);
   });
 
