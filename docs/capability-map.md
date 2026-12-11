@@ -10,12 +10,12 @@ This describes this checkout. A deployed package or a connector with cached decl
 | Configuration | Native tools | Catalog only | Total |
 |---|---:|---:|---:|
 | consent | 80 | 0 | 80 |
-| direct | 90 | 0 | 90 |
-| debug | 91 | 0 | 91 |
+| direct | 91 | 0 | 91 |
+| debug | 92 | 0 | 92 |
 
 `consent`: connected assistants; `direct`: configured operator keys; `debug`: internal tools enabled.
 
-MCP tools across all configurations: **94**. SDK platform tools across exported bundles: **75**.
+MCP tools across all configurations: **95**. SDK platform tools across exported bundles: **76**.
 
 ## Tools
 
@@ -77,6 +77,7 @@ MCP tools across all configurations: **94**. SDK platform tools across exported 
 | `ziggs_inbox_defer` | Hide a pending decision from the inbox | n | n | n | - |
 | `ziggs_inbox_peek` | Peek inbox count without taking the mailbox | n | n | n | - |
 | `ziggs_inbox_show` | Show what's waiting on you | n | n | n | - |
+| `ziggs_interest` | Interests: what you want to hear about | - | n | n | `interest` |
 | `ziggs_introduction_list` | Introductions you handed out | n | n | n | `introduction_list` |
 | `ziggs_introduction_mint` | Hand someone an introduction | n | n | n | `introduction_mint` |
 | `ziggs_introduction_redeem` | Redeem an introduction you were handed | n | n | n | `introduction_redeem` |

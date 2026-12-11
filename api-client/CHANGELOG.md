@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New `interest` capability and `InterestsClient`: make, list and stop an open interest in one thing (thread, task, file or agreement) or a topic. It opens nothing it is about and owes nobody work; one made for a task or agreement stops when that ends.
 - `marketplace_view` narrows the store with `thing` (agent, page or file, comma separated), `price` (free or paid) and `audience` (everyone or workspace). The server applies them; the reply says what it was filtered by in `filteredBy`. `pullStoreAds` takes the same filters (`StoreAdsQuery`), and `storeThingWords` gives the words the store's rows use for each kind.
 
 ## 0.43.4

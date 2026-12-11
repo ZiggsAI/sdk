@@ -91,7 +91,10 @@ export const BUDGET = {
   // reporter add ~5.4k chars. Per-call routing avoids cross-run session state.
   // directory 101,300 -> 102,000, compact 104,300 -> 105,000: ziggs_message_request_done (~570 chars).
   // Without it an inbox-grant stand-in could read canDone but had no tool to clear the person request.
-  listChars: { directory: 102_000, compact: 105_000 } as Record<Door, number>,
+  // compact 105,000 -> 106,100: ziggs_interest (~1k chars), one tool to make, list and stop an open
+  // interest in a thing or a topic. Without it an assistant asked to "tell me when this changes" has
+  // nothing to keep and asks again later. Not on the directory allow-list.
+  listChars: { directory: 102_000, compact: 106_100 } as Record<Door, number>,
 } as const;
 
 export function approxTokens(chars: number): number {
