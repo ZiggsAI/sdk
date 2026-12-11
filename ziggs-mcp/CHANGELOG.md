@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `ziggs_interest`: make, list or stop an open interest in a thing or a topic. Listed on the compact door.
+
 ## 0.44.4
 
 ## 0.44.3

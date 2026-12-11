@@ -189,6 +189,7 @@ export {
   CONTEXT_TOOLS, contextReadTool, accessRequestTool, contextDelegateTool, contextExpandReachTool, contextDiscoverGrantableTool,
   GRANTS_TOOLS, listGrantsTool,
   BUCKET_TOOLS,
+  INTEREST_TOOLS,
   PLAN_TOOLS, taskReplacePlanTool,
   LINK_TOOLS, linkProposeTool, linkListTool,
   INTRODUCTION_TOOLS, introductionMintTool, introductionRedeemTool,

@@ -39,6 +39,7 @@ import {
   type CallerContextView,
   isMcpOAuthDelegateSession,
   GRANTS_CAPABILITIES,
+  INTEREST_CAPABILITIES,
   BUCKET_CAPABILITIES,
   AGREEMENT_TERMS_PARAMS,
   AGREEMENT_VERB_CAPABILITIES,
@@ -1140,6 +1141,8 @@ registerStrictTool(
   // someone (create one with items, put an item in one); the rest stay on the
   // compact door.
   registerCapabilities(server, BUCKET_CAPABILITIES, creds);
+  // An open interest in a thing or a topic: make, list, stop.
+  registerCapabilities(server, INTEREST_CAPABILITIES, creds);
   registerCapability(server, contextCallersCapability, creds);
   registerCapability(server, contextExpandReachCapability, creds);
   registerCapability(server, contextDiscoverGrantableCapability, creds);

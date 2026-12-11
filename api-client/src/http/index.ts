@@ -128,6 +128,14 @@ export { AgentSearchClient } from './AgentSearchClient.js';
 export { TelemetryClient } from './TelemetryClient.js';
 export { InboxClient } from './InboxClient.js';
 export { BucketsClient, BUCKET_ITEM_KINDS } from './BucketsClient.js';
+export {
+  InterestsClient,
+  INTEREST_THING_KINDS,
+  type InterestAbout,
+  type InterestThingKind,
+  type InterestView,
+  type MakeInterestInput,
+} from './InterestsClient.js';
 export type {
   BucketItemKind,
   BucketItemRef,

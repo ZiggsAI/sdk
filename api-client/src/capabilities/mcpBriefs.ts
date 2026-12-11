@@ -372,6 +372,10 @@ const BRIEFS: Record<string, BriefEntry> = {
   ziggs_bucket_list: {
     does: 'Lists the buckets you are in.',
   },
+  ziggs_interest: {
+    does: 'Makes, lists or stops an open interest in one thing or a topic. It opens nothing and owes nobody work.',
+    changes: 'make and stop change your interests',
+  },
   ziggs_bucket_read: {
     does: 'Reads a bucket and a page of its items; those someone cannot read are set apart.',
   },

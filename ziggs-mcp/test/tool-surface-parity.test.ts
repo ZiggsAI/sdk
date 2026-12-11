@@ -11,6 +11,7 @@ import {
   APP_TOOLS,
   CONTEXT_TOOLS,
   GRANTS_TOOLS,
+  INTEREST_TOOLS,
   LINK_TOOLS,
   INTRODUCTION_TOOLS,
   PARTY_TOOLS,
@@ -230,6 +231,7 @@ const PARITY_TABLE: ParityRow[] = [
   // ── Buckets ───────────────────────────────────────────────────────────────
   { capability: 'create a bucket', sdk: 'bucket_create', mcp: 'ziggs_bucket_create' },
   { capability: 'list my buckets', sdk: 'bucket_list', mcp: 'ziggs_bucket_list' },
+  { capability: 'make, list or stop an interest', sdk: 'interest', mcp: 'ziggs_interest' },
   { capability: 'read a bucket and its items', sdk: 'bucket_read', mcp: 'ziggs_bucket_read' },
   { capability: 'put items in a bucket', sdk: 'bucket_insert', mcp: 'ziggs_bucket_insert' },
   { capability: 'take items out of a bucket', sdk: 'bucket_remove', mcp: 'ziggs_bucket_remove' },
@@ -278,6 +280,7 @@ function sdkToolBundles(): ReadonlyArray<NamedTool>[] {
     APP_TOOLS,
     [...CONTEXT_TOOLS],
     GRANTS_TOOLS,
+    INTEREST_TOOLS,
     LINK_TOOLS,
     INTRODUCTION_TOOLS,
     PARTY_TOOLS,
