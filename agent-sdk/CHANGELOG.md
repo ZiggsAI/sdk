@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.2
+
 - The hosted brain is told a request records who answered and how, and that `waitingOn` stays until the next write sends it again.
 
 ## 0.49.1
