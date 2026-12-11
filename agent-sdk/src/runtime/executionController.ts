@@ -2,7 +2,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Task } from '@ziggs-ai/api-client';
 import type { ToolDefinition } from '../tools/defineTool.js';
 import { toolName } from '../tools/defineTool.js';
-import { isListing } from './agreementContext.js';
 
 type Row = Record<string, unknown>;
 const row = (v: unknown): Row => v && typeof v === 'object' && !Array.isArray(v) ? v as Row : {};
@@ -13,14 +12,16 @@ export interface ExecutionBinding { agreementId: string | null; taskId: string }
 interface ControllerOptions {
   agentId: string;
   readTask(id: string): Promise<Task>;
-  readAgreement(id: string): Promise<unknown>;
   /** Called the first time a task is verified for work in this wake. */
   onTaskBound?(taskId: string): void;
   signal?: AbortSignal;
 }
 
 // The rule: a tool that does work runs only against a task the agent holds,
-// and the task's agreement is the permission. Nothing here reads the wake or
+// and holding the open task is the permission. The backend gives the right
+// to work on a task and takes it back, and closes the task when the
+// agreement it was given under ends, so the agreement is not read here: its
+// terms are not this check's to read. Nothing here reads the wake or
 // a snapshot, and nothing here opens a task: in each wake the agent names a
 // task it was given, or opens one itself with task_create, which the backend
 // prices and the buyer sees. A task from an earlier wake is never a default,
@@ -38,7 +39,7 @@ const PLATFORM_WORK = new Set(['artifact_record', 'task_set_result', 'task_updat
  * any other work.
  */
 const TASK_OPTIONAL = new Set(['artifact_record']);
-/** Managing a task you hold needs ownership and a live agreement, not a runnable task: failing a paused task is allowed. */
+/** Managing a task you hold needs ownership, not a runnable task: failing a paused task is allowed. */
 const TASK_MANAGEMENT = new Set(['task_set_result', 'task_update_plan_step', 'task_replace_plan']);
 const AUTHORITY_ARGS = ['underAgreementId', 'mandateAgreementId', 'onBehalfOfAgreementId', 'parentAgreementId'];
 const CLOSED = new Set(['completed', 'failed', 'cancelled']);
@@ -46,7 +47,7 @@ const WORKABLE = new Set(['active', 'in-progress']);
 
 export const WORK_TASK_PARAM = {
   type: 'string',
-  description: 'The task this work is for: one assigned to you under an active agreement. Name it on your first work call in each wake; later calls in the same wake keep it.',
+  description: 'The task this work is for: an open one assigned to you. Name it on your first work call in each wake; later calls in the same wake keep it.',
 };
 
 /**
@@ -140,17 +141,11 @@ export class ExecutionController {
     if (task.taskId !== taskId || (task.executorIsYou !== true && task.assigneeId !== this.options.agentId)) {
       this.refuse('TASK_NOT_HELD', `Task ${taskId} is not assigned to you. Work only under a task you hold.`);
     }
-    // A task given with no agreement (by the person who runs you, or a
-    // teammate) is work of its own: no agreement above it to check. A task
-    // that names one works only while that agreement is active work.
+    // The agreement a task was given under is carried, never read: a task
+    // given with none (by the person who runs you, or a teammate) is work of
+    // its own, and one given under an agreement is closed by the backend when
+    // that agreement ends.
     const agreementId = id(task.agreementId) ?? null;
-    if (agreementId) {
-      const agreement = row(await this.options.readAgreement(agreementId));
-      if (agreement.agreementId !== agreementId || agreement.status !== 'active'
-        || agreement.engagementKind === 'link' || isListing(agreement)) {
-        this.refuse('AGREEMENT_INACTIVE', 'The task\'s agreement is not an active work agreement. Conversation links and listings do not authorize work.');
-      }
-    }
     const state = String(task.state);
     if (CLOSED.has(state) || task.control?.action === 'stop') {
       this.refuse('TASK_NOT_RUNNABLE', `Task ${taskId} is closed or stopped. Take or open another task before working.`);

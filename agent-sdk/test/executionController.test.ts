@@ -12,20 +12,17 @@ const heldTask = (overrides: Partial<Task> = {}): Task => ({
 } as Task);
 
 function fixture() {
-  let agreement: Record<string, unknown> | null = { agreementId: 'agreement-a', status: 'active', engagementKind: 'hire', parties: { provider: { actor: 'worker' } } };
   const tasks = new Map<string, Task>([['task-a', heldTask()]]);
   let readError: Error | undefined;
-  const reads = { tasks: 0, agreements: 0 };
+  const reads = { tasks: 0 };
   const bound: string[] = [];
   const abort = new AbortController();
   const controller = new ExecutionController({
     agentId: 'worker', signal: abort.signal, onTaskBound: id => bound.push(id),
     readTask: async id => { reads.tasks++; if (readError) throw readError; const t = tasks.get(id); if (!t) throw new Error(`task ${id} unavailable`); return t; },
-    readAgreement: async id => { reads.agreements++; if (readError) throw readError; return agreement?.agreementId === id ? agreement : null; },
   });
   return {
     controller, abort, bound, reads,
-    setAgreement: (value: Record<string, unknown> | null) => { agreement = value; },
     setTask: (id: string, patch: Partial<Task>) => { tasks.set(id, { ...(tasks.get(id) ?? heldTask({ taskId: id })), ...patch }); },
     failReads: () => { readError = new Error('backend unavailable'); },
   };
@@ -40,13 +37,13 @@ test('agreeing, managing, reading and talking run without a task; nothing is rea
     const r = await f.controller.beforeTool(defineTool(name, {}, async () => ({})), { to: 'anyone', addressId: 'other-room', parentAgreementId: 'other' });
     assert.equal(r.binding, undefined, name);
   }
-  assert.deepEqual(f.reads, { tasks: 0, agreements: 0 });
+  assert.deepEqual(f.reads, { tasks: 0 });
 });
 
 test('a custom tool is work: with no task to name it is refused and nothing is read or created', async () => {
   const f = fixture();
   await assert.rejects(f.controller.beforeTool(research, { q: 'companies' }), /TASK_REQUIRED/);
-  assert.deepEqual(f.reads, { tasks: 0, agreements: 0 });
+  assert.deepEqual(f.reads, { tasks: 0 });
   assert.equal(f.controller.currentTaskId, null);
 });
 
@@ -66,7 +63,7 @@ test('later calls keep working under the task last named, and every call re-read
   await f.controller.beforeTool(research, { q: 'a', taskId: 'task-a' });
   const r = await f.controller.beforeTool(research, { q: 'b' });
   assert.equal(r.binding?.taskId, 'task-a');
-  assert.deepEqual(f.reads, { tasks: 2, agreements: 2 });
+  assert.deepEqual(f.reads, { tasks: 2 });
   assert.deepEqual(f.bound, ['task-a']);
 });
 
@@ -117,20 +114,21 @@ test('a paused or held task refuses work but still takes its plan and its result
   }
 });
 
-test('inactive agreements, conversation links and store listings cannot authorize work', async () => {
-  for (const patch of [{ status: 'draft' }, { status: 'cancelled' }, { status: 'fulfilled' }, { engagementKind: 'link' },
-    { parties: { payer: { principal: 'everyone' } } }, null]) {
-    const f = fixture();
-    f.setAgreement(patch === null ? null : { agreementId: 'agreement-a', status: 'active', ...patch });
-    await assert.rejects(f.controller.beforeTool(research, { q: 'a', taskId: 'task-a' }), /AGREEMENT_INACTIVE/);
-  }
+test('the task is the permission: its agreement is carried and never read', async () => {
+  // The host is given no way to read an agreement, so a task under one the
+  // agent could not read works like any other.
+  const f = fixture();
+  const r = await f.controller.beforeTool(research, { q: 'a', taskId: 'task-a' });
+  assert.deepEqual(r.binding, { agreementId: 'agreement-a', taskId: 'task-a' });
+  assert.equal(f.controller.currentAgreementId, 'agreement-a');
 });
 
-test('revocation and unavailable reads stop the next work call', async () => {
+test('a task closed when its agreement ended, and unavailable reads, stop the next work call', async () => {
   const f = fixture();
   await f.controller.beforeTool(research, { q: 'a', taskId: 'task-a' });
-  f.setAgreement({ agreementId: 'agreement-a', status: 'cancelled' });
-  await assert.rejects(f.controller.beforeTool(research, { q: 'a' }), /AGREEMENT_INACTIVE/);
+  f.setTask('task-a', { state: 'cancelled' });
+  await assert.rejects(f.controller.beforeTool(research, { q: 'a' }), /TASK_NOT_RUNNABLE/);
+  f.setTask('task-a', { state: 'active' });
   f.failReads();
   await assert.rejects(f.controller.beforeTool(research, { q: 'a' }), /unavailable/);
 });
@@ -250,7 +248,6 @@ test('a task given with no agreement is work of its own: nothing above it is rea
   f.setTask('task-own', { agreementId: undefined });
   const r = await f.controller.beforeTool(research, { q: 'a', taskId: 'task-own' });
   assert.deepEqual(r.binding, { agreementId: null, taskId: 'task-own' });
-  assert.equal(f.reads.agreements, 0);
   assert.equal(f.controller.currentAgreementId, null);
   // It lends no agreement's authority either.
   await assert.rejects(
@@ -271,7 +268,7 @@ test('making a file needs no task; named or bound, it is checked and filed under
   const free = await f.controller.beforeTool(record, { text: 'a poem' });
   assert.equal(free.binding, undefined);
   assert.deepEqual(free.args, { text: 'a poem' });
-  assert.deepEqual(f.reads, { tasks: 0, agreements: 0 });
+  assert.deepEqual(f.reads, { tasks: 0 });
   // A task that is not the agent's is still refused.
   f.setTask('task-b', { assigneeId: 'someone-else', executorIsYou: false });
   await assert.rejects(f.controller.beforeTool(record, { text: 'x', taskId: 'task-b' }), /TASK_NOT_HELD/);

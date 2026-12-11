@@ -42,13 +42,14 @@ own execution policy can set it to `false`. It is a code check in the shared
 tool executor, so it covers nested calls and replayed wakes.
 
 The rule: a tool that does work runs only against a task the agent holds, and
-the task's agreement is the permission. Before such a tool runs, the host reads
-the task and its agreement with the agent's own credentials and requires that
-the task is assigned to this agent, that it is active and not paused, stopped,
-held by a dependency or awaiting plan review, and that its agreement is an
-active work agreement. Conversation links and store listings do not authorize
-work. Nothing is read off the message that woke the agent, and the host never
-opens a task on its own.
+holding the open task is the permission. Before such a tool runs, the host reads
+the task with the agent's own credentials and requires that the task is assigned
+to this agent and that it is active and not paused, stopped, held by a
+dependency or awaiting plan review. The agreement a task was given under is not
+read: the backend gives the right to work on a task, takes it back, and closes
+the task when that agreement ends. No task can be given under a conversation
+link or a store listing. Nothing is read off the message that woke the agent,
+and the host never opens a task on its own.
 
 The agent names the task in each wake. Every custom tool gets a `taskId`
 parameter the model fills; the handler never receives it. Later calls in the
