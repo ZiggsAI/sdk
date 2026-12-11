@@ -116,3 +116,25 @@ test('a search asks the store by meaning, keeps its order, and finds the offers 
   // The old offers board is not read for things.
   assert.equal(urls.some((u) => u.pathname.startsWith('/marketplace/offers')), false);
 });
+
+test('the filters go to the store list in the words its rows use, and a wrong one is refused', async () => {
+  const urls: URL[] = [];
+  mock.method(globalThis, 'fetch', async (url: string) => {
+    urls.push(new URL(String(url)));
+    return Response.json({ items: [], hasMore: false, nextCursor: null });
+  });
+  const out = (await marketplaceViewCapability.handler(
+    { kind: 'things', q: 'test plans', thing: 'page, file', price: 'paid', audience: 'workspace' },
+    env,
+  )) as { filteredBy?: Record<string, unknown> };
+  const asked = urls.find((u) => u.searchParams.get('q') === 'test plans')!;
+  assert.equal(asked.searchParams.get('thingKind'), 'thread,page,artifact,file');
+  assert.equal(asked.searchParams.get('price'), 'paid');
+  assert.equal(asked.searchParams.get('audience'), 'workspace');
+  assert.deepEqual(out.filteredBy, { thingKind: ['thread', 'page', 'artifact', 'file'], price: 'paid', audience: 'workspace' });
+  // The pages read only to name things and attach offers stay unfiltered.
+  assert.ok(urls.some((u) => !u.searchParams.has('thingKind')));
+
+  for (const bad of [{ thing: 'song' }, { price: 'cheap' }, { audience: 'mine' }])
+    await assert.rejects(() => marketplaceViewCapability.handler({ kind: 'things', ...bad }, env));
+});

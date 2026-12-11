@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `marketplace_view` narrows the store with `thing` (agent, page or file, comma separated), `price` (free or paid) and `audience` (everyone or workspace). The server applies them; the reply says what it was filtered by in `filteredBy`. `pullStoreAds` takes the same filters (`StoreAdsQuery`), and `storeThingWords` gives the words the store's rows use for each kind.
+
 ## 0.43.4
 
 - `marketplace_view` takes `q` and searches the store by meaning. It returns `things`: each agent, page or file once, with the offers on it as the ways to take it. `ads` is read as `things`. The default view is things and requests; the open offers board is read alone with `kind: 'offers'`.

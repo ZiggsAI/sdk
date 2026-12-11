@@ -240,12 +240,39 @@ export interface StoreAdOffer {
   about: { kind: string; id: string } | null;
 }
 
+/** What the store list can be asked for. */
+export interface StoreAdsQuery {
+  limit?: number;
+  cursor?: string;
+  /** Search by meaning, best fit first. */
+  q?: string;
+  /** Only these kinds of thing, in the words the rows use (`storeThingWords`). */
+  thingKind?: string[];
+  /** paid: an offer with a price above 0. free: the rest. */
+  price?: 'free' | 'paid';
+  /** Only the ads for everyone, or only those for your workspace and its company. */
+  audience?: 'everyone' | 'workspace';
+}
+
+/** The kinds a person names, and the words the store's rows use for each. */
+export const STORE_THING_WORDS = {
+  agent: ['agent'],
+  page: ['thread', 'page'],
+  file: ['artifact', 'file'],
+} as const;
+export type StoreThingKind = keyof typeof STORE_THING_WORDS;
+
+/** The row words for the kinds asked for. */
+export function storeThingWords(kinds: readonly StoreThingKind[]): string[] {
+  return [...new Set(kinds.flatMap((kind) => STORE_THING_WORDS[kind]))];
+}
+
 /**
  * The store list: ads for everyone and for your workspace, newest first, the
  * same row whatever an ad points at.
  */
 export async function pullStoreAds(
-  options: { limit?: number; cursor?: string; q?: string } | undefined,
+  options: StoreAdsQuery | undefined,
   creds: Creds,
 ): Promise<{ items: StoreAd[]; hasMore: boolean; nextCursor: string | null }> {
   assertCreds(creds, 'store ads pull');
@@ -254,6 +281,10 @@ export async function pullStoreAds(
   if (options?.cursor) params.set('cursor', options.cursor);
   // A search ranks the list by fit; the server records what was asked.
   if (options?.q?.trim()) params.set('q', options.q.trim());
+  // The server's filters, in the words its rows use (see STORE_THING_WORDS).
+  if (options?.thingKind?.length) params.set('thingKind', options.thingKind.join(','));
+  if (options?.price) params.set('price', options.price);
+  if (options?.audience) params.set('audience', options.audience);
   const qs = params.toString();
   const res = await fetch(`${getBackendUrl()}/store/ads${qs ? `?${qs}` : ''}`, {
     method: 'GET',

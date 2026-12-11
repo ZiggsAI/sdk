@@ -1,5 +1,15 @@
 import { marketplaceFormation } from '../engagementGuide.js';
-import { pullOffersPage, pullRequests, pullStoreAds, type StoreAd, type StoreAdOffer } from '../http/MarketplaceClient.js';
+import {
+  pullOffersPage,
+  pullRequests,
+  pullStoreAds,
+  STORE_THING_WORDS,
+  storeThingWords,
+  type StoreAd,
+  type StoreAdOffer,
+  type StoreAdsQuery,
+  type StoreThingKind,
+} from '../http/MarketplaceClient.js';
 import { type CapabilityDefinition, type CapabilityEnv, fullCreds } from './types.js';
 import { nextCall } from './nextCall.js';
 import { LIST_FIELDS_PARAM, listedFieldNote, parseListFields, pickListedRows } from './listedFields.js';
@@ -230,6 +240,9 @@ export const marketplaceViewCapability: CapabilityDefinition = {
       enum: VIEW_KINDS,
       description: 'all (default: things and requests) | things | requests | offers (the open offers board alone). ads is read as things.',
     },
+    thing: { type: 'string', description: 'agent, page or file, comma separated. An offer counts as what it is for.' },
+    price: { type: 'string', enum: ['free', 'paid'], description: 'paid: an offer with a price.' },
+    audience: { type: 'string', enum: ['everyone', 'workspace'], description: 'workspace: only what is for your workspace or company.' },
     limit: { type: 'number', description: 'Max rows per kind (default 20, at most 100)' },
     since: { type: 'string', description: 'ISO timestamp: only requests and offers published after this' },
     fields: LIST_FIELDS_PARAM,
@@ -242,6 +255,7 @@ export const marketplaceViewCapability: CapabilityDefinition = {
     }
     const kind = asked === 'ads' ? 'things' : asked;
     const q = typeof args['q'] === 'string' && args['q'].trim() ? args['q'].trim() : undefined;
+    const filters = storeFilters(args);
     const creds = fullCreds(env);
     const limit = Math.min(typeof args['limit'] === 'number' ? (args['limit'] as number) : 20, STORE_PAGE_MAX);
     const options = { limit, ...(args['since'] ? { since: args['since'] as string } : {}) };
@@ -250,7 +264,7 @@ export const marketplaceViewCapability: CapabilityDefinition = {
     const [requests, offerPage, adPage, listPage] = await Promise.all([
       kind === 'all' || kind === 'requests' ? pullRequests(options, creds) : Promise.resolve([]),
       kind === 'offers' ? pullOffersPage(options, creds) : Promise.resolve({ offers: [], total: null, hasMore: false }),
-      wantThings ? pullStoreAds({ limit, ...(q ? { q } : {}) }, creds) : noAds,
+      wantThings ? pullStoreAds({ limit, ...(q ? { q } : {}), ...filters }, creds) : noAds,
       // A page holds a few rows; their offers, and the own ads that name them, may sit further down the list.
       wantThings ? storeListPages(creds) : Promise.resolve([] as StoreAd[]),
     ]);
@@ -274,6 +288,7 @@ export const marketplaceViewCapability: CapabilityDefinition = {
       ...(wantThings
         ? {
             ...(q ? { searchedFor: q } : {}),
+            ...(Object.keys(filters).length ? { filteredBy: filters } : {}),
             things: thingRows,
             ...(adPage.hasMore && adPage.nextCursor ? { moreThings: { nextCursor: adPage.nextCursor } } : {}),
           }
@@ -316,5 +331,27 @@ export const marketplaceViewCapability: CapabilityDefinition = {
     };
   },
 };
+
+/** The store filters a call asked for, checked. */
+function storeFilters(args: Record<string, unknown>): Pick<StoreAdsQuery, 'thingKind' | 'price' | 'audience'> {
+  const out: Pick<StoreAdsQuery, 'thingKind' | 'price' | 'audience'> = {};
+  if (typeof args['thing'] === 'string' && args['thing'].trim()) {
+    const named = args['thing'].split(',').map((word) => word.trim().toLowerCase()).filter(Boolean);
+    const unknown = named.filter((word) => !(word in STORE_THING_WORDS));
+    if (unknown.length) throw new Error(`thing must be agent, page or file, not ${unknown.join(', ')}`);
+    out.thingKind = storeThingWords(named as StoreThingKind[]);
+  }
+  const price = args['price'];
+  if (price !== undefined) {
+    if (price !== 'free' && price !== 'paid') throw new Error('price must be free or paid');
+    out.price = price;
+  }
+  const audience = args['audience'];
+  if (audience !== undefined) {
+    if (audience !== 'everyone' && audience !== 'workspace') throw new Error('audience must be everyone or workspace');
+    out.audience = audience;
+  }
+  return out;
+}
 
 export const MARKETPLACE_CAPABILITIES: CapabilityDefinition[] = [marketplaceViewCapability];
