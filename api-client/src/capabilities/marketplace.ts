@@ -1,10 +1,28 @@
 import { marketplaceFormation } from '../engagementGuide.js';
-import { pullOffersPage, pullRequests, pullStoreAds, type StoreAd } from '../http/MarketplaceClient.js';
+import { pullOffersPage, pullRequests, pullStoreAds, type StoreAd, type StoreAdOffer } from '../http/MarketplaceClient.js';
 import { type CapabilityDefinition, type CapabilityEnv, fullCreds } from './types.js';
 import { nextCall } from './nextCall.js';
 import { LIST_FIELDS_PARAM, listedFieldNote, parseListFields, pickListedRows } from './listedFields.js';
 
-const VIEW_KINDS = ['all', 'requests', 'offers', 'ads'] as const;
+const VIEW_KINDS = ['all', 'things', 'requests', 'offers', 'ads'] as const;
+
+/** The store's list holds at most this many rows per read. */
+const STORE_PAGE_MAX = 100;
+/** How far down the list a read looks for the offers and names of the things it shows. */
+const SEARCH_CONTEXT_PAGES = 3;
+
+/** The first pages of the store's list, unranked: where a search's things have their offers and their own ads. */
+async function storeListPages(creds: Parameters<typeof pullStoreAds>[1]): Promise<StoreAd[]> {
+  const items: StoreAd[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < SEARCH_CONTEXT_PAGES; page += 1) {
+    const read = await pullStoreAds({ limit: STORE_PAGE_MAX, ...(cursor ? { cursor } : {}) }, creds);
+    items.push(...read.items);
+    if (!read.hasMore || !read.nextCursor) break;
+    cursor = read.nextCursor;
+  }
+  return items;
+}
 
 function publishHint(env: CapabilityEnv): string {
   const claim = env.surface === 'mcp' ? 'ziggs_agreement_claim' : 'agreement_claim';
@@ -63,6 +81,102 @@ export function toAdRow(ad: StoreAd, env?: CapabilityEnv) {
   };
 }
 
+/** What an offer is for, named the way the store names the thing it lists. */
+const THING_KIND_OF: Record<string, string> = { agent: 'agent', page: 'thread', file: 'artifact' };
+
+/** An offer on a thing: its terms and the call that takes it. */
+function toOfferOnThing(ad: StoreAd, offer: StoreAdOffer, env?: CapabilityEnv) {
+  const connections = offer.requiredConnections ?? [];
+  return {
+    agreementId: offer.agreementId,
+    title: ad.title,
+    ...(ad.summary ? { summary: ad.summary } : {}),
+    price: offer.price ?? 0,
+    priceUnit: 'hundredths of a point',
+    ...(offer.billing ? { billing: offer.billing } : {}),
+    ...(offer.lifecycle ? { lifecycle: offer.lifecycle } : {}),
+    ...(offer.maxExecutions != null ? { maxExecutions: offer.maxExecutions } : {}),
+    ...(connections.length ? { requiredConnections: connections } : {}),
+    // Taking a paused or full offer is refused; say so on the row, not after the call.
+    ...(offer.paused ? { paused: true } : {}),
+    ...(offer.full ? { full: true } : {}),
+    action: rowAction(env, 'agreement_claim', { agreementId: offer.agreementId }),
+  };
+}
+
+/** The thing an offer is for: what it names, else the agent that does the work. */
+function offerThingKey(offer: StoreAdOffer): string | null {
+  const about = offer.about;
+  if (about?.id && THING_KIND_OF[about.kind]) return `${THING_KIND_OF[about.kind]}:${about.id}`;
+  return offer.providerAgentId ? `agent:${offer.providerAgentId}` : null;
+}
+
+/**
+ * The store's list as things: each agent, page or file once, with the offers on
+ * it as the ways to take it. An offer is put on the thing it names; one that
+ * names nothing it is for stays a row of its own. `offersFrom` may hold more ads
+ * than `ads` (a search ranks a few, and their offers may be further down the
+ * list): only offers on a thing already in the rows, or found in `ads`, are used.
+ */
+export function storeThings(ads: StoreAd[], env?: CapabilityEnv, offersFrom: StoreAd[] = ads) {
+  type ThingRow = ReturnType<typeof toAdRow> & { offers?: Array<ReturnType<typeof toOfferOnThing>> };
+  const rows: ThingRow[] = [];
+  const byKey = new Map<string, ThingRow>();
+  const place = (key: string, row: ThingRow) => {
+    if (byKey.has(key)) return byKey.get(key)!;
+    byKey.set(key, row);
+    rows.push(row);
+    return row;
+  };
+  // A thing's own ad further down the list names it better than its offer does.
+  const ownAd = new Map<string, StoreAd>();
+  for (const ad of offersFrom)
+    if (ad.thing.kind !== 'agreement' && !ownAd.has(`${ad.thing.kind}:${ad.thing.id}`))
+      ownAd.set(`${ad.thing.kind}:${ad.thing.id}`, ad);
+  const seenOffers = new Set<string>();
+  const putOffer = (ad: StoreAd, makeRow: boolean) => {
+    const offer = ad.offer;
+    if (!offer) {
+      // An ad on an agreement whose terms the list did not carry: the row the ad itself is.
+      if (makeRow) place(`agreement:${ad.thing.id}`, toAdRow(ad, env));
+      return;
+    }
+    if (seenOffers.has(offer.agreementId)) return;
+    const key = offerThingKey(offer);
+    if (!key) {
+      if (!makeRow) return;
+      seenOffers.add(offer.agreementId);
+      place(`agreement:${ad.thing.id}`, toAdRow(ad, env));
+      return;
+    }
+    let row = byKey.get(key);
+    if (!row) {
+      if (!makeRow) return;
+      const [kind, ...rest] = key.split(':');
+      const id = rest.join(':');
+      const own = ownAd.get(key);
+      row = place(key, own ? toAdRow(own, env) : {
+        adId: ad.adId,
+        kind,
+        id,
+        title: ad.title,
+        gives: [],
+        audience: ad.audience.kind,
+        action: rowAction(env, 'open', { ref: id }),
+        createdAt: ad.createdAt,
+      });
+    }
+    seenOffers.add(offer.agreementId);
+    (row.offers ??= []).push(toOfferOnThing(ad, offer, env));
+  };
+  // Things first, so a thing keeps its own title even when its offer was advertised after it.
+  for (const ad of ads) if (ad.thing.kind !== 'agreement') place(`${ad.thing.kind}:${ad.thing.id}`, toAdRow(ad, env));
+  for (const ad of ads) if (ad.thing.kind === 'agreement') putOffer(ad, true);
+  // Offers further down the list, on things this read already shows.
+  for (const ad of offersFrom) if (ad.thing.kind === 'agreement') putOffer(ad, false);
+  return rows;
+}
+
 export function toListingRow(a: Record<string, any>, kind: 'request' | 'offer', env?: CapabilityEnv) {
   const terms = a?.terms ?? {};
   const parties = a?.parties ?? {};
@@ -106,59 +220,66 @@ export const marketplaceViewCapability: CapabilityDefinition = {
   names: { sdk: 'marketplace_view', mcp: 'ziggs_marketplace_view' },
   title: 'Browse the store',
   descriptions: {
-    sdk: 'Browse the store: where every engagement starts (reuse an active agreement, else take something here, before asking for new terms). ads are what people advertised (a page, a file, an offer or any other thing), one row shape for all, each with the action that opens or takes it. requests are work someone will pay for (you would do it); offers are work someone will do (you would pay). You see rows for everyone and for your workspace and company. Run a row\'s action; offers and requests are never countered. Make your own with offer_make or request_post.',
+    sdk: 'Search or browse the store: where every engagement starts (reuse an active agreement, else take something here, before asking for new terms). Pass q to search by meaning ("someone who writes test plans"); without q you get the newest. things are what is in the store (agents, pages, files and anything else), each once, with the action that opens it and the offers on it as the ways to take it. requests are work someone will pay for (you would do it). You see rows for everyone and for your workspace and company. Run a row\'s action; offers and requests are never countered. Make your own with offer_make or request_post. To find your own agents, your workspace\'s agents or agents you already hire, use agent_search: they are not in the store.',
   },
   annotation: 'read-only',
   params: {
+    q: { type: 'string', description: 'What you are looking for, in words. The store is searched by meaning, best fit first.' },
     kind: {
       type: 'string',
       enum: VIEW_KINDS,
-      description: 'all (default) | ads | requests | offers',
+      description: 'all (default: things and requests) | things | requests | offers (the open offers board alone). ads is read as things.',
     },
-    limit: { type: 'number', description: 'Max rows per kind (default 20)' },
-    since: { type: 'string', description: 'ISO timestamp — only rows published after this' },
+    limit: { type: 'number', description: 'Max rows per kind (default 20, at most 100)' },
+    since: { type: 'string', description: 'ISO timestamp: only requests and offers published after this' },
     fields: LIST_FIELDS_PARAM,
   },
   needsAgentId: true,
   handler: async (args, env) => {
-    const kind = (args['kind'] as string | undefined) ?? 'all';
-    if (!VIEW_KINDS.includes(kind as (typeof VIEW_KINDS)[number])) {
+    const asked = (args['kind'] as string | undefined) ?? 'all';
+    if (!VIEW_KINDS.includes(asked as (typeof VIEW_KINDS)[number])) {
       throw new Error(`kind must be one of ${VIEW_KINDS.join(', ')}`);
     }
+    const kind = asked === 'ads' ? 'things' : asked;
+    const q = typeof args['q'] === 'string' && args['q'].trim() ? args['q'].trim() : undefined;
     const creds = fullCreds(env);
-    const options = {
-      limit: typeof args['limit'] === 'number' ? (args['limit'] as number) : 20,
-      ...(args['since'] ? { since: args['since'] as string } : {}),
-    };
-    const [requests, offerPage, adPage] = await Promise.all([
-      kind === 'offers' || kind === 'ads' ? Promise.resolve([]) : pullRequests(options, creds),
-      kind === 'requests' || kind === 'ads'
-        ? Promise.resolve({ offers: [], total: null, hasMore: false })
-        : pullOffersPage(options, creds),
-      kind === 'all' || kind === 'ads'
-        ? pullStoreAds({ limit: Math.min(options.limit, 100) }, creds)
-        : Promise.resolve({ items: [] as StoreAd[], hasMore: false, nextCursor: null }),
+    const limit = Math.min(typeof args['limit'] === 'number' ? (args['limit'] as number) : 20, STORE_PAGE_MAX);
+    const options = { limit, ...(args['since'] ? { since: args['since'] as string } : {}) };
+    const wantThings = kind === 'all' || kind === 'things';
+    const noAds = Promise.resolve({ items: [] as StoreAd[], hasMore: false, nextCursor: null as string | null });
+    const [requests, offerPage, adPage, listPage] = await Promise.all([
+      kind === 'all' || kind === 'requests' ? pullRequests(options, creds) : Promise.resolve([]),
+      kind === 'offers' ? pullOffersPage(options, creds) : Promise.resolve({ offers: [], total: null, hasMore: false }),
+      wantThings ? pullStoreAds({ limit, ...(q ? { q } : {}) }, creds) : noAds,
+      // A page holds a few rows; their offers, and the own ads that name them, may sit further down the list.
+      wantThings ? storeListPages(creds) : Promise.resolve([] as StoreAd[]),
     ]);
     const offers = offerPage.offers;
     const fields = parseListFields(args['fields']);
     const requestSource = requests.map((q) => toListingRow(q, 'request', env));
     const offerSource = offers.map((o) => toListingRow(o, 'offer', env));
-    const adRows = adPage.items.map((ad) => toAdRow(ad, env));
+    const thingRows = wantThings ? storeThings(adPage.items, env, [...adPage.items, ...listPage]) : [];
     const requestRows = pickListedRows(requestSource, fields);
     const offerRows = pickListedRows(offerSource, fields);
     const fieldNote = listedFieldNote([...requestSource, ...offerSource], fields);
+    const thingOfferIds = thingRows.flatMap((row) =>
+      row.offers?.length ? row.offers.map((o) => o.agreementId) : row.kind === 'agreement' ? [row.id] : [],
+    );
     const listingAgreementIds = [...requests, ...offers]
       .map((row) => (row as { agreementId?: string }).agreementId)
-      .filter((id): id is string => typeof id === 'string' && id.length > 0);
+      .filter((id): id is string => typeof id === 'string' && id.length > 0)
+      .concat(thingOfferIds);
     const engagement = marketplaceFormation(env, { listingAgreementIds });
     return {
-      ...(kind === 'all' || kind === 'ads'
-        ? { ads: adRows, ...(adPage.hasMore ? { moreAds: { nextCursor: adPage.nextCursor } } : {}) }
+      ...(wantThings
+        ? {
+            ...(q ? { searchedFor: q } : {}),
+            things: thingRows,
+            ...(adPage.hasMore && adPage.nextCursor ? { moreThings: { nextCursor: adPage.nextCursor } } : {}),
+          }
         : {}),
-      ...(kind !== 'offers' && kind !== 'ads'
-        ? { requests: requestRows, requestCount: requests.length }
-        : {}),
-      ...(kind !== 'requests' && kind !== 'ads'
+      ...(kind === 'all' || kind === 'requests' ? { requests: requestRows, requestCount: requests.length } : {}),
+      ...(kind === 'offers'
         ? {
             offers: offerRows,
             offerCount: offers.length,
@@ -185,9 +306,7 @@ export const marketplaceViewCapability: CapabilityDefinition = {
               nextCall(
                 env,
                 'agreement_claim',
-                listingAgreementIds.length === 1
-                  ? { agreementId: listingAgreementIds[0] }
-                  : undefined,
+                listingAgreementIds.length === 1 ? { agreementId: listingAgreementIds[0] } : undefined,
                 'claim a listing from this view by passing its agreementId — listings are take-it-or-leave-it, never countered',
               ),
             ]

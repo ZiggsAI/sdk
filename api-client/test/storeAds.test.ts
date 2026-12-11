@@ -17,25 +17,102 @@ const ad = (kind: string, id: string) => ({
   createdAt: '2026-12-03T00:00:00.000Z',
 });
 
-test('the store read lists ads in one row shape, each with the call that opens or takes it', async () => {
+const env = { creds: { operatorKey: 'test', agentId: 'agent-1' }, surface: 'mcp' as const, webUrl: 'http://localhost:1234' };
+
+type Row = { kind: string; id: string; title: string; action: { tool: string; args: Record<string, string> }; offers?: Array<{ agreementId: string; price: number; paused?: boolean; action: { tool: string; args: Record<string, string> } }> };
+
+/** An ad on an offer, as the store's list carries it. */
+const offerAd = (id: string, about: { kind: string; id: string } | null, over: Record<string, unknown> = {}) => ({
+  ...ad('agreement', id),
+  title: `Offer ${id}`,
+  offer: { agreementId: id, price: 300, billing: 'per_task', lifecycle: null, maxExecutions: null, requiredConnections: [], paused: false, full: false, providerAgentId: null, about, ...over },
+});
+
+test('the store read lists things in one row shape, each with the call that opens it', async () => {
   const urls: string[] = [];
   mock.method(globalThis, 'fetch', async (url: string) => {
     urls.push(String(url));
     return Response.json({ items: [ad('thread', 'page-1'), ad('artifact', 'file-1'), ad('agreement', 'offer-1')], hasMore: false, nextCursor: null });
   });
-  const out = (await marketplaceViewCapability.handler({ kind: 'ads' }, {
-    creds: { operatorKey: 'test', agentId: 'agent-1' },
-    surface: 'mcp',
-    webUrl: 'http://localhost:1234',
-  })) as { ads: Array<{ kind: string; id: string; action: { tool: string; args: Record<string, string> } }>; offers?: unknown };
-  assert.deepEqual(urls.map((u) => new URL(u).pathname), ['/store/ads']);
+  // `ads` is still read, as things.
+  const out = (await marketplaceViewCapability.handler({ kind: 'ads' }, env)) as { things: Row[]; offers?: unknown };
+  // Only the store's list is read, never the old offers board.
+  assert.deepEqual([...new Set(urls.map((u) => new URL(u).pathname))], ['/store/ads']);
   assert.equal(out.offers, undefined);
   assert.deepEqual(
-    out.ads.map((row) => [row.kind, row.action.tool, row.action.args]),
+    out.things.map((row) => [row.kind, row.action.tool, row.action.args]),
     [
       ['thread', 'ziggs_open', { ref: 'page-1' }],
       ['artifact', 'ziggs_open', { ref: 'file-1' }],
+      // An offer that names nothing it is for stays a row of its own.
       ['agreement', 'ziggs_agreement_claim', { agreementId: 'offer-1' }],
     ],
   );
+});
+
+test('each thing is listed once, with the offers on it as the ways to take it', async () => {
+  mock.method(globalThis, 'fetch', async () =>
+    Response.json({
+      items: [
+        // The offer was advertised after the agent; the agent keeps its own title.
+        offerAd('offer-a', { kind: 'agent', id: 'writer' }),
+        { ...ad('agent', 'writer'), title: 'Test writer' },
+        { ...ad('agent', 'writer'), adId: 'ad-writer-ws', audience: { kind: 'workspace', id: 'ws' } },
+        offerAd('offer-b', null, { providerAgentId: 'writer', paused: true }),
+        offerAd('offer-c', { kind: 'file', id: 'f-9' }),
+      ],
+      hasMore: false,
+      nextCursor: null,
+    }),
+  );
+  const out = (await marketplaceViewCapability.handler({ kind: 'things' }, env)) as { things: Row[] };
+  assert.deepEqual(out.things.map((row) => [row.kind, row.id]), [['agent', 'writer'], ['artifact', 'f-9']]);
+  const [writer, file] = out.things;
+  assert.equal(writer.title, 'Test writer');
+  assert.deepEqual(writer.offers?.map((o) => [o.agreementId, o.price, o.paused ?? false, o.action.tool]), [
+    ['offer-a', 300, false, 'ziggs_agreement_claim'],
+    ['offer-b', 300, true, 'ziggs_agreement_claim'],
+  ]);
+  // A file only its offer lists still gets its row, opened by its id.
+  assert.deepEqual(file.action.args, { ref: 'f-9' });
+  assert.deepEqual(file.offers?.map((o) => o.agreementId), ['offer-c']);
+});
+
+test('a search asks the store by meaning, keeps its order, and finds the offers on what it found further down the list', async () => {
+  const urls: URL[] = [];
+  mock.method(globalThis, 'fetch', async (raw: string) => {
+    const url = new URL(raw);
+    urls.push(url);
+    if (url.pathname !== '/store/ads') return Response.json([]);
+    return url.searchParams.get('q')
+      ? Response.json({ items: [{ ...ad('agent', 'planner'), title: 'Test planner' }, ad('thread', 'page-2'), offerAd('offer-s', { kind: 'agent', id: 'sheets' })], hasMore: true, nextCursor: 'c2' })
+      : Response.json({
+          items: [
+            offerAd('offer-p', { kind: 'agent', id: 'planner' }),
+            offerAd('offer-x', { kind: 'agent', id: 'other' }),
+            offerAd('offer-s', { kind: 'agent', id: 'sheets' }),
+            { ...ad('agent', 'sheets'), title: 'Sheet maker' },
+          ],
+          hasMore: false,
+          nextCursor: null,
+        });
+  });
+  const out = (await marketplaceViewCapability.handler({ q: '  someone who writes test plans ' }, env)) as {
+    searchedFor: string;
+    things: Row[];
+    moreThings?: { nextCursor: string };
+    requests: unknown[];
+  };
+  const searched = urls.find((u) => u.searchParams.get('q'));
+  assert.equal(searched?.searchParams.get('q'), 'someone who writes test plans');
+  assert.equal(out.searchedFor, 'someone who writes test plans');
+  assert.deepEqual(out.things.map((row) => row.id), ['planner', 'page-2', 'sheets']);
+  // Found only by its offer: named by its own ad further down, not by the offer's words.
+  assert.equal(out.things[2].title, 'Sheet maker');
+  // Only the offer on what the search found, not every offer further down.
+  assert.deepEqual(out.things[0].offers?.map((o) => o.agreementId), ['offer-p']);
+  assert.deepEqual(out.moreThings, { nextCursor: 'c2' });
+  assert.ok(Array.isArray(out.requests));
+  // The old offers board is not read for things.
+  assert.equal(urls.some((u) => u.pathname.startsWith('/marketplace/offers')), false);
 });
