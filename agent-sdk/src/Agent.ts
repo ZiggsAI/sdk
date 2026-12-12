@@ -2149,6 +2149,9 @@ export class Agent {
           return this.handleResourceEvent(event);
         },
         onTaskControlCheck: (taskId) => this.observeBlockedTaskControl(taskId),
+        // A wake here that opened this task for itself, or took it by name, is
+        // already doing its work.
+        isTaskRunning: (taskId) => !!this.activeTaskRuns.get(taskId)?.size,
         // work delivered by the inbox's task channel, not by a chat
         // row — this is what reaches a task under a chat-less agreement or one
         // the agent assigned to itself.

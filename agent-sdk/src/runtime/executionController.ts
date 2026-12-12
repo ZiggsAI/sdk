@@ -12,7 +12,7 @@ export interface ExecutionBinding { agreementId: string | null; taskId: string }
 interface ControllerOptions {
   agentId: string;
   readTask(id: string): Promise<Task>;
-  /** Called the first time a task is verified for work in this wake. */
+  /** Called when this wake takes a task: when it opens one for itself, and the first time one is verified for work. */
   onTaskBound?(taskId: string): void;
   signal?: AbortSignal;
 }
@@ -170,8 +170,14 @@ export class ExecutionController {
     const taskId = id(task.taskId);
     if (!taskId) return;
     // The agent opened a task for itself: that is the task it means to work
-    // under next. It is verified like any other before a tool runs.
-    if (name === 'task_create' && (task.assigneeId === this.options.agentId || task.executorIsYou === true)) this.named = taskId;
+    // under next. It is verified like any other before a tool runs. This wake
+    // holds it from now, not from its first work call: the task also reaches
+    // the agent as a delivery of its own, and the host must already know a
+    // wake has it, or it starts a second one that does the job again.
+    if (name === 'task_create' && (task.assigneeId === this.options.agentId || task.executorIsYou === true)) {
+      this.named = taskId;
+      this.options.onTaskBound?.(taskId);
+    }
     if (name === 'task_set_result' && CLOSED.has(String(task.state))) {
       if (this.binding?.taskId === taskId) this.closedTaskId = taskId;
       if (this.named === taskId) this.named = null;

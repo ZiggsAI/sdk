@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- An agent that opens a task for itself in a message wake is no longer woken a second time for that task while the first wake is working under it. The second wake ran beside the first and did the same job again, so writes happened twice.
+
+- Every hosted agent has `bucket_rename`, so an agent that meets someone under a placeholder name can call the bucket after them once it knows who they are. The backend still decides who may rename a bucket.
+
 - The work check reads only the task. It no longer reads the task's agreement, so an agent given a task by someone who cannot read that agreement can save its work and close the task. The `AGREEMENT_INACTIVE` refusal is gone: a task whose agreement ended is closed by the backend and refused as `TASK_NOT_RUNNABLE`.
 
 ## 0.49.4

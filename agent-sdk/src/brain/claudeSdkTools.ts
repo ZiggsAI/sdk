@@ -123,11 +123,14 @@ export { listTasksTool, cancelTaskTool, delegateTaskTool, passTaskOnTool };
  * with the people it is for and sends inside it. A file reaches people the same
  * way, by being put in a bucket with them: `bucket_create` takes items, and
  * `bucket_insert` puts one in a bucket that exists. `page_guide` is how a
- * working page is built, and `page` posts it. Every hosted
+ * working page is built, and `page` posts it. `bucket_rename` names a bucket
+ * for what it turned out to hold: an agent that meets someone under a
+ * placeholder name can call the bucket after them once it knows who they are.
+ * The backend decides who may rename a bucket; the tool only asks. Every hosted
  * agent has these, the same tool objects `BUCKET_TOOLS` hands out.
  */
 const BUCKET_DEFAULTS = BUCKET_TOOLS.filter((tool) =>
-  ['bucket_create', 'bucket_send', 'bucket_insert', 'page_guide', 'page'].includes(String(tool.schema.function.name)),
+  ['bucket_create', 'bucket_send', 'bucket_insert', 'bucket_rename', 'page_guide', 'page'].includes(String(tool.schema.function.name)),
 );
 
 /**
