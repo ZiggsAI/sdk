@@ -46,6 +46,14 @@ export interface InboxLoopDeps {
   /** `wake.bucket`: the bucket the task was put in, when it is in one of this agent's. */
   onTask?: (task: InboxTaskRef, inputs: TaskInputRef[], wake?: { bucket?: LaneBucket }) => Promise<void>;
   /**
+   * Whether a wake on this host is already working under this task. An agent
+   * that opens a task for itself in a message wake works under it there; the
+   * task then arrives here as its own delivery, and a second wake would do the
+   * same job again beside the first. While this answers true the task stays
+   * listed, and it is taken up once that wake has finished, if it is still open.
+   */
+  isTaskRunning?: (taskId: string) => boolean;
+  /**
    * A marketplace request doorbell. The host MUST triage with a plain
    * string compare and return without an LLM wake on miss — otherwise every
    * public request burns a full Claude turn per published supplier.
@@ -659,7 +667,7 @@ export async function pollInboxOnce(
     // One wake per task at a time. While it runs, the task and its receipts
     // stay listed; they are taken up again once it has finished.
     const runKey = `task:${task.taskId}`;
-    if (dispatch.has(runKey)) { alreadyRunning++; continue; }
+    if (dispatch.has(runKey) || deps.isTaskRunning?.(task.taskId)) { alreadyRunning++; continue; }
     const key = `task:${task.taskId}:${task.updatedAt ?? ''}:${task.executionContext?.contextId ?? ''}`;
     const receiptKeys = receipts.map(receipt => `task-receipt:${deliveryHandlingId(receipt)}`);
     // A timestamp is not a causal sequence: a new input can share its owner's

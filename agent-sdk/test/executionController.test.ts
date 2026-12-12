@@ -89,6 +89,20 @@ test('a task the agent opens for itself is the one it works under next; a task o
   assert.equal((await f.controller.beforeTool(research, { q: 'a' })).binding?.taskId, 'task-new');
 });
 
+test('a task the agent opens for itself is this wake\'s from the moment it is opened', async () => {
+  // The task also reaches the agent as a delivery of its own. The host has to
+  // know a wake already has it before the first work call, or it starts a
+  // second wake that does the same job.
+  const f = fixture();
+  f.controller.observeTool('task_create', { task: heldTask({ taskId: 'task-other', assigneeId: 'someone-else' }) });
+  assert.deepEqual(f.bound, [], 'a task opened for someone else is not this wake\'s');
+  f.controller.observeTool('task_create', { ok: false, task: heldTask({ taskId: 'task-refused' }) });
+  assert.deepEqual(f.bound, [], 'a refused task_create opens nothing');
+  f.setTask('task-new', {});
+  f.controller.observeTool('task_create', heldTask({ taskId: 'task-new' }));
+  assert.deepEqual(f.bound, ['task-new']);
+});
+
 test('a task that is not held, closed or stopped cannot be worked', async () => {
   for (const [patch, code] of [
     [{ assigneeId: 'someone-else' }, /TASK_NOT_HELD/], [{ taskId: 'task-b' }, /TASK_NOT_HELD/],

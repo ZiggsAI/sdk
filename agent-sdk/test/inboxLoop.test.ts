@@ -635,6 +635,34 @@ describe('pollInboxOnce — task channel (ZIG-973)', () => {
     assert.equal(res.deliveries, 0);
   });
 
+  it('does not start a second wake for a task a wake on this host already works under', async () => {
+    // An agent that opens a task for itself in a message wake works under it
+    // there. The task arrives here too: woken again, it would do the job twice.
+    mock.method(globalThis, 'fetch', withActionOwnerFixtures(inboxWithTasks([TASK])));
+    const seenTasks: string[] = [];
+    let running = true;
+    const deps = {
+      creds: { operatorKey: 'k', agentId: 'agent-1' },
+      ownAgentId: 'agent-1',
+      seen: new SeenMessages(),
+      onMessage: async () => {},
+      onResourceEvent: async () => {},
+      onTask: async (t: { taskId: string }) => { seenTasks.push(t.taskId); },
+      isTaskRunning: (taskId: string) => running && taskId === 't-1',
+    };
+
+    const during = await pollInboxOnce(deps);
+    assert.deepEqual(seenTasks, [], 'no second wake while the first has the task');
+    assert.equal(during.tasksDelivered, 0);
+    assert.equal(during.alreadyRunning, 1);
+
+    // That wake finished and left the task open: it is taken up now.
+    running = false;
+    const after = await pollInboxOnce(deps);
+    assert.deepEqual(seenTasks, ['t-1']);
+    assert.equal(after.tasksDelivered, 1);
+  });
+
   it('does not redeliver an unchanged open task on the next pass', async () => {
     mock.method(globalThis, 'fetch', withActionOwnerFixtures(inboxWithTasks([TASK])));
     const seen = new SeenMessages();
