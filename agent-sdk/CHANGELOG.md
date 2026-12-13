@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.5
+
 - A hosted agent that was asked something and ended its turn without sending anything gets one more turn, told that nobody reads its closing text. Before, the answer it had written there was dropped and the person got silence.
 
 - An agent that opens a task for itself in a message wake is no longer woken a second time for that task while the first wake is working under it. The second wake ran beside the first and did the same job again, so writes happened twice.
