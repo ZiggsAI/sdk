@@ -1669,3 +1669,56 @@ describe('wakeAgreementOf', () => {
     assert.equal(wakeAgreementOf(undefined), undefined);
   });
 });
+
+describe('ClaudeBrain: asked, and ended without sending', () => {
+  const { UNSENT_REPLY_NUDGE, shouldNudgeUnsentReply } = claudeBrainModule;
+  const build = (turns: Array<{ prompt: string; resume?: string }>) => {
+    const toolManager = new ToolManager();
+    toolManager.registerAll(CLAUDE_SDK_TOOLS);
+    const queryFn = async function* (input: { prompt: string; options: { resume?: string } }) {
+      turns.push({ prompt: input.prompt, resume: input.options.resume });
+      yield { type: 'result', subtype: 'success', result: 'Here is the whole answer, as closing text.',
+        session_id: 'sess-1', usage: { input_tokens: 1, output_tokens: 1 }, total_cost_usd: 0, num_turns: 1 };
+    };
+    return new ClaudeBrain({
+      workflow: WORKFLOW, toolManager, description: 'Test', model: 'claude-sonnet-5-5',
+      anthropicKey: 'test-key', operatorKey: 'op-key', agentId: 'claude-test', queryFn: queryFn as never,
+      readAgreement: async () => null,
+    });
+  };
+  const eff: EffectHandler = (async (effect: Effect) =>
+    effect.kind === 'read-context' ? { history: [], agreements: [], agents: [], users: [] } : { ok: true }) as EffectHandler;
+  const identity = { agentId: 'claude-test', sessionId: 'chat-1', laneKey: 'claude-test:chat-1' };
+
+  it('gets one more turn on the same transcript, told that nobody reads its closing text', async () => {
+    const turns: Array<{ prompt: string; resume?: string }> = [];
+    await build(turns).tick({
+      event: { type: 'message', intent: 'request', text: 'Summarise the meeting', senderId: 'person-1', senderType: 'USER' },
+      identity, eff,
+    });
+    assert.equal(turns.length, 2, 'the silent turn is followed by exactly one more');
+    assert.equal(turns[1].prompt, UNSENT_REPLY_NUDGE);
+    assert.equal(turns[1].resume, 'sess-1', 'the extra turn continues the transcript that holds the answer');
+    assert.notEqual(turns[0].prompt, UNSENT_REPLY_NUDGE);
+  });
+
+  it('is left alone when nobody asked: news and its own messages earn no reply', async () => {
+    for (const event of [
+      { type: 'message', text: 'fyi', senderId: 'person-1', senderType: 'USER' },
+      { type: 'message', intent: 'request', text: 'echo', senderId: 'claude-test', senderType: 'AGENT' },
+    ]) {
+      const turns: Array<{ prompt: string; resume?: string }> = [];
+      await build(turns).tick({ event, identity, eff });
+      assert.equal(turns.length, 1, JSON.stringify(event));
+    }
+  });
+
+  it('the extra turn is only for a turn that was asked, sent nothing, was not stopped and left a transcript', () => {
+    const silent = { asked: true, sent: false, stopped: false, sessionId: 'sess-1' };
+    assert.equal(shouldNudgeUnsentReply(silent), true);
+    assert.equal(shouldNudgeUnsentReply({ ...silent, asked: false }), false);
+    assert.equal(shouldNudgeUnsentReply({ ...silent, sent: true }), false);
+    assert.equal(shouldNudgeUnsentReply({ ...silent, stopped: true }), false, 'a guard that cut the wake short is not answered with more spend');
+    assert.equal(shouldNudgeUnsentReply({ ...silent, sessionId: undefined }), false);
+  });
+});

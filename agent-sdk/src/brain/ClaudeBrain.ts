@@ -22,6 +22,8 @@ import {
 } from './claudeCognition.js';
 import { assertHostedAgentZiggsTools } from './hostedAgentConnection.js';
 import { runtimeLog } from '../shared/runtimeLog.js';
+import { WakeEffects } from '../runtime/wakeEffects.js';
+import { wakeWasAsked } from '../runtime/wakeOutcome.js';
 import type { TickInput, TickOutput } from './ZiggsBrain.js';
 import {
   resolveOnBehalfAgreementId,
@@ -117,6 +119,33 @@ const MAX_TASK_INPUT_TOKENS = Number(process.env.CLAUDE_SDK_MAX_INPUT_TOKENS ?? 
  * LLM (and logs loudly) instead of draining the key. */
 const WAKE_WINDOW_MS = 10 * 60_000;
 const MAX_WAKES_PER_WINDOW = Number(process.env.CLAUDE_SDK_MAX_WAKES_PER_WINDOW ?? 40);
+
+/**
+ * Said to the model once, when a wake that was asked something ended without
+ * sending anything. The model's closing text is a private note: a turn that
+ * puts the answer there has answered nobody. Seen on a hosted agent that read
+ * a long request, did the reads, wrote the whole answer as its closing text
+ * and stopped; the person waited and got nothing.
+ */
+export const UNSENT_REPLY_NUDGE = [
+  'You ended your turn without sending anything.',
+  'The one who wrote to you sees only what you send with your reply tool. Your reasoning and your closing text are private notes nobody reads.',
+  'If you have an answer, a question or a refusal for them, send it now, in full.',
+  'If you decided that nothing should be sent, end your turn again without calling a tool.',
+].join(' ');
+
+/**
+ * Whether a finished turn gets that one extra turn: it was asked, it sent
+ * nothing, no guard stopped it, and there is a transcript to continue.
+ */
+export function shouldNudgeUnsentReply(turn: {
+  asked: boolean;
+  sent: boolean;
+  stopped: boolean;
+  sessionId: string | undefined;
+}): boolean {
+  return turn.asked && !turn.sent && !turn.stopped && !!turn.sessionId;
+}
 
 /**
  * Resumed-transcript ceiling. Each wake resumes the lane's Claude
@@ -460,13 +489,21 @@ export class ClaudeBrain implements Brain {
     // a crash-replay of the same event derives the same keys, so the backend
     // drops the duplicate artifacts / no-ops the repeated task transitions.
     const writeKeys = createDeliveryWriteKeys(identity.laneKey, rawEvent);
+    // Whether this wake has sent anyone a message yet, read the way the host
+    // reads it for the wake's outcome. See UNSENT_REPLY_NUDGE.
+    const sends = new WakeEffects({}, false);
+    const watchedEff = (async (effect: Parameters<typeof eff>[0]) => {
+      const response = await eff(effect);
+      sends.observe(effect, response);
+      return response;
+    }) as typeof eff;
     const toolContext: ClaudeSdkToolContext = {
       operatorKey: this.operatorKey,
       agentId: this.agentId,
       // The processing lane routes this wake's effects. It is not an address:
       // the host supplies the wake's explicit conversation to each tool call.
       sessionId: identity.sessionId,
-      eff,
+      eff: watchedEff,
       senderId: rawEvent?.senderId != null ? String(rawEvent.senderId) : undefined,
       senderType: rawEvent?.senderType != null ? String(rawEvent.senderType) : undefined,
       // The agreement the delivery itself is under, so the backend scopes this
@@ -576,12 +613,12 @@ export class ClaudeBrain implements Brain {
     const onBucketLane = !!(contextSnap as { bucket?: unknown } | null)?.bucket;
     const resumeId = this.statelessPerWake || onBucketLane ? undefined : nextCtx.claudeSessionId;
 
-    const consumeQuery = async (resume: string | undefined): Promise<void> => {
+    const consumeQuery = async (resume: string | undefined, turnPrompt: string = prompt): Promise<void> => {
     // Host watchdog abort (see TickInput.signal): stop consuming AND interrupt
     // the query, so a timed-out wake never lingers as a token-burning zombie
     // racing its own redelivered retry. Breaking the for-await returns the
     // generator; interrupt() additionally stops a query blocked mid-turn.
-    const query = this.queryFn({ prompt, options: { ...queryOptions, resume } });
+    const query = this.queryFn({ prompt: turnPrompt, options: { ...queryOptions, resume } });
     const onAbort = () => {
       void (query as { interrupt?: () => Promise<void> }).interrupt?.()?.catch(() => {});
     };
@@ -740,6 +777,23 @@ export class ClaudeBrain implements Brain {
 
     try {
       await consumeQuery(resumeId);
+      // Asked something, worked, and ended the turn with the answer written as
+      // its closing text instead of sent. Nobody reads that text, so the person
+      // gets silence. One more turn on the same transcript, told so plainly.
+      if (
+        shouldNudgeUnsentReply({
+          asked: wakeWasAsked(rawEvent, this.agentId),
+          sent: sends.sentMessage,
+          stopped: !!abortedBy || !!signal?.aborted,
+          sessionId,
+        })
+      ) {
+        runtimeLog.info(
+          'ClaudeBrain',
+          `asked and ended without sending session=${identity.sessionId} agent=${this.agentId}: one more turn to send it`,
+        );
+        await consumeQuery(sessionId, UNSENT_REPLY_NUDGE);
+      }
     } catch (err) {
       if (signal?.aborted && signal.reason?.code === 'TASK_CONTROL') {
         nextCtx.claudeSessionId = this.statelessPerWake || onBucketLane ? undefined : sessionId;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A hosted agent that was asked something and ended its turn without sending anything gets one more turn, told that nobody reads its closing text. Before, the answer it had written there was dropped and the person got silence.
+
 - An agent that opens a task for itself in a message wake is no longer woken a second time for that task while the first wake is working under it. The second wake ran beside the first and did the same job again, so writes happened twice.
 
 - Every hosted agent has `bucket_rename`, so an agent that meets someone under a placeholder name can call the bucket after them once it knows who they are. The backend still decides who may rename a bucket.
