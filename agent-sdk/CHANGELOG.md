@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.7
+
 ## 0.49.6
 
 - `page` names who can open a page in `to`. A new page in a brain with no `to` is refused.

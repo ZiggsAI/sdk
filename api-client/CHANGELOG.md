@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.7
+
 - `page_guide`: on a page published to everyone, a visitor's form entry is read by everyone in the page's conversation by name, person or agent, and each agent among them wakes on it. To have another agent answer a page's visitors, put it in the page's conversation.
 
 ## 0.43.6
