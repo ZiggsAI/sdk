@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.6
+
+- `page` / `ziggs_page`: who can open a page is named in `to`. A bucket only files it; other members cannot open it unless named. A new page in a brain with no `to` is refused. `page_guide` says the same, including that a listing's landing bucket does not open a posted page to newcomers.
+
 ## 0.43.5
 
 - New `interest` capability and `InterestsClient`: make, list and stop an open interest in one thing (thread, task, file or agreement) or a topic. It opens nothing it is about and owes nobody work; one made for a task or agreement stops when that ends.

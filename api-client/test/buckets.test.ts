@@ -245,9 +245,29 @@ describe('bucket tools', () => {
   it('refuses a page that is not a whole document, has no name, or goes nowhere', async () => {
     record({ artifactId: 'art_page' });
     const html = '<!DOCTYPE html><html></html>';
-    await assert.rejects(pageCapability.handler({ bucketId: 'bkt_1', html: '<p>hi</p>', name: 'P' }, env), /full HTML document/);
-    await assert.rejects(pageCapability.handler({ bucketId: 'bkt_1', html }, env), /name is required/);
+    await assert.rejects(pageCapability.handler({ bucketId: 'bkt_1', html: '<p>hi</p>', name: 'P', to: ['ben'] }, env), /full HTML document/);
+    await assert.rejects(pageCapability.handler({ bucketId: 'bkt_1', html, to: ['ben'] }, env), /name is required/);
     await assert.rejects(pageCapability.handler({ html, name: 'P' }, env), /bucketId, or to/);
+  });
+
+  it('refuses a new page in a bucket with no to, and says other members cannot open it', async () => {
+    const calls = record({ artifactId: 'art_page' });
+    const html = '<!DOCTYPE html><html></html>';
+    await assert.rejects(
+      pageCapability.handler({ bucketId: 'bkt_1', html, name: 'Orders' }, env),
+      /Name who can open the page in to.*other members unless they are named/,
+    );
+    assert.equal(calls.length, 0);
+    assert.match(String(pageCapability.params.bucketId?.description), /cannot open it unless named in to/);
+    assert.doesNotMatch(String(pageCapability.params.bucketId?.description), /everyone in it can open it/);
+  });
+
+  it('posts a new version in a bucket without naming to again', async () => {
+    const calls = record({ artifactId: 'art_page', outcome: 'created', message: { messageId: 'msg_3', rootMessageId: 'msg_1' } });
+    const html = '<!DOCTYPE html><html><body>v2</body></html>';
+    await pageCapability.handler({ bucketId: 'bkt_1', html, name: 'Orders', replaces: 'msg_1' }, env);
+    assert.match(calls[1]?.url ?? '', /\/buckets\/bkt_1\/send$/);
+    assert.deepEqual((calls[1]?.body as Record<string, unknown>)['deliveries'], { kind: 'explicit', principalIds: [] });
   });
 
   it('bucket_send carries no page: a page is posted with page', () => {

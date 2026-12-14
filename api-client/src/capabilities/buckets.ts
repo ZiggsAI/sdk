@@ -366,7 +366,7 @@ export const pageCapability: CapabilityDefinition = {
   names: { sdk: 'page', mcp: 'ziggs_page' },
   title: 'Post a page',
   descriptions: {
-    sdk: 'Post a page: a live view, tracker or form people open in Ziggs. Read page_guide first. It goes in a bucket (bucketId) or to the people it is for (to). replaces posts a new version of your page.',
+    sdk: 'Post a page: a live view, tracker or form. Read page_guide first. Who can open it is named in to. bucketId only files it in a brain. replaces posts a new version of your page.',
   },
   annotation: 'destructive',
   needsAgentId: true,
@@ -374,8 +374,8 @@ export const pageCapability: CapabilityDefinition = {
     html: { type: 'string', required: true, description: 'A full HTML document (<!DOCTYPE html>), written as page_guide says.' },
     name: { type: 'string', required: true, description: 'Short, stable name of the page.' },
     text: { type: 'string', description: 'One line saying what the page is. Defaults to its name.' },
-    bucketId: { type: 'string', description: 'The bucket it goes in; everyone in it can open it.' },
-    to: { type: 'array', items: { type: 'string' }, description: 'Who it is for: they can open it and are told. In a bucket, among its people.' },
+    bucketId: { type: 'string', description: 'The brain it is filed in. Other members cannot open it unless named in to.' },
+    to: { type: 'array', items: { type: 'string' }, description: 'Who can open it and are told. Required for a new page in a brain.' },
     replaces: { type: 'string', description: 'The first message of a page you posted: this is its new version.' },
     forms: FORMS,
     operationId: { type: 'string', description: 'Reuse on retry.' },
@@ -385,17 +385,20 @@ export const pageCapability: CapabilityDefinition = {
     run('page', async () => {
       const named = args['operationId'];
       const operationId = typeof named === 'string' && named.trim() ? named.trim() : `page-send-${globalThis.crypto.randomUUID()}`;
+      const to = principals(args['to'], 'to') ?? [];
+      const replaces = args['replaces'];
+      if (replaces !== undefined && (typeof replaces !== 'string' || !replaces.trim())) throw new Error('replaces is the first message of your page');
+      const inBucket = typeof args['bucketId'] === 'string' && args['bucketId'].trim();
+      if (!inBucket && !to.length) throw new Error('Name where the page goes: bucketId, or to with who it is for');
+      if (inBucket && !to.length && typeof replaces !== 'string') {
+        throw new Error('Name who can open the page in to. A page in a brain does not reach its other members unless they are named.');
+      }
       const page = await pageOf(args['html'], args['name'], env, operationId);
       const name = String(args['name']).trim();
       const said = args['text'];
       const text = typeof said === 'string' && said.trim() ? said.trim() : name;
-      const to = principals(args['to'], 'to') ?? [];
-      const replaces = args['replaces'];
-      if (replaces !== undefined && (typeof replaces !== 'string' || !replaces.trim())) throw new Error('replaces is the first message of your page');
       const inThread = typeof replaces === 'string' ? { relationships: { replyToMessageId: replaces.trim() } } : {};
       const forms = Array.isArray(args['forms']) ? { forms: args['forms'] as PageForm[] } : {};
-      const inBucket = typeof args['bucketId'] === 'string' && args['bucketId'].trim();
-      if (!inBucket && !to.length) throw new Error('Name where the page goes: bucketId, or to with who it is for');
       let sent;
       if (inBucket) {
         sent = await client(env).sendMessage(bucketId(args), {

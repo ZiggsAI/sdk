@@ -405,7 +405,7 @@ const BRIEFS: Record<string, BriefEntry> = {
     next: 'ziggs_page to post it; ziggs_page_show to draw it in the chat',
   },
   ziggs_page: {
-    does: 'Posts a page: a live view, tracker or form people open in Ziggs. In a bucket or to who it is for; replaces posts a new version.',
+    does: 'Posts a page. Who can open it is named in to. A bucket only files it; unnamed members cannot open it. replaces posts a new version.',
     when: 'after ziggs_page_guide',
     changes: 'posts it; they are told',
     next: 'ziggs_page_show to draw it in the chat',
