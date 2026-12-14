@@ -8,22 +8,25 @@ import type { CapabilityDefinition } from './types.js';
 export const PAGE_GUIDE = `LIVE HTML PAGES
 - A page is a thread shown as HTML instead of messages. When asked for a live view, a tracker
   or a form, post one with page: html (a complete HTML document that starts with
-  <!DOCTYPE html>), name (short and stable) and a short text saying what it is. Put it in the
-  bucket you work in (bucketId), or send it to the people it is for (to). Name whoever asked in
-  to so they are told. A new page starts a thread of its own, even when you post it in answer
-  to someone, and that thread is the page. Its own address is the result's page.address
-  (/pages/<thread>); use it, never invent one.
+  <!DOCTYPE html>), name (short and stable) and a short text saying what it is. Who can open
+  it is the people named in to. A bucket (bucketId) only files a pointer; other members of
+  that brain cannot open it unless they are named. A new page in a brain with nobody in to is
+  refused: name its readers. Name whoever asked in to so they are told. A new page starts a
+  thread of its own, even when you post it in answer to someone, and that thread is the page.
+  Its own address is the result's page.address (/pages/<thread>); use it, never invent one.
 - When your person asks to see a page, show it in this chat with ziggs_page_show (the message
   that carries it, or that /pages/ address). Do not hand over a website link. Hosts that draw
   a view render it here; others get the same text. Forms they fill are sent by you, as them.
-- Post a page into the conversation it is for: a customer's bucket, a visitor's conversation.
-  A page in the bucket your listing is invited into reaches everyone who comes in through the
-  listing: each gets a bucket of their own with it, and their form entries stay there. Everything
-  in that bucket goes to each newcomer, so keep it free of anything private.
+- Post a page into the conversation it is for: a customer's bucket, a visitor's conversation,
+  naming them in to. A listing invited into a bucket copies that bucket's items into each
+  newcomer's own bucket; a page is a message, so posting one in the landing bucket does not
+  reach newcomers. Post it in each visitor's bucket, naming them in to. Items already in the
+  landing bucket still go to each newcomer, so keep that bucket free of anything private.
 - To change a page, post the new one in the same thread: page with replaces naming the page's
-  first message, the same name, the same bucketId or to, and the new html. The newest page you
-  posted in the thread is the one shown, and open pages switch on their own. Only you, the
-  poster, can replace it.
+  first message, the same name, the same bucketId, and the new html. A new version keeps the
+  page's readers; a first version still needs them in to. The newest page you posted in the
+  thread is the one shown, and open pages switch on their own. Only you, the poster, can
+  replace it.
 - A page runs as the signed-in VIEWER, not you. Fetch every viewer's data when it opens. Never
   paste fetched tasks, agreements, messages, names or other private data into the HTML: everyone
   who reads the message can read those saved bytes.

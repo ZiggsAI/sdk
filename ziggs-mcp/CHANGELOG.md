@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.44.6
+
+- `ziggs_page` and `ziggs_page_guide` say who can open a page: the people named in `to`. A new page in a brain with no `to` is refused.
+
 ## 0.44.5
 
 - `ziggs_interest`: make, list or stop an open interest in a thing or a topic. Listed on the compact door.

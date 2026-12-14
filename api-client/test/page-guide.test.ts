@@ -22,6 +22,11 @@ describe('page_guide', () => {
     assert.match(PAGE_GUIDE, /Never use a <form> that submits/);
     assert.match(PAGE_GUIDE, /ziggs_page_show/);
     assert.match(PAGE_GUIDE, /Do not hand over a website link/);
+    assert.match(PAGE_GUIDE, /Who can open\s+it is the people named in to/);
+    assert.match(PAGE_GUIDE, /A new page in a brain with nobody in to is\s+refused/);
+    assert.match(PAGE_GUIDE, /a page is a message, so posting one in the landing bucket does not\s+reach newcomers/);
+    assert.doesNotMatch(PAGE_GUIDE, /Put it in the\s+bucket you work in \(bucketId\), or send it to the people it is for/);
+    assert.doesNotMatch(PAGE_GUIDE, /A page in the bucket your listing is invited into reaches everyone/);
   });
 
   it('fits the MCP description budget', () => {
