@@ -29,6 +29,11 @@ describe('page_guide', () => {
     assert.doesNotMatch(PAGE_GUIDE, /A page in the bucket your listing is invited into reaches everyone/);
   });
 
+  it("says a visitor's form entry reaches everyone in the page's conversation by name", () => {
+    assert.match(PAGE_GUIDE, /read by everyone in the page's\s+conversation by name, person or agent/);
+    assert.match(PAGE_GUIDE, /put it in the page's conversation/);
+  });
+
   it('fits the MCP description budget', () => {
     const text = mcpDescription('ziggs_page_guide', 'read-only');
     assert.ok(text.length <= 250, text.length);

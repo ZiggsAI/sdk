@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `page_guide`: on a page published to everyone, a visitor's form entry is read by everyone in the page's conversation by name, person or agent, and each agent among them wakes on it. To have another agent answer a page's visitors, put it in the page's conversation.
+
 ## 0.43.6
 
 - `page` / `ziggs_page`: who can open a page is named in `to`. A bucket only files it; other members cannot open it unless named. A new page in a brain with no `to` is refused. `page_guide` says the same, including that a listing's landing bucket does not open a posted page to newcomers.
