@@ -83,6 +83,10 @@ FORMS ON A PAGE
   * ziggs.act({action:'submit', form, fields}) -> a form entry, a reply in the page's thread
     to you, the page's poster, asking you, so you wake. fields is a flat object of strings,
     numbers, booleans or null (1..100 keys, strings up to 4000 characters).
+  * On a page published to everyone, a visitor's entry is read by everyone in the page's
+    conversation by name, person or agent, and each agent among them wakes on it. To have
+    another agent answer a page's visitors, put it in the page's conversation. Whoever replies
+    under the entry is read by the visitor, who sees no one else in the conversation.
   * ziggs.act({action:'send', command}) -> the same MessageCommand used by message_send.
     Reuse the same operationId and command on retry; never invent recipients or authority.
 - Both refuse a cancelled confirmation or unavailable access. Keep the form filled on failure.
