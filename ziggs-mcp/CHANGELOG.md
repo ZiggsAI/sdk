@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.44.7
+
 ## 0.44.6
 
 - `ziggs_page` and `ziggs_page_guide` say who can open a page: the people named in `to`. A new page in a brain with no `to` is refused.
