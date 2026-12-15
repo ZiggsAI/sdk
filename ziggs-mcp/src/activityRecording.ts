@@ -32,7 +32,9 @@ export async function recordMcpCall(
 ): Promise<CallToolResult> {
   const creds = credentials.get(server);
   // Unassigned calls have no work boundary. Never infer one from recent calls.
-  if (!creds || !activityExecution() || !activityBucket() || EXCLUDED.has(name)) return run();
+  // Assigned work records whether or not it sits in a brain: a missing bucket
+  // is not a reason to drop the row.
+  if (!creds || !activityExecution() || EXCLUDED.has(name)) return run();
   const started = Date.now();
   let result: CallToolResult;
   try {

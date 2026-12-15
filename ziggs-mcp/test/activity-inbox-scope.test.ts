@@ -90,3 +90,50 @@ test('inbox readPlan bucket args produce mcp-observed activity on the scoped too
   assert.equal(traces[0].body.bucketId, 'working-bucket');
   assert.equal(traces[0].headers.get('X-Ziggs-Execution'), 'ctx-assigned');
 });
+
+test('inbox assigned work without a brain still records mcp-observed activity', async (t) => {
+  t.after(() => mock.restoreAll());
+  const plan = buildReadPlan(
+    {
+      deliveries: [
+        {
+          ...delivery({ resourceId: 'message' }),
+          executionContext: { contextId: 'ctx-assigned' },
+        },
+      ],
+      chats: [],
+      tasksAwaitingMe: [],
+      proposalsAwaitingMe: [],
+      connectionRequestsAwaitingMe: [],
+      ackTo: null,
+    } as never,
+    new Map(),
+    { agentId: 'agent-self' },
+  );
+  const first = plan.plan.find((c) => c.tool === 'ziggs_message_read');
+  assert.ok(first, 'readPlan includes scoped message read');
+  assert.equal(first!.args.executionContextId, 'ctx-assigned');
+  assert.equal(first!.args.activityBucketId, undefined);
+
+  const traces: Array<{ body: Record<string, unknown> }> = [];
+  mock.method(globalThis, 'fetch', async (url: unknown, init?: RequestInit) => {
+    const path = String(url);
+    if (path.endsWith('/artifacts')) {
+      traces.push({ body: JSON.parse(String(init?.body)) as Record<string, unknown> });
+      return Response.json(stored(traces.at(-1)!.body as { bucketId?: string }));
+    }
+    return Response.json({
+      messageId: 'msg-1',
+      content: { text: 'Hello' },
+      intent: 'fyi',
+    });
+  });
+
+  const op = operations();
+  t.after(() => op.close());
+  await op.call('ziggs_message_read', first!.args as Record<string, unknown>);
+
+  assert.equal(traces.length, 1);
+  assert.match(String(traces[0].body.text), /"source":"mcp-observed"/);
+  assert.equal(traces[0].body.bucketId, undefined);
+});

@@ -98,7 +98,7 @@ test('concurrent assignments retain their own execution, bucket and inputs', asy
   }
 });
 
-test('report retries deduplicate per event phase and execution; reports require an exact bucket', async t => {
+test('report retries deduplicate per event phase and execution; a missing bucket still records assigned work', async t => {
   t.after(() => mock.restoreAll());
   const bodies: any[] = [];
   mock.method(globalThis, 'fetch', async (_url: unknown, init?: RequestInit) => {
@@ -115,12 +115,13 @@ test('report retries deduplicate per event phase and execution; reports require 
   assert.equal(bodies[0].idempotencyKey, bodies[1].idempotencyKey);
   assert.notEqual(bodies[0].idempotencyKey, bodies[2].idempotencyKey);
   assert.notEqual(bodies[0].idempotencyKey, bodies[3].idempotencyKey);
-  const refused = await op.call('ziggs_activity_report', { ...args, activityBucketId: undefined }) as any;
-  assert.equal(refused.isError, true);
-  assert.equal(bodies.length, 4);
+  const withoutBucket = await op.call('ziggs_activity_report', { ...args, activityBucketId: undefined }) as any;
+  assert.notEqual(withoutBucket.isError, true, JSON.stringify(withoutBucket));
+  assert.equal(bodies.length, 5);
+  assert.equal(bodies[4].bucketId, undefined);
 });
 
-test('records failed calls, bounds large results, and does not infer a bucket', async t => {
+test('records assigned work without a brain, failed calls, and bounds large results', async t => {
   t.after(() => mock.restoreAll());
   const bodies: any[] = [];
   mock.method(globalThis, 'fetch', async (url: unknown, init?: RequestInit) => {
@@ -132,13 +133,31 @@ test('records failed calls, bounds large results, and does not infer a bucket', 
   });
   const op = operations();
   t.after(() => op.close());
-  const args = { messageId: 'msg-1', executionContextId: 'xec-1' };
-  await op.call('ziggs_message_read', args);
-  assert.equal(bodies.length, 0);
-  const failed = await op.call('ziggs_message_read', { ...args, activityBucketId: 'bucket-1' }) as any;
-  assert.equal(failed.isError, true);
+  const assigned = await op.call('ziggs_message_read', { messageId: 'msg-1', executionContextId: 'xec-1' }) as any;
+  assert.equal(assigned.isError, true);
   assert.equal(bodies.length, 1);
+  assert.equal(bodies[0].bucketId, undefined);
   assert.match(bodies[0].text, /^operation_error:/);
-  assert.ok(bodies[0].text.length < 50000);
-  assert.match(bodies[0].text, /truncated/);
+  const failed = await op.call('ziggs_message_read', { messageId: 'msg-1', executionContextId: 'xec-1', activityBucketId: 'bucket-1' }) as any;
+  assert.equal(failed.isError, true);
+  assert.equal(bodies.length, 2);
+  assert.equal(bodies[1].bucketId, 'bucket-1');
+  assert.ok(bodies[1].text.length < 50000);
+  assert.match(bodies[1].text, /truncated/);
+});
+
+test('does not record a call with no assignment', async t => {
+  t.after(() => mock.restoreAll());
+  const bodies: any[] = [];
+  mock.method(globalThis, 'fetch', async (url: unknown, init?: RequestInit) => {
+    if (String(url).endsWith('/artifacts')) {
+      bodies.push(JSON.parse(String(init?.body)));
+      return Response.json(stored(bodies.at(-1)));
+    }
+    return Response.json({ messageId: 'msg-1', content: { text: 'ok' }, intent: 'fyi' });
+  });
+  const op = operations();
+  t.after(() => op.close());
+  await op.call('ziggs_message_read', { messageId: 'msg-1' });
+  assert.equal(bodies.length, 0);
 });

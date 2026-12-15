@@ -20,7 +20,6 @@ export function registerActivityTools(server: McpServer, creds: Creds): void {
     try {
       const contextId = activityExecution();
       if (!contextId) throw new Error('Pass executionContextId from the current Ziggs assignment; activity must belong to that work.');
-      if (!activityBucket()) throw new Error('Pass activityBucketId for the exact bucket this assignment runs in.');
       if (args.kind === 'tool' && (!args.tool || !args.state)) throw new Error('Tool activity requires tool and state.');
       if (args.kind === 'progress' && (args.tool || args.state || args.input !== undefined || args.output !== undefined)) throw new Error('Progress activity takes only a summary, not tool fields.');
       const callId = createHash('sha256').update(JSON.stringify([contextId, args.kind, args.eventId])).digest('hex');

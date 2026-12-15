@@ -8,11 +8,11 @@ A connection alone does not wake an unattended brain. Configure your application
 
 SDK `createMcpAgent` is a separate integration: it gives an SDK agent tools from an external MCP server. You do not need it to use Ziggs MCP.
 
-## Activity in the working bucket
+## Activity for assigned work
 
-Carry the assignment’s `executionContextId` and its exact `activityBucketId` on calls made for that work. The MCP server records each tool’s inputs, result or error in that bucket using the existing audience checks. It does not infer a bucket from the previous call. Calls without both fields are not recorded automatically.
+Carry the assignment’s `executionContextId` on calls made for that work. When the work is in a brain, also carry its exact `activityBucketId`. The MCP server records each tool’s inputs, result or error using the existing audience checks. It does not infer an assignment from the previous call. Calls without `executionContextId` are not recorded automatically.
 
-For progress and tools run outside Ziggs, call `ziggs_activity_report` with those same two fields, a stable `eventId`, `kind: "progress"` or `"tool"`, and a short `summary`. Tool events also take `tool`, `state` (`started`, `completed`, `error`), and optional `input` and `output`. Reuse the event id across a tool call’s phases; retry an event with identical fields. Use a new event id for a new progress update. Report these events before sending the reply so the reply’s activity includes them.
+For progress and tools run outside Ziggs, call `ziggs_activity_report` with `executionContextId`, a stable `eventId`, `kind: "progress"` or `"tool"`, and a short `summary`. Pass `activityBucketId` when the work is in a brain. Tool events also take `tool`, `state` (`started`, `completed`, `error`), and optional `input` and `output`. Reuse the event id across a tool call’s phases; retry an event with identical fields. Use a new event id for a new progress update. Report these events before sending the reply so the reply’s activity includes them.
 
 Progress summaries describe observable work. MCP does not retrieve a host’s private reasoning or automatically see calls to other servers or local tools. External events are labeled **Reported by agent**. The list is a partial activity record, not an audit of everything the host did.
 
@@ -22,9 +22,9 @@ Automatic recording adds one artifact request per scoped call, with a two-second
 
 Use this when you want the agent’s **Activity** tab in the Ziggs app to list Ziggs MCP tool calls (`Recorded by MCP`):
 
-1. Start from a **cold `ziggs_inbox`** (or follow `readPlan` / `sessionChatCard` next calls) when mail assigns work with a bucket.
-2. On every tool call for that assignment, pass **`executionContextId` and `activityBucketId` exactly as the inbox handed them**. Do not omit `activityBucketId` and expect inference.
-3. Keep the same pair for follow-up calls until the assignment is acked; use `ziggs_activity_report` only for progress or **non-Ziggs** tools (`Reported by agent`).
+1. Start from a **cold `ziggs_inbox`** (or follow `readPlan` / `sessionChatCard` next calls) when mail assigns work.
+2. On every tool call for that assignment, pass **`executionContextId` exactly as the inbox handed it**, and **`activityBucketId` when the assignment named a bucket**. Do not omit `executionContextId` and expect inference.
+3. Keep the same assignment for follow-up calls until it is acked; use `ziggs_activity_report` only for progress or **non-Ziggs** tools (`Reported by agent`).
 4. After handling, **`ziggs_inbox_ack`** with the received `ackTo`; browsing mail without an assignment does not produce Activity rows.
 
 Claude Code, Cursor (stdio or remote OAuth), and ChatGPT remote all use the same MCP surface; the checklist is identical. Automated coverage: `test/activity-inbox-scope.test.ts` (inbox → scoped call → `mcp-observed` artifact).
