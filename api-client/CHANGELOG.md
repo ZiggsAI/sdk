@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.9
+
 ## 0.43.8
 
 - `store_publish` / `store_take_down`: an assistant publishes a page or a file for its person, and takes that ad down. A standing listing stays a person's act.
