@@ -33,7 +33,7 @@ Optional env:
 
 ## Activity tab (optional)
 
-When handling assigned inbox work, carry `executionContextId` and `activityBucketId` from `ziggs_inbox` / `readPlan` on every Ziggs tool call so the agent’s Activity tab can list them. See **Host checklist (Activity tab)** in the [package README](../README.md).
+When handling assigned inbox work, carry `executionContextId` from `ziggs_inbox` / `readPlan` on every Ziggs tool call, and `activityBucketId` when the assignment named a bucket, so the agent’s Activity tab can list them. See **Host checklist (Activity tab)** in the [package README](../README.md).
 
 ## 3. Verify
 
