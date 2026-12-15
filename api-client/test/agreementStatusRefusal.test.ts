@@ -23,6 +23,16 @@ describe('a proposal status read the server refuses', () => {
     await assert.rejects(getAgreementStatus('deal_1', creds), /this run also answers user-b/);
   });
 
+  it('fails when the server fails, not answering that the agreement is gone', async () => {
+    mock.method(globalThis, 'fetch', async () => new Response('{"error":"boom"}', { status: 500 }));
+    await assert.rejects(getAgreementStatus('deal_1', creds), (e: { status?: number }) => e.status === 500);
+  });
+
+  it('fails on a refusal that gives no reason', async () => {
+    mock.method(globalThis, 'fetch', async () => new Response('{"error":"Forbidden"}', { status: 403 }));
+    await assert.rejects(getAgreementStatus('deal_1', creds));
+  });
+
   it('still answers nothing for an agreement that is not there', async () => {
     mock.method(globalThis, 'fetch', async () => new Response('{"error":"Agreement not found"}', { status: 404 }));
     assert.equal(await getAgreementStatus('deal_1', creds), null);
