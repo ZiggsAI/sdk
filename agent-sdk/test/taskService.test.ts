@@ -50,6 +50,7 @@ test('TaskService', async (t) => {
       returnTaskResult:    t.mock.fn(async () => ({ outcome: 'created' })),
       withWorkExecution:   async (_ctx: unknown, run: () => unknown) => run(),
       ArtifactsClient:     class { async writeStrict() { return { artifactId: 'output' }; } async list() { return { artifacts: [] }; } },
+      ContextGrantsClient: class { async requestAccess() { return { status: 'pending_approval', agreementId: 'card' }; } },
       ARTIFACT_INLINE_TEXT_MAX_CHARS: 50_000,
       runtimeLog: { debug() {}, info() {}, warn() {}, error() {} },
       resetRuntimeLogLevelCache() {},
