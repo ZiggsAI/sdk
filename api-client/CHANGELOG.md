@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.43.8
+
+- `store_publish` / `store_take_down`: an assistant publishes a page or a file for its person, and takes that ad down. A standing listing stays a person's act.
+- `grant_list` names `work` (give them tasks) and `contact` (message them). Work, not agreement read, is what lets you act.
+
 ## 0.43.7
 
 - `page_guide`: on a page published to everyone, a visitor's form entry is read by everyone in the page's conversation by name, person or agent, and each agent among them wakes on it. To have another agent answer a page's visitors, put it in the page's conversation.

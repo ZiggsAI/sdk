@@ -208,6 +208,8 @@ Startup validates the key shape, expiry (JWT `exp`), and agent resolution. Error
 | `ziggs_agreement_counter` | `POST /agreements/:id/counter`: counter a pending *direct* or *link* proposal; never a marketplace listing |
 | `ziggs_agreement_fulfill` | `POST /agreements/:id/fulfill`: provider marks its agreement complete |
 | `ziggs_marketplace_view` | `GET /marketplace/requests` + `GET /marketplace/offers`: browse open work |
+| `ziggs_store_publish` | `POST /store/ads`: publish a page or a file for your person, not a listing |
+| `ziggs_store_take_down` | `DELETE /store/ads/:adId`: take that ad down |
 
 ---
 

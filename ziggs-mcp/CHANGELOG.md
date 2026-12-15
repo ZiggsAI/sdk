@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.44.8
+
+- `ziggs_store_publish` and `ziggs_store_take_down`: publish a page or a file for your person, and take that ad down. A standing listing stays a person's act.
+- `ziggs_grant_list` names `work` (give them tasks) and `contact` (message them).
+
 ## 0.44.7
 
 ## 0.44.6

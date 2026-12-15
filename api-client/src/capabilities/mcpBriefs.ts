@@ -194,7 +194,16 @@ const BRIEFS: Record<string, BriefEntry> = {
 
   // Grants and access
   ziggs_grant_list: {
-    does: 'Lists grants you hold, or with role issuer the grants you caused. An empty list means no grants of your own, not no access.',
+    does: 'Lists grants you hold, or with role issuer the grants you caused. work is giving them tasks; contact is messaging them. An empty list means no grants of your own, not no access.',
+  },
+  ziggs_store_publish: {
+    does: 'Publishes a page or file for your person to everyone or a workspace. Not a listing.',
+    changes: 'the group can open it',
+    next: 'ziggs_store_take_down',
+  },
+  ziggs_store_take_down: {
+    does: 'Takes down a page or file ad you published for your person.',
+    changes: 'the ad ends and those grants are revoked',
   },
   ziggs_access_request: {
     does: 'Requests access to a named resource, an app (connectionTools), or wallet spend (spendingMaxAmount). recipientId names the approver; refusals list eligible approvers.',

@@ -61,7 +61,7 @@ export interface SessionStore {
 import { ToolManager } from './tools/ToolManager.js';
 import { toolName, type ToolDefinition } from './tools/defineTool.js';
 import { PROTOCOL_TOOLS } from './platform/tools/tier1/protocolTools.js';
-import { marketplaceViewTool } from './platform/tools/tier2/marketplaceTools.js';
+import { MARKETPLACE_TOOLS } from './platform/tools/tier2/marketplaceTools.js';
 import { OpenAIAdapter } from './adapters/OpenAIAdapter.js';
 import { AnthropicAdapter } from './adapters/AnthropicAdapter.js';
 import {
@@ -329,7 +329,7 @@ export interface WakeRecord {
  * does work: it gets a `taskId` the model fills (see asWorkTool).
  */
 const HAND_DEFINED_PLATFORM_TOOLS = new Set(
-  [...PROTOCOL_TOOLS, ...CLAUDE_SDK_TOOLS, ...WAKE_TOOLS, marketplaceViewTool, contextReadTool, openTool, accessExplainTool]
+  [...PROTOCOL_TOOLS, ...CLAUDE_SDK_TOOLS, ...WAKE_TOOLS, ...MARKETPLACE_TOOLS, contextReadTool, openTool, accessExplainTool]
     .map((tool) => toolName(tool)),
 );
 function customToolAsWork(tool: ToolDefinition): ToolDefinition {
@@ -354,7 +354,7 @@ function createToolManager(options: AgentOptions): ToolManager {
   const canClaim = taskTools.some(
     (t) => t.schema.function.name === 'agreement_claim',
   );
-  const browseTools = canClaim ? [marketplaceViewTool] : [];
+  const browseTools = canClaim ? MARKETPLACE_TOOLS : [];
   // wake_at stays registered for the FSM and for the hosted model, where it is
   // deferred behind tool search; an agent that can be handed a task
   // with a check-back rule but cannot arm a wake would have to busy-wait, and

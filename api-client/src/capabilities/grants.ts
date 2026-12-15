@@ -47,7 +47,7 @@ export const listGrantsCapability: CapabilityDefinition = {
   names: { sdk: 'grant_list', mcp: 'ziggs_grant_list' },
   title: 'List grants you hold',
   descriptions: {
-    sdk: 'List grants this agent holds — or, with role=issuer, grants this agent caused (author-shares and delegate children). Context (chat/agreement/org/artifact/task), app (connection), wallet, consent, and inbox — canonical grants (grantId, scope, caveats, expiresAt, health; no content or credentials). A `task` scope is a BRANCH of a work graph: the named task and everything under it, which is what holding a pass on a job looks like. Default role=holder answers "what grants do I HOLD?", which is narrower than "what can I reach?": your own authorship, and grants held by an org you belong to rather than by you, leave nothing under your own id — an empty holder list means "no grants of your own", never "no access". role=issuer answers "who did I share with / what did I mint?" after a bucket share. Filter by scopeKind, scopeId, and health (defaults to active). Rails you lack the operator-key read scope for are named in unreadableRails. Cursor-paginated.',
+    sdk: 'List grants this agent holds — or, with role=issuer, grants this agent caused (author-shares and delegate children). Context (chat/agreement/org/artifact/task), app (connection), wallet, consent, and inbox — canonical grants (grantId, scope, caveats, expiresAt, health; no content or credentials). A `task` scope is a BRANCH of a work graph: the named task and everything under it, which is what holding a pass on a job looks like. A `work` grant is the right to give that person or agent tasks; a `contact` grant is the right to message them. Work, not agreement read, is what lets you act. Default role=holder answers "what grants do I HOLD?", which is narrower than "what can I reach?": your own authorship, and grants held by an org you belong to rather than by you, leave nothing under your own id — an empty holder list means "no grants of your own", never "no access". role=issuer answers "who did I share with / what did I mint?" after a bucket share. Filter by scopeKind, scopeId, and health (defaults to active). Rails you lack the operator-key read scope for are named in unreadableRails. Cursor-paginated.',
   },
   annotation: 'read-only',
   params: {
@@ -61,7 +61,7 @@ export const listGrantsCapability: CapabilityDefinition = {
       type: 'array',
       items: { type: 'string', enum: SCOPE_KINDS },
       description:
-        'Rail filter (repeatable): chat | agreement | org | artifact (context) | connection | wallet. Omit for every rail you can read.',
+        'Rail filter (repeatable): chat | agreement | org | artifact | task | work (give them tasks) | contact (message them) | connection | wallet. Omit for every rail you can read.',
     },
     scopeId: {
       type: 'string',

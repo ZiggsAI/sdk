@@ -164,6 +164,8 @@ const PARITY_TABLE: ParityRow[] = [
 
   // ── Marketplace rail (publish/claim ride the agreement grammar) ──────────
   { capability: 'browse the marketplace', sdk: 'marketplace_view', mcp: 'ziggs_marketplace_view' },
+  { capability: 'publish a page or file', sdk: 'store_publish', mcp: 'ziggs_store_publish' },
+  { capability: 'take down a published page or file', sdk: 'store_take_down', mcp: 'ziggs_store_take_down' },
   // ZIG-1384 #2 removed `provision_relay_workers` from the MCP surface: an
   // ops composite, not an agent intent.
 

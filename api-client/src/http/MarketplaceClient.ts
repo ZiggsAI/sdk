@@ -301,3 +301,53 @@ export async function pullStoreAds(
     nextCursor: typeof data?.['nextCursor'] === 'string' ? (data['nextCursor'] as string) : null,
   };
 }
+
+/** What POST /store/ads takes: a page or a file, for everyone or a workspace. */
+export interface AdvertiseStoreAdPayload {
+  thing: { kind: string; id: string };
+  gives: Array<{ kind: string; id: string; level: string }>;
+  audience: { kind: 'everyone' | 'workspace' | 'company'; id?: string };
+  listed?: boolean;
+  title: string;
+  summary?: string | null;
+}
+
+/** Publish a page or a file. A listing (an agreement) is refused for an assistant. */
+export async function advertiseStoreAd(payload: AdvertiseStoreAdPayload, creds: Creds): Promise<StoreAd> {
+  assertCreds(creds, 'store ad publish');
+  const res = await fetch(`${getBackendUrl()}/store/ads`, {
+    method: 'POST',
+    headers: buildHeaders(creds),
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throwApiError(res, body, `Store ad publish failed: ${res.status}`);
+  }
+  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  const ad = data?.['ad'] as StoreAd | undefined;
+  if (!ad?.adId) throw new Error('Store ad publish returned no ad');
+  return ad;
+}
+
+/** Take down a store ad by id. */
+export async function takeDownStoreAd(
+  adId: string,
+  creds: Creds,
+): Promise<{ adId: string; revokedGrants: number }> {
+  assertCreds(creds, 'store ad take-down');
+  if (!adId) throw new Error('adId is required');
+  const res = await fetch(`${getBackendUrl()}/store/ads/${encodeURIComponent(adId)}`, {
+    method: 'DELETE',
+    headers: buildHeaders(creds),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throwApiError(res, body, `Store ad take-down failed: ${res.status}`);
+  }
+  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  return {
+    adId: typeof data?.['adId'] === 'string' ? (data['adId'] as string) : adId,
+    revokedGrants: typeof data?.['revokedGrants'] === 'number' ? (data['revokedGrants'] as number) : 0,
+  };
+}

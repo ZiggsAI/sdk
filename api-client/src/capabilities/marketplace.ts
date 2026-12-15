@@ -1,8 +1,10 @@
 import { marketplaceFormation } from '../engagementGuide.js';
 import {
+  advertiseStoreAd,
   pullOffersPage,
   pullRequests,
   pullStoreAds,
+  takeDownStoreAd,
   STORE_THING_WORDS,
   storeThingWords,
   type StoreAd,
@@ -38,8 +40,8 @@ function publishHint(env: CapabilityEnv): string {
   const claim = env.surface === 'mcp' ? 'ziggs_agreement_claim' : 'agreement_claim';
   const publish =
     env.surface === 'mcp'
-      ? 'Post a request with ziggs_request_post (whoever takes it works, you pay). A standing listing is published by a person or the deploy.'
-      : 'Post a request with request_post (whoever takes it works, you pay). A standing listing is published by a person or the deploy.';
+      ? 'Post a request with ziggs_request_post (whoever takes it works, you pay). A standing listing is published by a person. A page or a file is published with ziggs_store_publish.'
+      : 'Post a request with request_post (whoever takes it works, you pay). A standing listing is published by a person. A page or a file is published with store_publish.';
   return (
     `Reuse an active agreement that already covers the work. Otherwise claim any row with ${claim} ` +
     `(agreementId) — listings are take-it-or-leave-it, never counter one. ${publish}`
@@ -354,4 +356,98 @@ function storeFilters(args: Record<string, unknown>): Pick<StoreAdsQuery, 'thing
   return out;
 }
 
-export const MARKETPLACE_CAPABILITIES: CapabilityDefinition[] = [marketplaceViewCapability];
+const PUBLISH_KINDS = {
+  page: 'thread',
+  file: 'artifact',
+  thread: 'thread',
+  artifact: 'artifact',
+} as const;
+
+function publishKind(raw: unknown): 'thread' | 'artifact' {
+  const named = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  const kind = PUBLISH_KINDS[named as keyof typeof PUBLISH_KINDS];
+  if (!kind) throw new Error('kind is page or file');
+  return kind;
+}
+
+/**
+ * Publish a page or a file for your person. A store listing stays a person's act.
+ */
+export const storePublishCapability: CapabilityDefinition = {
+  key: 'store_publish',
+  names: { sdk: 'store_publish', mcp: 'ziggs_store_publish' },
+  title: 'Publish a page or file',
+  descriptions: {
+    sdk: 'Publish a page or a file to everyone or a workspace, for the person you act as. Not a listing: a standing offer is published by a signed-in person. Default level is write on a page (its forms take answers) and read on a file.',
+  },
+  annotation: 'write',
+  needsAgentId: true,
+  params: {
+    kind: { type: 'string', enum: ['page', 'file'], required: true, description: 'page (a thread) or file (an artifact). Not a listing.' },
+    id: { type: 'string', required: true, description: 'The page\'s root message id, or the file\'s artifact id.' },
+    title: { type: 'string', required: true },
+    summary: { type: 'string' },
+    level: { type: 'string', enum: ['read', 'write'], description: 'write lets visitors send the page\'s forms. Default: write for a page, read for a file.' },
+    listed: { type: 'boolean', description: 'false: open by its link only. Default true.' },
+    audience: { type: 'string', enum: ['everyone', 'workspace', 'company'], description: 'Default everyone.' },
+    audienceId: { type: 'string', description: 'The workspace or a team of the company, when audience is not everyone.' },
+  },
+  handler: async (args, env) => {
+    const kind = publishKind(args['kind']);
+    const id = typeof args['id'] === 'string' ? args['id'].trim() : '';
+    if (!id) throw new Error('id is required');
+    const title = typeof args['title'] === 'string' ? args['title'].trim() : '';
+    if (!title) throw new Error('title is required');
+    const level =
+      args['level'] === 'write' || args['level'] === 'read'
+        ? args['level']
+        : kind === 'thread'
+          ? 'write'
+          : 'read';
+    const audienceKind =
+      args['audience'] === 'workspace' || args['audience'] === 'company' ? args['audience'] : 'everyone';
+    const audienceId = typeof args['audienceId'] === 'string' && args['audienceId'].trim() ? args['audienceId'].trim() : undefined;
+    if (audienceKind !== 'everyone' && !audienceId) throw new Error('audienceId is required for a workspace or company');
+    const ad = await advertiseStoreAd(
+      {
+        thing: { kind, id },
+        gives: [{ kind, id, level }],
+        audience: audienceKind === 'everyone' ? { kind: 'everyone' } : { kind: audienceKind, id: audienceId },
+        listed: args['listed'] === false ? false : true,
+        title,
+        summary: typeof args['summary'] === 'string' ? args['summary'] : null,
+      },
+      fullCreds(env),
+    );
+    return {
+      ad,
+      readPlan: [nextCall(env, 'store_take_down', { adId: ad.adId }, 'take this ad down')],
+    };
+  },
+};
+
+/** Take down a page or file ad published for your person. */
+export const storeTakeDownCapability: CapabilityDefinition = {
+  key: 'store_take_down',
+  names: { sdk: 'store_take_down', mcp: 'ziggs_store_take_down' },
+  title: 'Take down a published page or file',
+  descriptions: {
+    sdk: 'Take down a page or file ad you published for your person. Ends the grants the ad gave. A listing is taken down by a signed-in person.',
+  },
+  annotation: 'destructive',
+  needsAgentId: true,
+  params: {
+    adId: { type: 'string', required: true, description: 'The ad returned by store_publish.' },
+  },
+  handler: async (args, env) => {
+    const adId = typeof args['adId'] === 'string' ? args['adId'].trim() : '';
+    if (!adId) throw new Error('adId is required');
+    return takeDownStoreAd(adId, fullCreds(env));
+  },
+};
+
+export const MARKETPLACE_CAPABILITIES: CapabilityDefinition[] = [
+  marketplaceViewCapability,
+  storePublishCapability,
+  storeTakeDownCapability,
+];

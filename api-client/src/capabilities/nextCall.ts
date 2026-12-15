@@ -146,6 +146,8 @@ const HTTP_BINDINGS: Readonly<
     path: '/agreements/:agreementId/approvals/:partyId',
   },
   marketplace_view: { method: 'GET', path: '/marketplace/offers' },
+  store_publish: { method: 'POST', path: '/store/ads' },
+  store_take_down: { method: 'DELETE', path: '/store/ads/:adId' },
   context_delegate: { method: 'POST', path: '/context/grants/:parentGrantId/delegate' },
   open: { method: 'POST', path: '/context/open' },
   access_explain: { method: 'POST', path: '/context/access/explain' },
