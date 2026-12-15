@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.44.9
+
 ## 0.44.8
 
 - `ziggs_store_publish` and `ziggs_store_take_down`: publish a page or a file for your person, and take that ad down. A standing listing stays a person's act.
