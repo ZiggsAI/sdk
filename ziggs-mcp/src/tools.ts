@@ -70,7 +70,7 @@ import {
   cancelTaskCapability,
   passTaskOnCapability,
   delegateTaskCapability,
-  marketplaceViewCapability,
+  MARKETPLACE_CAPABILITIES,
   parseListFields,
   pickListedRows,
   listedFieldNote,
@@ -629,8 +629,9 @@ registerStrictTool(
   });
 
   // browse rides wherever claim rides: an agent that can claim but cannot
-  // browse holds a default pathway it cannot begin.
-  registerCapability(server, marketplaceViewCapability, creds);
+  // browse holds a default pathway it cannot begin. Publishing a page or file
+  // for its person rides here too; a listing stays a person's act.
+  registerCapabilities(server, MARKETPLACE_CAPABILITIES, creds);
 
   registerStrictTool(
     server,

@@ -94,7 +94,10 @@ export const BUDGET = {
   // compact 105,000 -> 106,100: ziggs_interest (~1k chars), one tool to make, list and stop an open
   // interest in a thing or a topic. Without it an assistant asked to "tell me when this changes" has
   // nothing to keep and asks again later. Not on the directory allow-list.
-  listChars: { directory: 102_000, compact: 106_100 } as Record<Door, number>,
+  // directory 102,000 -> 104,400, compact 106,100 -> 108,300: ziggs_store_publish and
+  // ziggs_store_take_down (~2.3k chars). Without them an assistant can make a page and send it
+  // to named people, but cannot publish it for everyone or take that ad down.
+  listChars: { directory: 104_400, compact: 108_300 } as Record<Door, number>,
 } as const;
 
 export function approxTokens(chars: number): number {

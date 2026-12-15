@@ -1,6 +1,10 @@
 import { afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { marketplaceViewCapability } from '../src/capabilities/marketplace.js';
+import {
+  marketplaceViewCapability,
+  storePublishCapability,
+  storeTakeDownCapability,
+} from '../src/capabilities/marketplace.js';
 import { configureApiClient } from '../src/config.js';
 
 configureApiClient({ httpUrl: 'http://store.test' });
@@ -137,4 +141,49 @@ test('the filters go to the store list in the words its rows use, and a wrong on
 
   for (const bad of [{ thing: 'song' }, { price: 'cheap' }, { audience: 'mine' }])
     await assert.rejects(() => marketplaceViewCapability.handler({ kind: 'things', ...bad }, env));
+});
+
+test('publishing a page posts an ad for the person; a listing kind is refused here', async () => {
+  const posts: Array<{ url: string; body: unknown }> = [];
+  mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    posts.push({ url: String(url), body: init?.body ? JSON.parse(String(init.body)) : null });
+    return Response.json({
+      ad: {
+        adId: 'ad-1',
+        thing: { kind: 'thread', id: 'page-1' },
+        gives: [{ kind: 'thread', id: 'page-1', level: 'write' }],
+        audience: { kind: 'everyone' },
+        publisherId: 'ana',
+        title: 'Open day',
+        summary: null,
+        createdAt: '2026-12-15T00:00:00.000Z',
+      },
+    });
+  });
+  const out = (await storePublishCapability.handler(
+    { kind: 'page', id: 'page-1', title: 'Open day' },
+    env,
+  )) as { ad: { adId: string; publisherId: string } };
+  assert.equal(new URL(posts[0].url).pathname, '/store/ads');
+  assert.deepEqual(posts[0].body, {
+    thing: { kind: 'thread', id: 'page-1' },
+    gives: [{ kind: 'thread', id: 'page-1', level: 'write' }],
+    audience: { kind: 'everyone' },
+    listed: true,
+    title: 'Open day',
+    summary: null,
+  });
+  assert.equal(out.ad.adId, 'ad-1');
+  assert.equal(out.ad.publisherId, 'ana');
+  await assert.rejects(() => storePublishCapability.handler({ kind: 'agreement', id: 'agr-1', title: 'A listing' }, env), /page or file/);
+});
+
+test('taking an ad down deletes it by id', async () => {
+  mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    assert.equal(new URL(String(url)).pathname, '/store/ads/ad-1');
+    assert.equal(init?.method, 'DELETE');
+    return Response.json({ adId: 'ad-1', revokedGrants: 3 });
+  });
+  const out = await storeTakeDownCapability.handler({ adId: 'ad-1' }, env);
+  assert.deepEqual(out, { adId: 'ad-1', revokedGrants: 3 });
 });

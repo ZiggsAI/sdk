@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.49.8
+
+- Hosted tools include `store_publish` and `store_take_down`: publish a page or a file for the person, not a listing.
+
 ## 0.49.7
 
 ## 0.49.6

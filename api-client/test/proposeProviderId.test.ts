@@ -11,7 +11,8 @@ describe('AGREEMENT_PROPOSE_PROVIDER_ID_DESCRIPTION (ZIG-1274)', () => {
     const requiredAt = desc.search(/REQUIRED on a direct proposal/i);
     const broadcastAt = desc.search(/Broadcast/i);
     assert.ok(requiredAt >= 0 && broadcastAt > requiredAt);
-    assert.match(desc, /person or the deploy publishes a standing listing/i);
+    assert.match(desc, /standing listing is published by a person/i);
+    assert.match(desc, /page or a file is published with store_publish/i);
     assert.doesNotMatch(desc, /your own id for a standing offer/);
   });
 });

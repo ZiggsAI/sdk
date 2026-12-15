@@ -49,7 +49,7 @@ describe('hosted model tool block (ZIG-2116)', () => {
     // app_list and app_call too: a person names an app and expects it used, without the agent first guessing to search.
     for (const loaded of ['message_send', 'context_read', 'open', 'task_set_result', 'agreement_revoke', 'invoice_start', 'app_list', 'app_call', 'artifact_record'])
       assert.equal(isHostedDeferred(loaded), false, `${loaded} should load up front`);
-    for (const deferred of ['agreement_propose', 'agreement_subcontract', 'agreement_get', 'wake_at', 'context_snapshot', 'task_list', 'grant_list', 'marketplace_view', 'artifact_list'])
+    for (const deferred of ['agreement_propose', 'agreement_subcontract', 'agreement_get', 'wake_at', 'context_snapshot', 'task_list', 'grant_list', 'marketplace_view', 'store_publish', 'store_take_down', 'artifact_list'])
       assert.equal(isHostedDeferred(deferred), true, `${deferred} should be deferred`);
 
     // What rides every wake is well under the whole set.

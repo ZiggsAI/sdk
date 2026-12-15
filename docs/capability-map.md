@@ -9,13 +9,13 @@ This describes this checkout. A deployed package or a connector with cached decl
 
 | Configuration | Native tools | Catalog only | Total |
 |---|---:|---:|---:|
-| consent | 80 | 0 | 80 |
-| direct | 91 | 0 | 91 |
-| debug | 92 | 0 | 92 |
+| consent | 82 | 0 | 82 |
+| direct | 93 | 0 | 93 |
+| debug | 94 | 0 | 94 |
 
 `consent`: connected assistants; `direct`: configured operator keys; `debug`: internal tools enabled.
 
-MCP tools across all configurations: **95**. SDK platform tools across exported bundles: **76**.
+MCP tools across all configurations: **97**. SDK platform tools across exported bundles: **78**.
 
 ## Tools
 
@@ -107,6 +107,8 @@ MCP tools across all configurations: **95**. SDK platform tools across exported 
 | `ziggs_session_hold` | Hold a conversation in this window | - | n | n | - |
 | `ziggs_session_list` | List sibling windows of this assistant | - | n | n | - |
 | `ziggs_smoke_impersonation` | Debug: check the impersonation path | - | - | n | - |
+| `ziggs_store_publish` | Publish a page or file | n | n | n | `store_publish` |
+| `ziggs_store_take_down` | Take down a published page or file | n | n | n | `store_take_down` |
 | `ziggs_task_acknowledge_control` | Acknowledge task execution control | n | n | n | - |
 | `ziggs_task_cancel` | Cancel a task | n | n | n | `task_cancel` |
 | `ziggs_task_create` | Create a task | n | n | n | `task_create` |

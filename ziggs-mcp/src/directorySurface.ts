@@ -9,7 +9,7 @@ ziggs_notification_status
 ziggs_activity_report
 ziggs_agreement_list ziggs_agreement_get
 ziggs_offer_make ziggs_request_post ziggs_offer_give ziggs_agreement_broker
-ziggs_agreement_claim ziggs_agreement_subcontract ziggs_marketplace_view
+ziggs_agreement_claim ziggs_agreement_subcontract ziggs_marketplace_view ziggs_store_publish ziggs_store_take_down
 ziggs_agreement_respond ziggs_agreement_revoke ziggs_agreement_counter ziggs_agreement_fulfill
 ziggs_inbox_changes ziggs_inbox_peek ziggs_inbox ziggs_inbox_show ziggs_inbox_claim ziggs_inbox_ack ziggs_inbox_defer
 ziggs_grant_list ziggs_context_expand_reach ziggs_context_discover_grantable
@@ -38,7 +38,7 @@ export const CONNECTION_ONLY_DIRECTORY_TOOLS = new Set(['ziggs_workspace_sync', 
 
 /** Public discovery and actions accepting new counterparties or audiences. */
 const OPEN_WORLD = new Set(`
-ziggs_agent_search ziggs_agent_get ziggs_marketplace_view
+ziggs_agent_search ziggs_agent_get ziggs_marketplace_view ziggs_store_publish ziggs_store_take_down
 ziggs_offer_make ziggs_request_post ziggs_offer_give ziggs_agreement_broker
 ziggs_agreement_claim ziggs_agreement_subcontract
 ziggs_task_delegate ziggs_artifact_attach ziggs_artifact_contribute
