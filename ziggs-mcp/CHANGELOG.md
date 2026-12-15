@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.44.11
+
 ## 0.44.10
 
 - Assigned work records Ziggs tool calls even when it is not in a brain. A brain still records once per call in that bucket. Everyday chat with no assignment is not recorded.
