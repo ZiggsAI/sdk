@@ -4,7 +4,7 @@ import {
   createTask, getTask, getActiveTasksForAgent, getSubtasks,
   updateTaskState, updateTaskPlanStep, updateTaskPlanSteps, cancelTask,
   reportTask, setTaskSatisfaction, countTasks, acknowledgeTaskControl,
-  presentTaskOutcome, returnTaskResult, ArtifactsClient, withWorkExecution, ARTIFACT_INLINE_TEXT_MAX_CHARS,
+  presentTaskOutcome, returnTaskResult, ArtifactsClient, ContextGrantsClient, withWorkExecution, ARTIFACT_INLINE_TEXT_MAX_CHARS,
   type HeldTaskCreate,
   type Creds, type Task,
 } from '@ziggs-ai/api-client';
@@ -207,13 +207,49 @@ export class TaskService {
       try {
         returned = await attempt();
       } catch (error) {
-        if (!/no longer current|stale|authority changed|fresh authorized execution/i.test((error as Error).message)) throw error;
+        if (!STALE_RUN.test((error as Error).message)) throw error;
         returned = await outsideRun();
       }
       runtimeLog.info('TaskService', `Delegated result returned: ${taskId} → ${returned.parentTaskId} (${artifactId}, ${returned.outcome})`);
     } catch (error) {
+      const asks = releaseRequestsIn(error);
+      if (asks.length) {
+        await this.askForRelease(taskId, asks);
+        return;
+      }
       runtimeLog.warn('TaskService', `Delegated result for ${taskId} not returned: ${(error as Error).message}`);
     }
+  }
+
+  /**
+   * The result may not reach the work that handed it out until someone says
+   * yes: the refusal names each request. Sending them puts a card in front of
+   * each person who must answer, and the server returns the result on the
+   * last yes, so nothing here waits or tries again.
+   */
+  private async askForRelease(taskId: string, asks: Array<Omit<ReleaseRequest, 'reason'>>): Promise<void> {
+    const client = new ContextGrantsClient(this.creds.operatorKey, this.creds.agentId);
+    let sent = 0;
+    for (const [index, args] of asks.entries()) {
+      const send = () => client.requestAccess({
+        ...args,
+        reason: `Let the finished result of task ${taskId} go back to the task that handed it out.`,
+      }, { idempotencyKey: `return-release:${taskId}:${index}` });
+      try {
+        // Completing the task ends the run that made the result, as for the
+        // return itself: the request is then sent outside it.
+        try {
+          await send();
+        } catch (error) {
+          if (!STALE_RUN.test((error as Error).message)) throw error;
+          await withWorkExecution(undefined, send);
+        }
+        sent++;
+      } catch (error) {
+        runtimeLog.warn('TaskService', `Delegated result for ${taskId}: approval request ${index + 1} not sent: ${(error as Error).message}`);
+      }
+    }
+    runtimeLog.info('TaskService', `Delegated result for ${taskId} waits on ${sent} of ${asks.length} approval card(s); it goes back by itself on the last yes`);
   }
 
   /**
@@ -275,4 +311,26 @@ export class TaskService {
   async count(filters: CountTasksFilters = {}): Promise<number> {
     return countTasks(filters, this.creds);
   }
+}
+
+type ReleaseRequest = Parameters<ContextGrantsClient['requestAccess']>[0];
+
+/** The run that completed a task has ended or changed: what it finished is sent outside it. */
+const STALE_RUN = /no longer current|stale|authority changed|fresh authorized execution/i;
+
+/** The ready access requests a return refusal carries (`recoveries`), when it names any. */
+function releaseRequestsIn(error: unknown): Array<Omit<ReleaseRequest, 'reason'>> {
+  const raw = (error as { body?: unknown } | null)?.body;
+  let body: unknown = raw;
+  if (typeof raw === 'string') {
+    try { body = JSON.parse(raw); } catch { return []; }
+  }
+  const recoveries = (body as { recoveries?: unknown } | null)?.recoveries;
+  if (!Array.isArray(recoveries)) return [];
+  return recoveries.flatMap((call) => {
+    const { tool, args } = (call ?? {}) as { tool?: unknown; args?: unknown };
+    return tool === 'access_request' && args && typeof args === 'object'
+      ? [args as Omit<ReleaseRequest, 'reason'>]
+      : [];
+  });
 }
