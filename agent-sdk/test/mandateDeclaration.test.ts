@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { withWorkExecution, type WorkExecutionContext } from '@ziggs-ai/api-client';
 import { defineTool } from '../src/tools/defineTool.js';
 import { withDeclaredMandate } from '../src/runtime/mandateDeclaration.js';
 import type { ToolManager } from '../src/tools/ToolManager.js';
@@ -80,6 +81,29 @@ describe('withDeclaredMandate', () => {
   it('declares nothing when the wake is running inside no job', () => {
     const args = { agreementId: 'agr-open' };
     assert.deepEqual(withDeclaredMandate(args, 'agreement_claim', tm, null), args);
+  });
+
+  it('inside a run, leaves the job to the server even when the lane remembers another', async () => {
+    // A bucket lane last worked on agr-a; this run is for agr-b. The server
+    // uses the run's own job when none is named, and refuses one the run may
+    // not act on, so the lane's memory must not speak for the run.
+    const run = {
+      contextId: 'ctx-b', actorId: 'agent', principalId: 'owner', agreementId: 'agr-b', taskId: null,
+      position: 'provider', action: { kind: 'message', id: 'm-b' }, audienceIds: ['owner'], audienceRevision: 'r1',
+    } as unknown as WorkExecutionContext;
+    const args = { agreementId: 'agr-open' };
+    const out = await withWorkExecution(run, () => withDeclaredMandate(args, 'agreement_claim', tm, 'agr-a'));
+    assert.deepEqual(out, args);
+    const proposed = await withWorkExecution(run, () =>
+      withDeclaredMandate({ description: 'help' }, 'agreement_propose', tm, 'agr-a'));
+    assert.deepEqual(proposed, { description: 'help' });
+  });
+
+  it('outside a run, still names the job the lane remembers', () => {
+    assert.deepEqual(
+      withDeclaredMandate({ agreementId: 'agr-open' }, 'agreement_claim', tm, 'agr-a'),
+      { agreementId: 'agr-open', mandateAgreementId: 'agr-a' },
+    );
   });
 
   it('survives an unknown tool and a toolManager that has none', () => {

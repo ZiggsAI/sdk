@@ -1,3 +1,4 @@
+import { currentWorkExecution } from '@ziggs-ai/api-client';
 import type { ToolManager } from '../tools/ToolManager.js';
 
 /**
@@ -57,6 +58,12 @@ function mandateParamOf(
  * Returns the args unchanged whenever there is nothing to say: the tool takes no
  * declaration, the model already made one, or this wake is not running inside a
  * job at all.
+ *
+ * Inside a server run nothing is added either. The server already uses the
+ * run's own job when the field is blank. `activeAgreementId` is the lane's
+ * memory, and a lane keyed by a bucket or a message is woken for more than
+ * one job, so it can name the last job instead of this run's. The server
+ * refuses a job the run may not act on.
  */
 export function withDeclaredMandate(
   args: Record<string, unknown>,
@@ -66,6 +73,7 @@ export function withDeclaredMandate(
   allowSpendingMandate = true,
 ): Record<string, unknown> {
   if (!activeAgreementId) return args;
+  if (currentWorkExecution()) return args;
   const param = mandateParamOf(toolName, toolManager, allowSpendingMandate);
   if (!param) return args;
   if (args[param] !== undefined) return args;
