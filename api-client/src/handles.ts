@@ -43,9 +43,9 @@ const OLD_SHAPES: Array<[RegExp, HandleKind]> = [
 ];
 
 /**
- * A reference to a room: a chat handle (C…), the 24-letter room id, or an
- * `address:` / `chat:` ref, alone or inside a Ziggs URL. Rooms are gone, so
- * these are refused with a clear word instead of being sent to the server.
+ * An old chat reference: a handle starting with C, a 24-letter id, or an
+ * `address:` / `chat:` ref, alone or inside a Ziggs URL. None of them opens
+ * anything now, so they are refused with a clear message before any call.
  */
 export function isRetiredRoomRef(raw: string): boolean {
   const value = raw.trim();
