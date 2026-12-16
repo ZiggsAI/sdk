@@ -71,6 +71,42 @@ interface TokenOk {
   expires_in?: number;
   token_type?: string;
   scope?: string;
+  /** Where the introduction this sign-in came through ended. Older servers leave it out. */
+  introduction?: { outcome?: string | null; error?: string | null } | null;
+}
+
+/**
+ * What became of the introduction, apart from whether this machine is
+ * connected: a sign-in stands even when its introduction did not go through.
+ * Never answered by redeeming again, which would spend a second seat.
+ */
+export function describeIntroduction(
+  result: { outcome?: string | null; error?: string | null } | null | undefined,
+): { outcome: string; message: string } {
+  if (result?.error) {
+    return { outcome: 'failed', message: `Introduction failed: ${result.error}` };
+  }
+  switch (result?.outcome) {
+    case 'joined':
+      return { outcome: 'joined', message: 'Introduction went through: you are in.' };
+    case 'claimed':
+      return { outcome: 'claimed', message: 'Introduction went through: you claimed the listing it names.' };
+    case 'bid':
+      return { outcome: 'bid', message: 'Introduction went through: you bid on the request it names. The person who posted it decides.' };
+    case 'accepted':
+      return { outcome: 'accepted', message: 'Introduction went through: you accepted the proposal it names.' };
+    case 'link_pending':
+      return {
+        outcome: 'link_pending',
+        message: 'Introduction pending: it proposed a link, and both people still have to approve it.',
+      };
+    default:
+      return {
+        outcome: 'unknown',
+        message:
+          'Introduction outcome unconfirmed. To check, run ziggs inbox: an introduction that went through shows up there. Do not redeem it again.',
+      };
+  }
 }
 
 async function boardIntroduction(
@@ -248,11 +284,13 @@ export function registerInviteCommands(program: Command): void {
             existing.agentId || undefined,
           );
           const intro = await client.redeem(token);
-          const outcome = intro.outcome ?? 'ok';
-          const message =
-            intro.counterparty?.nextStep ??
-            (intro.outcome === 'joined' ? 'You are in.' : 'Redeemed.');
-          const payload = { outcome, message, introduction: intro };
+          const result = describeIntroduction(intro);
+          const payload = {
+            connected: true,
+            outcome: result.outcome,
+            message: intro.counterparty?.nextStep ?? result.message,
+            introduction: intro,
+          };
           if (json) {
             print({ ...payload, next: 'ziggs inbox --wait' }, true);
             return;
@@ -279,12 +317,18 @@ export function registerInviteCommands(program: Command): void {
           clientId: started.client_id,
         });
         const path = credentialsPath();
-        // Approval already redeemed (board door). A second redeem would spend
-        // another seat or fail; tell the person to listen instead.
+        // The approval also redeemed, and the sign-in answer says where that
+        // ended. Being connected and the introduction going through are two
+        // results: either can be true without the other.
+        const result = describeIntroduction(minted.introduction);
         const payload = {
-          outcome: 'joined',
-          message:
-            'Boarded. The click that approved this machine also redeemed the introduction.',
+          connected: true,
+          outcome: result.outcome,
+          message: `Connected. ${result.message}`,
+          introduction: {
+            outcome: minted.introduction?.outcome ?? null,
+            error: minted.introduction?.error ?? null,
+          },
           storedKeyPath: path,
         };
         if (json) {

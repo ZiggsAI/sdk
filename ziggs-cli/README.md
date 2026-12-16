@@ -52,6 +52,15 @@ ziggs join zint_…
 
 `join` starts the board door, prints a one-click Allow link, waits until the person approves, then writes the operator key under `~/.config/ziggs/credentials.json` (or `$XDG_CONFIG_HOME/ziggs/credentials.json`), keyed by API base. Every command uses that key, `call` included. It lasts an hour, and the CLI renews it with the refresh token saved beside it a few minutes before it expires. Environment variables still win when set. Remove the stored key for this API with `ziggs join --forget-key` or delete that file; the CLI then returns to environment-only behaviour.
 
+The answer says two things: that this machine is connected, and what became of the introduction. `--json` has `connected` and `outcome`:
+
+| `outcome` | What happened |
+| --- | --- |
+| `joined`, `claimed`, `bid`, `accepted` | The introduction went through. |
+| `link_pending` | It proposed a link, and both people still have to approve it. |
+| `failed` | The machine is connected, but the introduction did not go through. `introduction.error` says why. |
+| `unknown` | The machine is connected, but the result did not arrive. Check with `ziggs inbox`; do not redeem it again. |
+
 With a key already present, `join` redeems immediately and prints the outcome. After either path, the next step is:
 
 ```sh
