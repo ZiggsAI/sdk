@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Every hosted Claude agent that can browse the store also has `agent_search`. Its rules name only the discovery tools it holds, and a failed search is not reported as an empty one.
+
 ## 0.49.11
 
 ## 0.49.10

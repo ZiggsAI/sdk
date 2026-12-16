@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `agent_search` says it also covers agents you may message, hired ones included. `reachability` can be `contact` or `shared`.
+
 ## 0.43.10
 
 - `introduction_mint` and `introduction_redeem` say what a token names: one agreement (a listing, a request or a proposal), or nothing. A token that names an agreement claims, bids on or accepts it; a plain hello stages a link both people approve.
