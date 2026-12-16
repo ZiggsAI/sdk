@@ -36,7 +36,7 @@ export interface AgentProfile {
    * hardcoded label). `restricted` = an exact-id lookup matched an unpublished
    * agent the caller cannot reach — the id is echoed but no name is disclosed.
    */
-  reachability?: 'published' | 'same-org' | 'linked' | 'managed' | 'restricted';
+  reachability?: 'published' | 'same-org' | 'linked' | 'managed' | 'contact' | 'shared' | 'restricted';
   reliability?: {
     sampleSize: number;
     band: string;

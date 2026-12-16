@@ -62,6 +62,7 @@ import { ToolManager } from './tools/ToolManager.js';
 import { toolName, type ToolDefinition } from './tools/defineTool.js';
 import { PROTOCOL_TOOLS } from './platform/tools/tier1/protocolTools.js';
 import { MARKETPLACE_TOOLS } from './platform/tools/tier2/marketplaceTools.js';
+import { agentSearchTool } from './platform/tools/tier2/discoveryTools.js';
 import { OpenAIAdapter } from './adapters/OpenAIAdapter.js';
 import { AnthropicAdapter } from './adapters/AnthropicAdapter.js';
 import {
@@ -364,10 +365,17 @@ function createToolManager(options: AgentOptions): ToolManager {
   // them when the agent already brought the same tools, so the shadow warning
   // does not fire on a duplicate registration.
   const ownNames = new Set(ownTools.map((t) => toolName(t)));
+  // The hosted protocol tells an agent to search for another agent before it
+  // declines work. marketplace_view shows only what is posted in the store;
+  // agent_search also finds the workspace's own agents and names existing
+  // hires. Shedding claim sheds both, and the protocol then says so.
+  const searchTools = canClaim && isClaudeCognition(options.cognition) && !ownNames.has(toolName(agentSearchTool))
+    ? [agentSearchTool]
+    : [];
   const everydayContext = isClaudeCognition(options.cognition)
     ? [contextReadTool, openTool, accessExplainTool].filter((t) => !ownNames.has(toolName(t)))
     : [];
-  const platformTools = [...taskTools, ...browseTools, ...claudeSdkTools, ...everydayContext, ...WAKE_TOOLS];
+  const platformTools = [...taskTools, ...browseTools, ...searchTools, ...claudeSdkTools, ...everydayContext, ...WAKE_TOOLS];
   warnOnShadowedPlatformTools(platformTools, ownTools, options.agentId);
   const controlOn = options.executionControl ?? isClaudeCognition(options.cognition);
   toolManager.registerAll([...platformTools, ...(controlOn ? ownTools.map(customToolAsWork) : ownTools)]);

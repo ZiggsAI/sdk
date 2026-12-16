@@ -9,9 +9,10 @@ import { outcomeFromEvent, type RawEvent } from '../runtime/buildOutcome.js';
 import { getBatchEvents } from '../context/batch.js';
 import { bootstrapCtx } from '../runtime/bootstrapCtx.js';
 import { createDeliveryWriteKeys } from '../runtime/deliveryWriteKeys.js';
-import { CLAUDE_SDK_PROTOCOL } from './claudeSdkProtocol.js';
+import { claudeSdkProtocolFor } from './claudeSdkProtocol.js';
 import { hireIdsFromEvent, memorySectionForWake } from '../memory/MemoryStore.js';
 import { hostedModelTools, isHostedDeferred } from './hostedToolSurface.js';
+import { toolName } from '../tools/defineTool.js';
 import { buildZiggsSdkMcpServer } from './toolManagerToSdkMcp.js';
 import type { ClaudeSdkToolContext } from './claudeSdkTools.js';
 import {
@@ -482,7 +483,8 @@ export class ClaudeBrain implements Brain {
     ].filter(Boolean).join('\n');
     // Two blocks, not one string: the shared protocol first so its cache prefix
     // is reachable by every hosted agent, this agent's role second.
-    const systemPrompt = [CLAUDE_SDK_PROTOCOL, roleBlock];
+    const availableTools = await this.toolManager.getAvailableTools();
+    const systemPrompt = [claudeSdkProtocolFor(availableTools.map((tool) => toolName(tool) ?? '')), roleBlock];
 
     const runId = crypto.randomUUID();
     // Replay-stable write keys for this wake (runId is random and can't serve):
@@ -538,7 +540,6 @@ export class ClaudeBrain implements Brain {
 
     let sdkMcpServer = this.sdkMcpByLane.get(lane);
     if (!sdkMcpServer) {
-      const availableTools = await this.toolManager.getAvailableTools();
       const mounted = hostedModelTools(availableTools);
       sdkMcpServer = buildZiggsSdkMcpServer(
         mounted,
