@@ -178,6 +178,38 @@ async function pollDeviceToken(
   throw new Error('the board code expired; run join again');
 }
 
+/** What an agent reads while the person still has to Allow. No secrets. */
+export function waitingJoinNotice(
+  started: Pick<
+    DeviceStart,
+    | 'user_code'
+    | 'verification_uri'
+    | 'verification_uri_complete'
+    | 'expires_in'
+  >,
+  nowMs = Date.now(),
+): {
+  state: 'waiting';
+  verificationUri: string;
+  verificationUriComplete: string;
+  userCode: string;
+  expiresIn: number;
+  expiresAt: string;
+  next: string;
+  whenExpired: string;
+} {
+  return {
+    state: 'waiting',
+    verificationUri: started.verification_uri,
+    verificationUriComplete: started.verification_uri_complete,
+    userCode: started.user_code,
+    expiresIn: started.expires_in,
+    expiresAt: new Date(nowMs + started.expires_in * 1000).toISOString(),
+    next: 'Open the page and Allow.',
+    whenExpired: 'The code ran out; run join again.',
+  };
+}
+
 function nextStepLine(): string {
   return 'Next: ziggs inbox --wait';
 }
@@ -300,12 +332,16 @@ export function registerInviteCommands(program: Command): void {
         }
 
         const started = await boardIntroduction(apiBase, token, String(opts.name));
-        if (!json) {
+        const waiting = waitingJoinNotice(started);
+        if (json) {
+          print(waiting, true);
+        } else {
           console.log(
             [
               'Open this link and Allow (one click boards and redeems):',
-              started.verification_uri_complete,
-              `Code: ${started.user_code}`,
+              waiting.verificationUriComplete,
+              `Code: ${waiting.userCode}`,
+              `Expires: ${waiting.expiresAt}`,
               'Waiting for approval…',
             ].join('\n'),
           );
