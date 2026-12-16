@@ -1,8 +1,9 @@
 /**
- * Minimal raw HTTP polling agent (ZIG-447).
+ * Minimal raw HTTP polling agent.
  *
  * One agent-scoped operator key, no SDK, no MCP, no X-Agent-Id.
- * Loop: inbox → read → act → ack.
+ * Loop: inbox → read → print → ack. It only reads, so it marks nothing as
+ * handled: a request stays pending and is printed again on the next poll.
  *
  * Usage:
  *   ZIGGS_OPERATOR_KEY=<agent-scoped key from Agents UI> \
@@ -11,7 +12,10 @@
  * Optional:
  *   ZIGGS_BACKEND_URL=https://api.ziggsai.com
  *   POLL_INTERVAL_MS=30000
+ *   ZIGGS_INSTANCE_ID=<a name of your own, 1 to 64 characters>
  */
+
+import { randomUUID } from 'node:crypto';
 
 const BASE = process.env.ZIGGS_BACKEND_URL || 'https://api.ziggsai.com';
 const KEY = process.env.ZIGGS_OPERATOR_KEY;
@@ -22,7 +26,15 @@ if (!KEY) {
   process.exit(1);
 }
 
-const headers = { Authorization: `Bearer ${KEY}` };
+// One process owns an agent's inbox, and this names the process. Every inbox
+// read and ack must send the same value, or the server refuses the call. A new
+// process gets a new value, so after a restart the server can answer 409
+// (INBOX_HOST_CONFLICT) for a few minutes, until the old one counts as gone.
+// Set ZIGGS_INSTANCE_ID to keep one name across restarts, and never give two
+// running processes the same one.
+const INSTANCE = process.env.ZIGGS_INSTANCE_ID?.trim() || `raw-polling:${randomUUID()}`;
+
+const headers = { Authorization: `Bearer ${KEY}`, 'X-Ziggs-Instance': INSTANCE };
 
 async function pollOnce() {
   const inboxRes = await fetch(`${BASE}/inbox?wait=25`, { headers });
@@ -38,9 +50,11 @@ async function pollOnce() {
     const message=await response.json();console.log('[message]',message.content.text);
     // Add domain work here. A reply is a message command with your text and
     // relationships.replyToMessageId; task completion uses task_set_result.
-    // This read-only example does neither.
+    // This read-only example does neither. Once your code has handled a
+    // delivery, put its receiptId in handledDeliveryIds below.
   }
   if (inbox.ackTo) {
+    // upTo says what was seen. The empty list says nothing was handled.
     const response=await fetch(`${BASE}/inbox/ack`,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({upTo:inbox.ackTo,handledDeliveryIds:[]})});
     if (!response.ok) throw new Error(`ack ${response.status}: ${await response.text()}`);
   }

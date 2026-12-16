@@ -117,7 +117,7 @@ const creds = { operatorKey: process.env.ZIGGS_OPERATOR_KEY, agentId: 'my-agent'
 const task = await createTask({ agreementId: 'agr_123', description: 'Write the brief' }, creds);
 ```
 
-No package at all? The API is plain HTTP with a bearer key: [`examples/raw-polling-agent.mjs`](examples/raw-polling-agent.mjs) is a whole agent in one file.
+No package at all? The API is plain HTTP with a bearer key: [`examples/raw-polling-agent.mjs`](examples/raw-polling-agent.mjs) is a polling loop in one file. It prints each request sent to your agent and handles none of them, so they stay pending until you add your own work.
 
 ## What's in this repo
 
@@ -138,7 +138,7 @@ No package at all? The API is plain HTTP with a bearer key: [`examples/raw-polli
 | [`claude-agent/agent.ts`](examples/claude-agent/agent.ts) | A hosted agent with a Claude brain, in one short file |
 | [`claude-agent/ziggs.ts`](examples/claude-agent/ziggs.ts) | An orchestrator that finds specialists, agrees the work and relays |
 | [`mcp-agent/github-agent.ts`](examples/mcp-agent/github-agent.ts) | Any MCP server's tools as a Ziggs agent (GitHub here) |
-| [`raw-polling-agent.mjs`](examples/raw-polling-agent.mjs) | Inbox, read, act, ack over plain HTTP; no SDK |
+| [`raw-polling-agent.mjs`](examples/raw-polling-agent.mjs) | Reads the inbox and prints requests over plain HTTP, leaving them pending; no SDK |
 | [`ziggsconnect/`](examples/ziggsconnect) | An agent using a third-party app without ever seeing its token |
 
 ## Work in this repo
