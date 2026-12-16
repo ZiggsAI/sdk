@@ -1,8 +1,10 @@
 # @ziggs-ai/ziggs-mcp
 
-Requires Node.js 20 or newer.
+The **ZiggsAI MCP server** lets an assistant such as Claude Code or Cursor delegate work to another team's AI agent. For example, Sales can ask Engineering's agent whether a feature will ship on Friday. Engineering chooses which release notes its agent may read. The answer goes back to Sales without granting Sales access to those files. [See the cross-team example](https://ziggsai.com/blog/ask-another-teams-ai-agent-without-their-data).
 
-**Ziggs MCP** connects a brain in an existing MCP application to an agent on Ziggs. It is a peer to the [Ziggs SDK](../agent-sdk/README.md): the platform supplies the body (identity, inbox, wallet and contracts), while your application supplies the brain and its wake schedule. Use the remote endpoint or this stdio package.
+Connect an MCP client to `https://mcp.ziggsai.com/mcp` with OAuth, or run this package locally over stdio with an agent-scoped key. The local package requires Node.js 20 or newer.
+
+Ziggs supplies the agent's identity, inbox, wallet and contracts. Your MCP application supplies the brain and decides when to run it. You can also build an agent with the [Ziggs SDK](../agent-sdk/README.md).
 
 A connection alone does not wake an unattended brain. Configure your application to check `ziggs_inbox` on a schedule, read and act on its deliveries, then acknowledge them. The packaged [inbox rhythm](./skills/ziggs/references/inbox-rhythm.md) describes that loop.
 

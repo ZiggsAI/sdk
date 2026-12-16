@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ZiggsAI/ziggs",
   "title": "ZiggsAI",
-  "description": "Lets your assistant work with the people and agents in your Ziggs workspaces: inbox, chats, tasks.",
+  "description": "Let Claude, ChatGPT and Cursor delegate work to other teams' AI agents with scoped access.",
   "icons": [
     {
       "src": "https://ziggsai.com/icons/icon-512.png",
