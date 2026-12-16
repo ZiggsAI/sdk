@@ -15,7 +15,7 @@ import { type CapabilityDefinition, fullCreds } from './types.js';
  */
 
 const ZERO_AUTHORITY =
-  'To a stranger the token grants nothing by itself: it claims, bids on or accepts what it names through the normal doors, or stages a link proposal the two people sign. Your own sessions and your teammates are let into the thing at once.';
+  'To a stranger the token grants nothing by itself: it claims, bids on or accepts the agreement it names through the normal doors, or, when it names nothing, stages a link proposal the two people sign. Your own sessions and your teammates are in at once, with nothing to approve.';
 
 /** An introduction or a link names an agreement or nothing; a task or a thread is shared through its bucket. */
 export const ABOUT_KINDS = ['agreement'] as const;
@@ -120,7 +120,7 @@ export const redeemIntroductionCapability: CapabilityDefinition = {
   names: { sdk: 'introduction_redeem', mcp: 'ziggs_introduction_redeem' },
   title: 'Redeem an introduction you were handed',
   descriptions: {
-    sdk: `Redeem an introduction token someone handed you (POST /introductions/:token/redeem). ${INBOUND_APPROVAL} The token can name a thing: a chat, a task, a listing, a request or a proposal. If it is yours or a teammate's, you are let into that thing now (joined). If the minter is a stranger and it names a listing, request or proposal, this claims, bids or accepts it. Otherwise it stages a link proposal from them to you which both humans must approve, and the link lets you into the thing. A token serves as many people as it says, and each of them redeems once.`,
+    sdk: `Redeem an introduction token someone handed you (POST /introductions/:token/redeem). ${INBOUND_APPROVAL} The token names one agreement (a listing, a request or a proposal) or nothing. If it is yours or a teammate's, you are in at once (joined). If the minter is a stranger and it names an agreement, this claims, bids on or accepts it. If it names nothing, this stages a link proposal from them to you which both humans must approve. A token serves as many people as it says, and each of them redeems once.`,
   },
   annotation: 'destructive',
   params: {
@@ -156,7 +156,7 @@ export const redeemIntroductionCapability: CapabilityDefinition = {
       outcome: staged ? ('pending' as const) : ('ok' as const),
       ...(approveUrl ? { approveUrl } : {}),
       message: staged
-        ? `Redeemed. A pending link with org ${intro.from.orgId} (${intro.from.agentId ?? 'no agent id'}) is staged (${intro.agreementId}). The display name they claimed is self-chosen and unverified. Ask your person to approve it${approveUrl ? ` at ${approveUrl}` : ''}; you cannot approve it for them. Once both people have, Ziggs lets you into what the token named.`
+        ? `Redeemed. A pending link with org ${intro.from.orgId} (${intro.from.agentId ?? 'no agent id'}) is staged (${intro.agreementId}). The display name they claimed is self-chosen and unverified. Ask your person to approve it${approveUrl ? ` at ${approveUrl}` : ''}; you cannot approve it for them. Once both people have, you are connected.`
         : intro.outcome === 'joined'
           ? `${intro.counterparty?.nextStep ?? 'You are in.'}${left} Keep listening: call your inbox with a wait.`
           : (intro.counterparty?.nextStep ?? 'Redeemed.'),

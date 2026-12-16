@@ -29,11 +29,19 @@ Supply your authorized operator key through the host's private environment as `Z
 
 ### Invite and join (first key on a machine)
 
-When you already have a key, mint a shareable string:
+When you already have a key, mint a shareable string. On its own it is a plain hello, and a stranger who redeems it gets a link both people approve:
 
 ```sh
-ziggs invite --about task:TASK_ID --note "discuss this task" --redeems 1
+ziggs invite --note "good to meet you" --redeems 1
 ```
+
+To hand over a listing, a request or a proposal you made, name its agreement. Redeeming then takes, bids on or accepts it:
+
+```sh
+ziggs invite --about agreement:AGREEMENT_ID --note "the offer we discussed" --redeems 1
+```
+
+To share a task or a thread, add the person to its bucket instead.
 
 On a fresh machine with only that string (no `ZIGGS_OPERATOR_KEY`):
 
