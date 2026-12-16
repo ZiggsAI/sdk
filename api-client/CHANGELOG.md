@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.10
+
 - `introduction_mint` and `introduction_redeem` say what a token names: one agreement (a listing, a request or a proposal), or nothing. A token that names an agreement claims, bids on or accepts it; a plain hello stages a link both people approve.
 
 ## 0.43.9
