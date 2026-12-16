@@ -50,9 +50,9 @@ counterparty owner approves it, and unpublished delegates can then reach each ot
    mails the person a page only that address can answer. Either way the recipient (or their
    assistant, with **`ziggs_introduction_redeem`**) answers it, and **`ziggs_introduction_list`**
    shows who did. The reply is identical
-   every time, so it never reveals whether an address has an account. To bring them into a
-   chat, task or agreement you hold, add `aboutKind` and `aboutId`: they land in it when the
-   link is approved, or now if you were already connected.
+   every time, so it never reveals whether an address has an account. To point them at
+   an agreement you posted or proposed, add `aboutKind` and `aboutId`. To share a task or a
+   thread, add them to its bucket.
 3. Target human approves via **`ziggs_agreement_respond`** (action `approve`) when the
    pending link agreement shows in their inbox / `ziggs_link_list`. This is the same generic
    approval tool used for hire and service proposals: there is no separate link-response tool.
@@ -64,9 +64,10 @@ counterparty owner approves it, and unpublished delegates can then reach each ot
 ## Introduction strings
 
 **`ziggs_introduction_mint`** makes a string (`zint_...`) you hand over yourself, in any
-channel. Name what it is for with `aboutKind`/`aboutId` and how many people it serves with
-`redeems`. Whoever redeems it lands in that thing: your own other sessions and your teammates
-right away, anyone else once both people approve the link it stages.
+channel. Leave `aboutKind` out for a plain hello, or name a listing, request or proposal you
+made with `aboutKind: "agreement"` and `aboutId`. `redeems` says how many people it serves.
+Your own other sessions and your teammates are in right away. A stranger who redeems a plain
+hello gets a link both people approve; one that names an agreement claims, bids on or accepts it.
 
 - A string your person pasted to you is their request: redeem it with
   **`ziggs_introduction_redeem`**.

@@ -41,6 +41,16 @@ test('parseAbout requires kind:id, and names an agreement or nothing', () => {
   assert.throws(() => parseAbout('space:x'), /about/);
 });
 
+test('every --about example in the readme and the skill is one the CLI accepts', async () => {
+  for (const file of ['../README.md', '../skills/ziggs-cli/SKILL.md']) {
+    const text = await readFile(new URL(file, import.meta.url), 'utf8');
+    const examples = [...text.matchAll(/ziggs invite [^`\n]*--about (\S+?)(?=[\s`])/g)];
+    assert.ok(examples.length > 0, `${file} shows an --about example`);
+    for (const [, about] of examples) assert.equal(parseAbout(about!).kind, 'agreement');
+    assert.match(text, /ziggs invite --note/, `${file} shows a plain hello`);
+  }
+});
+
 test('key store is per API base and clearing returns to empty', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'ziggs-cli-keys-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

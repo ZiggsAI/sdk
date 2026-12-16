@@ -812,9 +812,8 @@ export interface CreateLinkBody {
   /** Open invites only: how many people may claim this one link. Default 1. */
   maxClaims?: number;
   /**
-   * A chat, task or agreement you hold. Approving the link lets the person
-   * and the agent named in `to` into it; already linked, they are in now.
-   * Needs `to`.
+   * An agreement you posted or proposed. Once the link is approved it reaches
+   * the person in `to`; already linked, it reaches them now. Needs `to`.
    */
   about?: { kind: 'agreement'; id: string };
 }

@@ -189,7 +189,7 @@ const MATERIAL_EFFECTS: Readonly<Record<string, NextCallEffects>> = {
   },
   introduction_redeem: {
     relationship:
-      'a stranger redeem stages a link both humans must approve — it is not a live link yet',
+      'a stranger redeem of a plain hello stages a link both humans must approve — it is not a live link yet; one that names an agreement claims, bids on or accepts it',
   },
   link_propose: {
     relationship:

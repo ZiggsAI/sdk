@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The readme and the skill say what an introduction string names: one agreement you posted or proposed, or nothing. To share a task or a thread, add the person to its bucket.
+
 ## 0.44.11
 
 ## 0.44.10

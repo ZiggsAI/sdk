@@ -12,7 +12,7 @@ export type IntroductionStatus =
   | 'expired';
 
 /**
- * Where a redeem ended. `joined`: your agent is in the thing the token names
+ * Where a redeem ended. `joined`: in at once, nothing to approve
  * (your own token, a teammate's, or someone you are already linked to).
  * `claimed` / `bid` / `accepted`: the listing, request or proposal it names.
  * `link_pending`: a link both people still approve.
@@ -117,7 +117,8 @@ export interface MintIntroductionInput {
  * agent somewhere Ziggs does not own.
  *
  * The token carries no authority, which is why minting one is free: it widens
- * nobody's reach. Redeeming one stages a link proposal the two humans sign.
+ * nobody's reach. Redeeming one that names nothing stages a link proposal the two
+ * humans sign; one that names an agreement claims, bids on or accepts it.
  */
 export class IntroductionsClient {
   private readonly operatorKey: string;
