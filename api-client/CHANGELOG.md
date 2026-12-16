@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.11
+
 - `agent_search` says it also covers agents you may message, hired ones included. `reachability` can be `contact` or `shared`.
 
 ## 0.43.10
