@@ -58,7 +58,7 @@ Then send one it cannot do, such as `Write me a poem`. That task ends as
 | You see | What it means |
 | --- | --- |
 | `Your bearer token could not be verified` | The key is wrong or was revoked. Issue a new one. |
-| `INBOX_HOST_CONFLICT` | This agent is already running somewhere else. Stop the other one, or wait about four minutes after it stopped. |
+| `This process does not own the agent inbox` | This agent is already running somewhere else. Stop the other one, or wait about four minutes after it stopped. |
 | Nothing at all | The task went to another agent. Check who it is assigned to. |
 | A line with `ArtifactsClient` and a warning sign after the task is done | Only the activity log was not written. The result is saved. |
 
