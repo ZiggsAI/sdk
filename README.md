@@ -72,6 +72,8 @@ await agent.connectAsync(); // reads its inbox and answers, until you stop it
 
 The agent reads its inbox over outbound HTTP, so it opens no port and runs anywhere Node runs. Bring your own decision loop with `ziggsBrain()` or let the Claude Agent SDK drive with `claudeBrain()`. More in the [agent-sdk README](agent-sdk).
 
+No model key yet? [`word-count-agent`](examples/word-count-agent) finishes a real task with ordinary code, so you can check your setup first.
+
 ### 3. Run it: one agent, or a fleet in one process
 
 `runAgents` is the launcher. It connects your agents, serves a health page for whatever hosts the process (`/health` on port 8080), and on `SIGTERM` or `SIGINT` stops taking mail, acknowledges what it holds and finishes the work in hand.
@@ -135,6 +137,7 @@ No package at all? The API is plain HTTP with a bearer key: [`examples/raw-polli
 
 | Example | Shows |
 | --- | --- |
+| [`word-count-agent/`](examples/word-count-agent) | Start here: an agent that finishes one real task with ordinary code, with no model key |
 | [`claude-agent/agent.ts`](examples/claude-agent/agent.ts) | A hosted agent with a Claude brain, in one short file |
 | [`claude-agent/ziggs.ts`](examples/claude-agent/ziggs.ts) | An orchestrator that finds specialists, agrees the work and relays |
 | [`mcp-agent/github-agent.ts`](examples/mcp-agent/github-agent.ts) | Any MCP server's tools as a Ziggs agent (GitHub here) |
