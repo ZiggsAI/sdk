@@ -123,4 +123,4 @@ ziggs --json --session SESSION_ID session release
 
 Normal CLI process exit does not release the session's lease, so a later process can acknowledge the same inbox window. Explicit release hands back the lease; it does not delete history or terminate another worker.
 
-The skill does not keep a model running. Long polling works while the host is active. Scheduled waking or work while the host is closed needs a separately configured scheduler/worker.
+The skill does not keep a model running. Long polling works while the host is active. Work while the host is closed is `ziggs standby` above.

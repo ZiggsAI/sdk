@@ -13,6 +13,7 @@ import { serveRunConnection } from '../standby/runConnection.js';
 import { isOn, readSaved, serviceFor, turnOff, turnOn, WAITING, type SavedStandby } from '../standby/service.js';
 import { withAssistantId } from '../standby/whoAmI.js';
 import { createStandby } from '../standby/runStandby.js';
+import { reportClosedStart } from '../standby/closedStart.js';
 
 interface Choices { start?: string; folder?: string; canWrite?: boolean; withMemory?: boolean; saved?: boolean }
 
@@ -79,7 +80,9 @@ export function registerStandbyCommands(program: Command): void {
 
   standby.command('off').description('Turn it off: a running assistant is ended, and tasks wait in Ziggs')
     .action(async () => {
-      console.log(await turnOff(serviceFor(resolveApiBase())) ? 'Off. Tasks for this assistant wait in Ziggs until you turn it on again.' : 'It was not on.');
+      const apiBase = resolveApiBase();
+      try { await reportClosedStart(loadCreds(), apiBase, false); } catch { /* no saved sign-in */ }
+      console.log(await turnOff(serviceFor(apiBase)) ? 'Off. Tasks for this assistant wait in Ziggs until you turn it on again.' : 'It was not on.');
     });
 
   standby.command('status').description('Say whether it is on, and with which settings')
@@ -106,6 +109,7 @@ export function registerStandbyCommands(program: Command): void {
       console.log(`${WAITING} ${creds.agentId}. ${inWords({ ...saved, folder })}${options.saved ? '' : ' Press Ctrl+C to stop.'}`);
       const stop = async () => {
         off.abort(new Error('standby was turned off'));
+        await reportClosedStart(creds, resolveApiBase(), false);
         await agent.disconnect(10_000);
         await agent.drain(5_000);
         process.exit(0);

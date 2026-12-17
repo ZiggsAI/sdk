@@ -7,6 +7,7 @@ import type { StartEntry } from './entry.js';
 import { noteStart } from './leftover.js';
 import { writeRunConnection } from './runConnection.js';
 import { startAssistant } from './startAssistant.js';
+import { reportClosedStart } from './closedStart.js';
 
 /** Work on a computer runs long. The person's stop, not a clock, is what ends it. */
 const RUN_LIMIT_MS = 12 * 60 * 60 * 1000;
@@ -80,7 +81,10 @@ async function work(input: TickInput, { kind, task }: Cause, options: StandbyOpt
   try {
     const connection = await writeRunConnection(scratch, { ...options, run, operatorKey: process.env.ZIGGS_OPERATOR_KEY?.trim(), agentId: creds.agentId });
     log(`${task.taskId} starting ${entry.name}`);
-    const ended = await startAssistant({ entry, folder, prompt: startPrompt(task.taskId, kind), ...connection, signal, onStart: group => { noted = noteStart(group); } });
+    const ended = await startAssistant({ entry, folder, prompt: startPrompt(task.taskId, kind), ...connection, signal, onStart: group => {
+      noted = noteStart(group);
+      void reportClosedStart(creds, options.apiBase, true);
+    } });
     log(`${task.taskId} ${entry.name} closed (${ended.code ?? 'ended'})`);
     output = ended.output.trim();
     if (ended.code !== 0) {

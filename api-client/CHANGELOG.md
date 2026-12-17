@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.13
+
+- Agent search and get say `whenClosed`: open now, can be started, or only when its person opens it.
+
 ## 0.43.12
 
 - `InboxClient.settle(receiptIds)` settles only those receipts and moves no position. It needs a server that accepts an acknowledgement without `upTo`.

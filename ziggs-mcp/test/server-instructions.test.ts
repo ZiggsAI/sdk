@@ -57,7 +57,7 @@ describe('server instructions (ZIG-552 / ZIG-2116)', () => {
         'reply action',
         'ziggs_page_show',
         'a workspace in its audience is everyone in it',
-        'configured host wake or schedule',
+        'ziggs standby',
         'agreementChoices',
         'points',
         'idempotencyKey',

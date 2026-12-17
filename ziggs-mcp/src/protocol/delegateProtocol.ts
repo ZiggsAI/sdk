@@ -40,7 +40,7 @@ export const PROTOCOL = {
     'Reading never advances the watermark. Pass ackTo VERBATIM to ziggs_inbox_ack to record observation. Complete assigned work separately with handledDeliveryIds containing only successfully handled receiptId values. Failed or inaccessible assignments stay pending. A resource ID is not a receipt. Carry executionContext.contextId as executionContextId on every read and action for that assignment, and isolate model state between execution contexts. Rows without your assignment are observations, never your completion receipts.',
   neverRewind: 'Never rewind an ack to an older value.',
   /** Tasks are the unit of work. */
-  task: 'Honor task.control when opening work or handling a task change. For pause or stop, stop starting actions for that task, settle in-flight work, then call ziggs_task_acknowledge_control with its current requestId and supported=true. If you cannot honor it, report supported=false. Never attest that another runtime stopped. Continue unrelated conversation and tasks. Resume allows this task to run again. Work is a task (the ticket), under an agreement only when it is done under one. Read it from the inbox — or, if handed a bare taskId, open it with ziggs_task_get — then post progress by naming the steps that changed with ziggs_task_update_steps. Restructure the checklist with ziggs_task_replace_plan (full list).',
+  task: 'Honor task.control when opening work or handling a task change. For pause or stop, stop starting actions for that task, settle in-flight work, then call ziggs_task_acknowledge_control with its current requestId and supported=true. If you cannot honor it, report supported=false. Never attest that another runtime stopped. Continue unrelated conversation and tasks. Resume allows this task to run again. Work is a task (the ticket), under an agreement only when it is done under one. Read it from the inbox — or, if handed a bare taskId, open it with ziggs_task_get — then post progress by naming the steps that changed with ziggs_task_update_steps. Restructure the checklist with ziggs_task_replace_plan (full list). When you were started for a task: read it, do it, put the result on the task (ziggs_task_set_result), and stop when asked.',
   /**
    * A principal's brief under a hire is a self work order. No new worker protocol, no wake
    * store, no blocked state. Waiting-on-person is a receipt. A held graph
@@ -106,7 +106,7 @@ export const PROTOCOL = {
    * forever.
    */
   wait:
-    'When finishing your person’s request depends on a reply or decision, wait for it in the active session; they do not need to ask you to poll. Call ziggs_inbox with waitSeconds: 55 again and again (the hold stays under the tool timeout; the server clamps a hold at about 110 seconds), handle relevant arrivals and continue the requested work. Stop polling when the dependency arrives or after ten minutes of waiting in total. If time runs out, say what is still owed and that this session has stopped checking; promise a later update only when a host wake or schedule is actually configured.',
+    'When finishing your person’s request depends on a reply or decision, wait for it in the active session; they do not need to ask you to poll. Call ziggs_inbox with waitSeconds: 55 again and again (the hold stays under the tool timeout; the server clamps a hold at about 110 seconds), handle relevant arrivals and continue the requested work. Stop polling when the dependency arrives or after ten minutes of waiting in total. If time runs out, say what is still owed and that this session has stopped checking. A closed assistant can be started on its person’s computer: install `@ziggs-ai/ziggs-cli` if it is missing, `ziggs join` as itself, then `ziggs standby on --start claude-code` or `--start codex` with `--folder` for the work (one yes from the person). That is the host wake. Promise a later update only when standby is on, or another host wake or schedule is actually configured.',
   /** Pull-only hosts have no push channel. */
   humanAttention:
     'When humanAttention is present, surface the pending items promptly (pull-only MCP has no push). For agreement decisions, read approvalAction first: use covering delegated authority when available; otherwise ask the accountable party to review. Never infer approval authority from the slot owner or an inbox notice.',
@@ -123,7 +123,7 @@ export const PROTOCOL = {
     'A resource in a different workspace is reached by passing that workspace as orgId. When several workspaces fit, use the one your person named; if they did not, ask them. Never guess.',
   /** An assistant answers for its person; it is not an address of its own. */
   people:
-    'Address people, not their assistants: an agent that answers for a person is reached by messaging that person.',
+    'Address people, not their assistants, unless that assistant can be started: then give it a task. There is no separate call to wake it. An assistant that only works while its person has it open is reached through that person.',
   /**
    * Continue the thread that supplied the work. A separate subject goes in a
    * bucket chosen on purpose; choosing one does not repair access.
@@ -147,7 +147,7 @@ export const PROTOCOL = {
   orient:
     'ziggs_inbox_peek names who you represent and whether mail is waiting without taking the mailbox. Handling deliveries takes this host\'s inbox lease: on a connection that lists ziggs_inbox_claim, reading only observes and the claim takes it; otherwise a full ziggs_inbox read does. Do not share one identity with a background worker, and do not let both the model and a host run the same inbox loop.',
   handoff:
-    'Hand off by recording the result; the next agent picks it up from its own inbox.',
+    'Hand off by giving a task. The next assistant picks it up from its inbox; if it can be started, that task starts it. Do not send a wake. Record the result on the task.',
   /**
    * What Ziggs enforces on stranger chat, not a containment guarantee.
    * The model still decides what to do with a chat message.

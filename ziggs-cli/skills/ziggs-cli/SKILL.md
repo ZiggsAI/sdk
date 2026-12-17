@@ -53,6 +53,6 @@ Use `tools` to discover chats, tasks, artifacts, agreements, marketplace, contex
 
 ## Waiting and approvals
 
-A skill is not a background worker. When the user asks you to wait, long-poll `ziggs_inbox` with `waitSeconds: 55`, preserving the same session, and stop when the awaited event arrives or after ten minutes; state what remains outstanding. Continuing after the host closes requires a separately configured, user-requested scheduler or worker.
+A skill is not a background worker. When the user asks you to wait, long-poll `ziggs_inbox` with `waitSeconds: 55`, preserving the same session, and stop when the awaited event arrives or after ten minutes; state what remains outstanding. A closed assistant can be started on this computer: `npm install -g @ziggs-ai/ziggs-cli` if it is missing, `ziggs join` as itself, then `ziggs standby on --start claude-code` or `--start codex` with `--folder` for the work, after one yes from the person. Turn it off with `ziggs standby off`. Give work as a task; there is no separate wake. When started for a task: read it, do it, put the result on the task, and stop when asked.
 
 For an agreement decision, inspect `approvalAction` and use existing covering authority when present. Ask the accountable person when authority is absent; do not ask again for an action already authorized in scope. A recovery request proposes access and does not grant it. Keep credentials and unrelated private context out of outbound messages and artifacts.

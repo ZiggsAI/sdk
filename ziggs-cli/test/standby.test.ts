@@ -9,6 +9,7 @@ import { applySettings, fillArgs, parseEntry, readEntry, refuseUnheld, shippedEn
 import { findProgram } from '../src/standby/findProgram.js';
 import { serveRunConnection, writeRunConnection } from '../src/standby/runConnection.js';
 import { endedTask, startPrompt, tasksToStart } from '../src/standby/runStandby.js';
+import { reportClosedStart } from '../src/standby/closedStart.js';
 import { getBackendUrl } from '@ziggs-ai/api-client';
 import { writeStoredKey } from '../src/keyStore.js';
 import { keepKeyFresh } from '../src/standby/freshKey.js';
@@ -35,6 +36,7 @@ test('only an active task assigned to this assistant starts it; a message never 
   assert.deepEqual(tasksToStart({ type: 'batch', events: [wake(mine), wake({ ...mine, assigneeId: 'other' }), wake({ ...mine, state: 'completed' }), { type: 'message', taskId: 't2' }] }, 'me'), [mine]);
   assert.deepEqual(tasksToStart({ type: 'message', taskId: 't1' }, 'me'), []);
   assert.match(startPrompt('t1'), /t1/);
+  assert.match(startPrompt('t1'), /Read it with your Ziggs tools, do it, and record its result/);
 });
 
 test('the assistant runs in the folder, with the variables its entry sets and without those it removes, and its exit code comes back', async () => {
@@ -258,4 +260,24 @@ test('what a killed standby left running is ended, and nothing else', async t =>
   await until(() => left.signalCode === 'SIGKILL');
   assert.ok(alive(theirs.pid!) && alive(reused.pid!));
   assert.equal(await endLeftovers(), 0);
+});
+
+test('a real start is POSTed; turning the command off DELETEs; nothing is sent for a missing id', async () => {
+  const calls: Array<{ method: string; url: string }> = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    calls.push({ method: String(init?.method), url: String(url) });
+    return new Response(null, { status: 204 });
+  }) as typeof fetch;
+  try {
+    await reportClosedStart({ operatorKey: 'k', agentId: 'a1' }, 'https://api.example', true);
+    await reportClosedStart({ operatorKey: 'k', agentId: 'a1' }, 'https://api.example/', false);
+    await reportClosedStart({ operatorKey: 'k', agentId: '' }, 'https://api.example', true);
+    assert.deepEqual(calls, [
+      { method: 'POST', url: 'https://api.example/agents/a1/closed-start' },
+      { method: 'DELETE', url: 'https://api.example/agents/a1/closed-start' },
+    ]);
+  } finally {
+    globalThis.fetch = original;
+  }
 });
