@@ -70,7 +70,7 @@ test('one at a time: the second task starts when the first is done', async t => 
   let finish = () => {};
   const started: string[] = [];
   const f = fixture(t, { onTask: (item: { taskId: string }) => { started.push(item.taskId); return new Promise<void>(resolve => { finish = resolve; }); } });
-  f.server.tasks = [task('t1'), task('t2')];
+  f.server.tasks = [task('t2'), task('t1')];
   f.arrive({ taskId: 't1' });
   await until(() => started.length === 1);
   await tick(30);
@@ -78,6 +78,14 @@ test('one at a time: the second task starts when the first is done', async t => 
   finish();
   await until(() => started.length === 2);
   finish();
+});
+
+test('the task that waited longest goes first; the server lists the newest first', async t => {
+  const f = fixture(t);
+  f.server.tasks = [task('new'), task('old')];
+  f.arrive({ taskId: 'new' }, { taskId: 'old' });
+  await until(() => f.ran.length === 2);
+  assert.deepEqual(f.ran, ['old', 'new']);
 });
 
 test('a task another runner has is left to it, without trying again at once', async t => {
@@ -88,6 +96,21 @@ test('a task another runner has is left to it, without trying again at once', as
   await tick(80);
   assert.deepEqual(f.ran, []);
   assert.equal(f.server.calls.filter(call => call.startsWith('POST')).length, 1);
+});
+
+test('a task that stays refused is left alone until there is news about it', async t => {
+  const f = fixture(t);
+  f.server.refuse.theirs = 403;
+  f.server.tasks = [task('theirs')];
+  f.arrive({ taskId: 'theirs' });
+  const tries = () => f.server.calls.filter(call => call.startsWith('POST')).length;
+  // A retry waits at least a second.
+  for (let i = 0; i < 1500 && tries() < 4; i++) await tick();
+  await tick(1500);
+  assert.equal(tries(), 4);
+  f.server.refuse = {};
+  f.arrive({ taskId: 'theirs' });
+  await until(() => f.ran.length === 1);
 });
 
 test('the end of a task it gave runs once and settles that one receipt, with no position', async t => {

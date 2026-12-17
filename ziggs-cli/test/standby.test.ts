@@ -1,12 +1,13 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, existsSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, existsSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { applySettings, fillArgs, parseEntry } from '../src/standby/entry.js';
-import { runConnectionConfig, serveRunConnection } from '../src/standby/runConnection.js';
+import { applySettings, fillArgs, parseEntry, readEntry, refuseUnheld, shippedEntries } from '../src/standby/entry.js';
+import { findProgram } from '../src/standby/findProgram.js';
+import { serveRunConnection, writeRunConnection } from '../src/standby/runConnection.js';
 import { endedTask, startPrompt, tasksToStart } from '../src/standby/runStandby.js';
 import { getBackendUrl } from '@ziggs-ai/api-client';
 import { writeStoredKey } from '../src/keyStore.js';
@@ -36,23 +37,23 @@ test('only an active task assigned to this assistant starts it; a message never 
   assert.match(startPrompt('t1'), /t1/);
 });
 
-test('the assistant runs in the folder, without the variables its entry removes, and its exit code comes back', async () => {
+test('the assistant runs in the folder, with the variables its entry sets and without those it removes, and its exit code comes back', async () => {
   const cwd = folder();
-  const entry = { ...node('require("fs").writeFileSync("seen", process.cwd() + "|" + process.argv[1] + "|" + process.env.DROP_ME); process.exit(3)'), unsetEnv: ['DROP_ME'] };
-  const ended = await startAssistant({ entry, folder: cwd, prompt: 'do it', mcpConfig: '/c', env: { ...process.env, DROP_ME: '1' } });
+  const entry = { ...node('require("fs").writeFileSync("seen", process.cwd() + "|" + process.argv[1] + "|" + process.env.DROP_ME + "|" + process.env.ADDED + "|" + process.env.PWD); process.exit(3)'), unsetEnv: ['DROP_ME'], env: { ADDED: 'at {connection}' } };
+  const ended = await startAssistant({ entry, folder: cwd, prompt: 'do it', connection: '/x', mcpConfig: '/c', env: { ...process.env, DROP_ME: '1' } });
   assert.equal(ended.code, 3);
-  assert.equal(readFileSync(join(cwd, 'seen'), 'utf8'), `${cwd}|do it|undefined`);
+  assert.equal(readFileSync(join(cwd, 'seen'), 'utf8'), `${cwd}|do it|undefined|at /x|${cwd}`);
 });
 
 test('a program that is not there rejects instead of looking like a finished run', async () => {
-  await assert.rejects(startAssistant({ entry: { name: 'A', command: '/nope/assistant', args: ['{prompt}'] }, folder: folder(), prompt: '', mcpConfig: '' }), /ENOENT/);
+  await assert.rejects(startAssistant({ entry: { name: 'A', command: '/nope/assistant', args: ['{prompt}'] }, folder: folder(), prompt: '', connection: '', mcpConfig: '' }), /was not found/);
 });
 
 test('ending it also ends what it started, even when it ignores the first request', async () => {
   const cwd = folder();
   const stop = new AbortController();
   const script = 'process.on("SIGTERM",()=>{});const c=require("child_process").spawn(process.execPath,["-e","process.on(\'SIGTERM\',()=>{});setInterval(()=>{},1e3)"]);require("fs").writeFileSync("pids",process.pid+" "+c.pid);setInterval(()=>{},1e3)';
-  const run = startAssistant({ entry: node(script), folder: cwd, prompt: '', mcpConfig: '', signal: stop.signal });
+  const run = startAssistant({ entry: node(script), folder: cwd, prompt: '', connection: '', mcpConfig: '', signal: stop.signal });
   await until(() => existsSync(join(cwd, 'pids')) && readFileSync(join(cwd, 'pids'), 'utf8').includes(' '));
   const pids = readFileSync(join(cwd, 'pids'), 'utf8').split(' ').map(Number);
   stop.abort(new Error('cancelled'));
@@ -60,14 +61,72 @@ test('ending it also ends what it started, even when it ignores the first reques
   await until(() => pids.every(pid => !alive(pid)));
 });
 
-test('the connection it gets names the run that started it, and refuses to serve without one', async () => {
-  const run = { contextId: 'x1', attemptId: 'a1', actorId: 'me' } as never;
-  const config = runConnectionConfig({ run, operatorKey: 'k', agentId: 'me', apiBase: 'http://lab', cli: { command: 'node', args: ['cli.js'] } }) as { mcpServers: { ziggs: { args: string[]; env: Record<string, string> } } };
-  const { args, env } = config.mcpServers.ziggs;
-  assert.deepEqual(args, ['cli.js', 'standby', 'connection']);
-  assert.equal(JSON.parse(env.ZIGGS_STANDBY_RUN!).attemptId, 'a1');
+test('the connection it gets is one program that names the run, and it refuses to serve without one', async () => {
+  const run = { contextId: 'x1', attemptId: 'a1', actorId: "it's me" } as never;
+  const place = folder();
+  const show = 'console.log(JSON.stringify([process.argv.slice(1), process.env.ZIGGS_STANDBY_RUN, process.env.ZIGGS_OPERATOR_KEY]))';
+  const { connection, mcpConfig } = await writeRunConnection(place, { run, operatorKey: 'k', agentId: 'me', apiBase: 'http://lab', cli: { command: process.execPath, args: ['-e', show, '--'] } });
+  const [args, named, key] = JSON.parse(execFileSync(connection, { encoding: 'utf8' })) as [string[], string, string];
+  assert.deepEqual(args, ['standby', 'connection']);
+  assert.deepEqual(JSON.parse(named), run);
+  assert.equal(key, 'k');
+  assert.deepEqual(JSON.parse(readFileSync(mcpConfig, 'utf8')), { mcpServers: { ziggs: { command: connection } } });
+  assert.equal(statSync(connection).mode & 0o077, 0);
   await assert.rejects(serveRunConnection({}), /standby run/);
   await assert.rejects(serveRunConnection({ ZIGGS_STANDBY_RUN: '{"contextId":"x1"}' }), /missing/);
+});
+
+test('a copy that does not answer is skipped for one that does, on the PATH or in a place the entry names', async () => {
+  const [stand, real] = [folder(), folder()];
+  const put = (where: string, code: number) => { const file = join(where, 'helper'); writeFileSync(file, `#!/bin/sh\nexit ${code}\n`, { mode: 0o755 }); return file; };
+  put(stand, 1);
+  const found = put(real, 0);
+  const entry = { name: 'Helper', command: 'helper', args: ['{prompt}'] };
+  assert.equal(await findProgram(entry, { PATH: `${stand}:${real}` }), found);
+  assert.equal(await findProgram({ ...entry, lookIn: [found] }, { PATH: stand }), found);
+  await assert.rejects(findProgram(entry, { PATH: stand }), /Helper was not found/);
+});
+
+test('every entry that comes with the CLI says how it is held to each setting, and has the Ziggs connection', async () => {
+  assert.deepEqual(await shippedEntries(), ['claude-code', 'codex']);
+  for (const name of await shippedEntries()) {
+    const entry = await readEntry(name);
+    for (const canWrite of [true, false]) for (const withMemory of [true, false]) {
+      const { args } = applySettings(entry, { canWrite, withMemory });
+      assert.ok(args.some(arg => /\{(connection|mcpConfig)\}/.test(arg)), name);
+    }
+  }
+});
+
+test('a clean start is refused while the assistant would still read about its person', async () => {
+  const about = join(folder(), 'ABOUT.md');
+  const entry = parseEntry({ name: 'A', command: 'a', args: ['{prompt}'], readOnly: ['-r'], clean: ['-c'], withMemory: ['-m'], alwaysReads: [about] }, 'a.json');
+  const clean = applySettings(entry, { canWrite: false, withMemory: false });
+  await refuseUnheld(clean, folder());
+  writeFileSync(about, 'lives in Seoul');
+  await assert.rejects(refuseUnheld(clean, folder()), /--with-memory/);
+  await refuseUnheld(applySettings(entry, { canWrite: false, withMemory: true }), folder());
+});
+
+test('an assistant that follows links is not started in a folder with a link out of it', async () => {
+  const work = folder();
+  mkdirSync(join(work, 'deep'));
+  writeFileSync(join(work, 'notes'), 'x');
+  symlinkSync(join(work, 'notes'), join(work, 'deep', 'inside'));
+  const entry = parseEntry({ name: 'A', command: 'a', args: ['{prompt}'], followsLinks: true }, 'a.json');
+  await refuseUnheld(entry, work);
+  symlinkSync(folder(), join(work, 'deep', 'out'));
+  await assert.rejects(refuseUnheld(entry, work), /deep\/out leads out/);
+  await refuseUnheld({ ...entry, followsLinks: false }, work);
+});
+
+test('another assistant is added with a file, and a misspelled limit in it is refused', async () => {
+  const file = join(folder(), 'mine.json');
+  writeFileSync(file, JSON.stringify({ name: 'Mine', command: './mine', args: ['{prompt}'], readOnly: ['-r'] }));
+  assert.equal((await readEntry(file)).command, join(file, '..', 'mine'));
+  writeFileSync(file, JSON.stringify({ name: 'Mine', command: 'mine', args: ['{prompt}'], readonly: ['-r'] }));
+  await assert.rejects(readEntry(file), /"readonly" is not part of a start entry/);
+  await assert.rejects(readEntry('cursor'), /claude-code or codex/);
 });
 
 test('only the end of a task it gave starts it for an ending', () => {

@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import type { Command } from 'commander';
 import { loadCreds, resolveApiBase } from '../creds.js';
 import { configDir, readStoredKey } from '../keyStore.js';
-import { applySettings, readEntry } from '../standby/entry.js';
+import { applySettings, readEntry, refuseUnheld, shippedEntries } from '../standby/entry.js';
+import { findProgram } from '../standby/findProgram.js';
 import { keepKeyFresh } from '../standby/freshKey.js';
 import { endLeftovers } from '../standby/leftover.js';
 import { serveRunConnection } from '../standby/runConnection.js';
@@ -31,9 +32,13 @@ export function workFolder(path: string, keys: string = configDir()): string {
 }
 
 async function choicesFrom(options: Choices): Promise<SavedStandby> {
-  if (!options.start || !options.folder) throw new Error('Say how to start the assistant (--start <file>) and where it works (--folder <path>).');
-  const saved = { folder: workFolder(options.folder), entry: await readEntry(resolve(options.start)), canWrite: !!options.canWrite, withMemory: !!options.withMemory };
-  applySettings(saved.entry, saved);
+  if (!options.start || !options.folder) {
+    throw new Error(`Say which assistant to start (--start ${(await shippedEntries()).join(' or ')}, or a file) and where it works (--folder <path>).`);
+  }
+  const shipped = (await shippedEntries()).includes(options.start) ? options.start : undefined;
+  const saved = { folder: workFolder(options.folder), entry: await readEntry(options.start), ...(shipped ? { shipped } : {}), canWrite: !!options.canWrite, withMemory: !!options.withMemory };
+  await refuseUnheld(applySettings(saved.entry, saved), saved.folder);
+  await findProgram(saved.entry);
   return saved;
 }
 
@@ -41,7 +46,7 @@ const inWords = (saved: SavedStandby) =>
   `${saved.entry.name} starts in ${saved.folder}, ${saved.canWrite ? 'can change files there' : 'read-only'}, ${saved.withMemory ? 'with its memory' : 'without its memory'}.`;
 
 const withChoices = (command: Command) => command
-  .option('--start <file>', 'JSON file that says how to start the assistant')
+  .option('--start <assistant>', 'claude-code, codex, or a file that says how to start another one')
   .option('--folder <path>', 'the only folder the assistant may read')
   .option('--can-write', 'let it change files in that folder (otherwise read-only)')
   .option('--with-memory', 'start it with its memory (otherwise clean)');

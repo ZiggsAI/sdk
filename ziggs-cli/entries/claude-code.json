@@ -1,0 +1,11 @@
+{
+  "name": "Claude Code",
+  "command": "claude",
+  "lookIn": ["~/.local/bin/claude", "~/.claude/local/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"],
+  "args": ["-p", "{prompt}", "--mcp-config", "{mcpConfig}", "--strict-mcp-config", "--setting-sources", "", "--permission-prompts", "none", "--allowedTools", "mcp__ziggs"],
+  "readOnly": ["--tools", "Read,Glob,Grep", "--permission-mode", "manual"],
+  "canWrite": ["--tools", "Read,Glob,Grep,Edit,Write", "--permission-mode", "acceptEdits"],
+  "clean": ["--restricted"],
+  "withMemory": ["--settings", "{\"autoMemoryEnabled\":true}"],
+  "unsetEnv": ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "CLAUDE_CODE_SESSION_ID"]
+}
