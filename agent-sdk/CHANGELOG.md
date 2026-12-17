@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.13
+
 - `wakesOn: 'tasks'` wakes an agent only for tasks assigned to it and for the end of a task it gave. It never takes the inbox or marks other mail, so it runs beside the person's own open session.
 - A handler brain's wake ends within a few seconds of its task being paused, stopped or cancelled, also when the handler calls nothing while it works.
 

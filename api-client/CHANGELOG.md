@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.12
+
 - `InboxClient.settle(receiptIds)` settles only those receipts and moves no position. It needs a server that accepts an acknowledgement without `upTo`.
 
 ## 0.43.11
