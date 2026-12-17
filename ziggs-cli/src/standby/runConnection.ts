@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { withWorkExecution, type WorkExecutionContext } from '@ziggs-ai/api-client';
 import { startStdioServer } from '@ziggs-ai/ziggs-mcp/server';
 
@@ -23,7 +24,7 @@ export function runConnectionConfig(input: {
         args: [...input.cli.args, 'standby', 'connection'],
         env: {
           ...(input.operatorKey ? { ZIGGS_OPERATOR_KEY: input.operatorKey } : {}),
-          ...(process.env.XDG_CONFIG_HOME ? { XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME } : {}),
+          ...(process.env.XDG_CONFIG_HOME ? { XDG_CONFIG_HOME: resolve(process.env.XDG_CONFIG_HOME) } : {}),
           ZIGGS_AGENT_ID: input.agentId,
           ZIGGS_API_URL: input.apiBase,
           [RUN_ENV]: JSON.stringify(input.run),

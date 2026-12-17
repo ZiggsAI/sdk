@@ -39,5 +39,10 @@ export function registerStandbyCommands(program: Command): void {
     });
   standby.command('connection', { hidden: true })
     .description('The Ziggs connection of an assistant that standby started')
-    .action(() => { keepKeyFresh(); return serveRunConnection(); });
+    .action(() => {
+      keepKeyFresh();
+      // The MCP server reads its key from the environment only.
+      process.env.ZIGGS_OPERATOR_KEY = loadCreds().operatorKey;
+      return serveRunConnection();
+    });
 }

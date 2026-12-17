@@ -7,7 +7,9 @@ import { normalizeApiBase, readStoredKey, renewStoredKey } from '../keyStore.js'
  * to Ziggs is sent with the saved key of this moment instead, renewed first
  * when it is about to lapse. A key from the environment is left alone.
  */
-export function keepKeyFresh(env: NodeJS.ProcessEnv = process.env): void {
+export function keepKeyFresh(from: NodeJS.ProcessEnv = process.env): void {
+  // As it was at the start: the saved key may be put in the environment later.
+  const env = { ...from };
   if (env.ZIGGS_OPERATOR_KEY?.trim()) return;
   const base = normalizeApiBase(getBackendUrl());
   const first = readStoredKey(base)?.operatorKey;

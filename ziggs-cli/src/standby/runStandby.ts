@@ -2,7 +2,7 @@ import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAgent, createDeliveryWriteKeys, handlerBrain, type Agent, type TickInput } from '@ziggs-ai/agent-sdk';
-import { currentWorkExecution, getSubtasks, getTask, type Creds } from '@ziggs-ai/api-client';
+import { currentWorkExecution, getSubtasks, getTask, withWorkExecution, type Creds } from '@ziggs-ai/api-client';
 import type { StartEntry } from './entry.js';
 import { runConnectionConfig } from './runConnection.js';
 import { startAssistant } from './startAssistant.js';
@@ -46,13 +46,16 @@ export function startPrompt(taskId: string, kind: Cause['kind'] = 'task'): strin
     : `Ziggs task ${taskId}, which you gave, has ended. Read it and its result with your Ziggs tools, and carry on with what you gave it for. If it was part of a task assigned to you, record that task's result. Nobody is watching this session.`;
 }
 
-/** Say on an open task of this assistant why nobody is doing it any more. */
-async function recordFailure(input: TickInput, taskId: string, problem: string, creds: Creds): Promise<void> {
+/** Read outside the run: once the task is closed, the run that closed it may not read it. */
+const look = <T>(read: () => Promise<T>): Promise<T> => withWorkExecution(undefined, read);
+
+/** Say on an open task of this assistant why nobody is doing it any more. True when it had to. */
+async function recordFailure(input: TickInput, taskId: string, problem: string, creds: Creds): Promise<boolean> {
   // It may have recorded the result and failed afterwards. Then the result stands.
-  const now = await getTask(taskId, creds);
-  if (now.state !== 'active' || now.assigneeId !== creds.agentId) return;
+  const now = await look(() => getTask(taskId, creds));
+  if (now.state !== 'active' || now.assigneeId !== creds.agentId) return false;
   // It gave part of the work away and waits: the end of that part starts it again.
-  if ((await getSubtasks(taskId, creds)).some(part => part.state === 'active')) return;
+  if ((await look(() => getSubtasks(taskId, creds))).some(part => part.state === 'active')) return false;
   const saved = await input.eff({
     kind: 'tool-call', name: 'task_set_result',
     args: { taskId, state: 'failed', result: { summary: problem } },
@@ -61,6 +64,7 @@ async function recordFailure(input: TickInput, taskId: string, problem: string, 
     writeKeys: createDeliveryWriteKeys(input.identity.laneKey, input.event),
   });
   if (!saved.ok) throw new Error(`Could not record why ${taskId} failed: ${saved.error}`);
+  return true;
 }
 
 async function work(input: TickInput, { kind, task }: Cause, options: StandbyOptions, log: (line: string) => void): Promise<void> {
@@ -70,6 +74,7 @@ async function work(input: TickInput, { kind, task }: Cause, options: StandbyOpt
   const signal = AbortSignal.any([input.signal, options.off].filter(item => item !== undefined));
   const scratch = await mkdtemp(join(tmpdir(), 'ziggs-standby-'));
   let problem: string;
+  let output = '';
   try {
     const mcpConfig = join(scratch, 'connection.json');
     await writeFile(mcpConfig, JSON.stringify(runConnectionConfig({ ...options, run, operatorKey: process.env.ZIGGS_OPERATOR_KEY?.trim(), agentId: creds.agentId })), { mode: 0o600 });
@@ -77,8 +82,8 @@ async function work(input: TickInput, { kind, task }: Cause, options: StandbyOpt
     log(`${task.taskId} starting ${entry.name}`);
     const ended = await startAssistant({ entry, folder, prompt: startPrompt(task.taskId, kind), mcpConfig, signal });
     log(`${task.taskId} ${entry.name} closed (${ended.code ?? 'ended'})`);
+    output = ended.output.trim();
     if (ended.code !== 0) {
-      log(ended.output.trim());
       problem = `${entry.name} stopped before it finished this task${ended.code === null ? '' : ` (exit code ${ended.code})`}.`;
     } else problem = `${entry.name} closed without recording a result.`;
   } catch (error) {
@@ -91,8 +96,9 @@ async function work(input: TickInput, { kind, task }: Cause, options: StandbyOpt
     await rm(scratch, { recursive: true, force: true });
   }
   if (signal.aborted) throw signal.reason;
-  const own = kind === 'task' ? task.taskId : (await getTask(task.taskId, creds)).parentTaskId;
-  if (own) await recordFailure(input, own, problem, creds);
+  const own = kind === 'task' ? task.taskId : (await look(() => getTask(task.taskId, creds))).parentTaskId;
+  // What it printed stays on this computer: it can hold anything.
+  if (own && await recordFailure(input, own, problem, creds) && output) log(output);
 }
 
 /** Wait for tasks at no model cost, and start the assistant for each, one at a time. */

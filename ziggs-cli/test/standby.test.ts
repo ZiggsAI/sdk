@@ -1,3 +1,5 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, existsSync, realpathSync } from 'node:fs';
@@ -96,4 +98,22 @@ test('a call goes out with the key of this moment, and nobody else\'s call is to
   await call(`${base}/tasks`, 'someone-else');
   await call('https://elsewhere.example/', old);
   assert.deepEqual(sent, ['renew', next, next, 'someone-else', old]);
+});
+
+test('the connection of a started assistant answers with the key ziggs join saved', async t => {
+  const home = folder();
+  const before = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = home;
+  const base = 'http://127.0.0.1:9';
+  writeStoredKey(base, { operatorKey: 'saved-key' });
+  if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before;
+  const { ZIGGS_OPERATOR_KEY: _key, ...rest } = process.env;
+  const child = spawn(process.execPath, ['--import', 'tsx/esm', new URL('../src/index.ts', import.meta.url).pathname, 'standby', 'connection'], {
+    env: { ...rest, XDG_CONFIG_HOME: home, ZIGGS_API_URL: base, ZIGGS_AGENT_ID: 'me', ZIGGS_STANDBY_RUN: JSON.stringify({ contextId: 'x', attemptId: 'y', actorId: 'me' }) },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  t.after(() => child.kill('SIGKILL'));
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } })}\n`);
+  const first = await Promise.race([once(child.stdout, 'data').then(([data]) => String(data)), once(child, 'exit').then(() => 'it closed')]);
+  assert.match(first, /"serverInfo"/);
 });
