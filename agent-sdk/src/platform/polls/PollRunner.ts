@@ -53,10 +53,9 @@ export interface PollRunnerOptions {
    *
    * A poll wakes its agent whenever the source says `actionable`, and each wake
    * is a real model run. Nothing else bounds that: the agent polls the outside
-   * world and triggers itself, so the backend never sees it and the agreement
-   * wake ceiling never gets a chance to fire. A mailbox that stops being
-   * archived keeps answering "yes, there is unhandled mail" forever, at one wake
-   * per interval, indefinitely.
+   * world and triggers itself, so the backend never sees it. A mailbox that
+   * stops being archived keeps answering "yes, there is unhandled mail"
+   * forever, at one wake per interval, indefinitely.
    *
    * 20 an hour is far above any healthy agent and roughly 20 minutes of a
    * runaway at the 60s default interval.
