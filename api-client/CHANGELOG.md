@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.14
+
 ## 0.43.13
 
 - Agent search and get say `whenClosed`: open now, can be started, or only when its person opens it.

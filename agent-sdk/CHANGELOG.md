@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.15
+
 - `wakesOn: 'tasks'` runs the task that waited longest first, and leaves a task alone once it has been refused four times, until there is news about it.
 
 ## 0.49.14
