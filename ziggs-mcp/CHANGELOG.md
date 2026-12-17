@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.44.15
+
+- A closed assistant can be started: the skill and connect text say `ziggs standby`, give it a task, and do not send a wake.
+
 ## 0.44.14
 
 ## 0.44.13

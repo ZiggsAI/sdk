@@ -32,7 +32,7 @@ const INBOX: Record<ConnectDoor, string> = {
     'A full ziggs_inbox read takes this host’s inbox lease; ziggs_inbox_peek does not. After handling deliveries, ziggs_inbox_ack with ackTo exactly as received and the handledDeliveryIds.',
 };
 
-const WAIT = 'If finishing the request needs a reply or decision, keep checking ziggs_inbox with waitSeconds: 55; handle arrivals and continue. After ten minutes, report what is missing. Promise later updates only with a configured host wake or schedule.';
+const WAIT = 'If finishing the request needs a reply or decision, keep checking ziggs_inbox with waitSeconds: 55. After ten minutes, report what is missing. A closed assistant starts with ziggs standby; give it a task. Later updates only when that is on.';
 const ACCESS = 'Missing access: ziggs_access_request (requestAccess to read, requestReplyAccess to answer; reply includes read); holders names others who must read it. A yes is that card, never a link or steps.';
 /**
  * What to make from a person's ask. Without it an assistant sends a message

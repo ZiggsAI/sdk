@@ -85,6 +85,7 @@ const RETURNED_FIELDS = new Set([
   'rosterSummary',
   'sessionChatCard',
   'shareUrl',
+  'whenClosed',
   'workBrief',
 ]);
 
