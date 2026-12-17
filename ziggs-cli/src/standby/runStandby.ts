@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { createAgent, createDeliveryWriteKeys, handlerBrain, type Agent, type TickInput } from '@ziggs-ai/agent-sdk';
 import { currentWorkExecution, getSubtasks, getTask, withWorkExecution, type Creds } from '@ziggs-ai/api-client';
 import type { StartEntry } from './entry.js';
+import { noteStart } from './leftover.js';
 import { runConnectionConfig } from './runConnection.js';
 import { startAssistant } from './startAssistant.js';
 
@@ -75,12 +76,13 @@ async function work(input: TickInput, { kind, task }: Cause, options: StandbyOpt
   const scratch = await mkdtemp(join(tmpdir(), 'ziggs-standby-'));
   let problem: string;
   let output = '';
+  let noted: Promise<() => Promise<void>> | undefined;
   try {
     const mcpConfig = join(scratch, 'connection.json');
     await writeFile(mcpConfig, JSON.stringify(runConnectionConfig({ ...options, run, operatorKey: process.env.ZIGGS_OPERATOR_KEY?.trim(), agentId: creds.agentId })), { mode: 0o600 });
     await chmod(scratch, 0o700);
     log(`${task.taskId} starting ${entry.name}`);
-    const ended = await startAssistant({ entry, folder, prompt: startPrompt(task.taskId, kind), mcpConfig, signal });
+    const ended = await startAssistant({ entry, folder, prompt: startPrompt(task.taskId, kind), mcpConfig, signal, onStart: group => { noted = noteStart(group); } });
     log(`${task.taskId} ${entry.name} closed (${ended.code ?? 'ended'})`);
     output = ended.output.trim();
     if (ended.code !== 0) {
@@ -93,6 +95,7 @@ async function work(input: TickInput, { kind, task }: Cause, options: StandbyOpt
     if (kind === 'ended') throw error;
     problem = `${entry.name} could not be started on this computer.`;
   } finally {
+    await noted?.then(crossOff => crossOff()).catch(() => { /* only a note */ });
     await rm(scratch, { recursive: true, force: true });
   }
   if (signal.aborted) throw signal.reason;

@@ -24,6 +24,8 @@ export function startAssistant(input: {
   mcpConfig: string;
   signal?: AbortSignal;
   env?: NodeJS.ProcessEnv;
+  /** Told the process group once it runs. */
+  onStart?: (group: number) => void;
 }): Promise<AssistantRun> {
   const { entry, folder, signal } = input;
   if (signal?.aborted) return Promise.reject(signal.reason);
@@ -33,6 +35,7 @@ export function startAssistant(input: {
     const child = spawn(entry.command, fillArgs(entry, input), {
       cwd: folder, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
     });
+    if (child.pid !== undefined) input.onStart?.(child.pid);
     let output = '';
     const keep = (chunk: Buffer) => { output = (output + chunk.toString('utf8')).slice(-KEPT_OUTPUT); };
     child.stdout.on('data', keep);

@@ -30,7 +30,8 @@ export interface StoredKey {
 
 type StoreFile = { [apiBase: string]: StoredKey };
 
-function configDir(): string {
+/** Where the CLI keeps what it saved for this person. */
+export function configDir(): string {
   const xdg = process.env.XDG_CONFIG_HOME?.trim();
   if (xdg) return join(xdg, 'ziggs');
   return join(homedir(), '.config', 'ziggs');
