@@ -106,12 +106,15 @@ The start file says how to start the assistant and how to hold it to those limit
 {
   "name": "Claude Code",
   "command": "claude",
-  "args": ["-p", "{prompt}", "--mcp-config", "{mcpConfig}", "--strict-mcp-config", "--restricted", "--permission-prompts", "none"],
-  "readOnly": ["--tools", "Read,Glob,Grep", "--allowedTools", "mcp__ziggs,Read,Glob,Grep"],
-  "canWrite": ["--tools", "Read,Glob,Grep,Edit,Write", "--permission-mode", "acceptEdits", "--allowedTools", "mcp__ziggs,Read,Glob,Grep"],
-  "clean": ["--setting-sources", "project"]
+  "args": ["-p", "{prompt}", "--mcp-config", "{mcpConfig}", "--strict-mcp-config", "--setting-sources", "", "--permission-prompts", "none", "--allowedTools", "mcp__ziggs"],
+  "readOnly": ["--tools", "Read,Glob,Grep", "--permission-mode", "manual"],
+  "canWrite": ["--tools", "Read,Glob,Grep,Edit,Write", "--permission-mode", "acceptEdits"],
+  "clean": ["--restricted"],
+  "withMemory": ["--settings", "{\"autoMemoryEnabled\":true}"]
 }
 ```
+
+It reads no settings file, so a file in the work folder cannot widen the limits. It has no terminal, so it cannot run commands such as your tests.
 
 ## Available capabilities and limits
 
