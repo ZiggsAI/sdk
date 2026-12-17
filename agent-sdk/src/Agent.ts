@@ -156,6 +156,9 @@ interface AgentServices {
  */
 const CHECKOUT_TICK_TIMEOUT_MS = Number(process.env.CLAUDE_SDK_CHECKOUT_TICK_TIMEOUT_MS ?? 40 * 60_000);
 
+/** How often a running handler's own task is read for a pause, a stop or a cancel. */
+const HANDLER_TASK_WATCH_MS = 3_000;
+
 export interface AgentOptions {
   /** External wake sources, started by connectAsync and stopped by disconnect. */
   polls?: PollBinding[];
@@ -1769,6 +1772,24 @@ export class Agent {
       tickAbort.abort(Object.assign(new Error('Task execution held'), { code: 'TASK_CONTROL', taskId, control: execution.control }));
       throw new Error('Task execution held');
     };
+    // A handler may wait on a program for an hour and call nothing, so no
+    // checkpoint would ever run. Its task is watched from here instead.
+    const watchHandlerTask = () => {
+      if (this.options.brain?.kind !== 'handler' || !wakeTaskId) return undefined;
+      let reading = false;
+      return setInterval(() => {
+        if (reading || tickAbort.signal.aborted) return;
+        reading = true;
+        void readControl(wakeTaskId).then(execution => {
+          // Unreadable is not a hold: the run may still be told why at its next call.
+          if (!execution?.blocked || execution.unread || tickAbort.signal.aborted) return;
+          const run = taskRuns.get(wakeTaskId)?.run;
+          if (run) run.control = execution.control;
+          tickAbort.abort(Object.assign(new Error('Task execution held'), { code: 'TASK_CONTROL', taskId: wakeTaskId, control: execution.control }));
+        }).catch(() => { /* a failed read is tried again on the next beat */ }).finally(() => { reading = false; });
+      }, HANDLER_TASK_WATCH_MS);
+    };
+    let handlerWatch: ReturnType<typeof setInterval> | undefined;
     const taskIdNamedBy = (effect: { kind: string; name?: string; args?: unknown }): string | undefined => {
       if (effect.kind !== 'tool-call' || !effect.args || typeof effect.args !== 'object' || Array.isArray(effect.args)) return undefined;
       const args = effect.args as Record<string, unknown>;
@@ -1805,6 +1826,7 @@ export class Agent {
     };
     try {
       await checkpoint();
+      handlerWatch = watchHandlerTask();
       const destination = this.wakeDestinationFor(session, frame, marks);
       const tick = () => this.wakeDestination.run(destination, () => this.wakeEffects.run(marks, () => this.brain.tick({ event: frame, ctx: session.ctx, state: session.state, identity, eff, memory, transitionTap: this.options.transitionTap, signal: tickAbort.signal, ...(checkout ? { checkout: checkout.session } : {}) })));
       tickWork = executionController ? executionControllers.run(executionController, tick) : tick();
@@ -1944,6 +1966,7 @@ export class Agent {
       throw err;
     } finally {
       clearTimeout(tickWatchdog);
+      clearInterval(handlerWatch);
       // Do not extend the tick watchdog with unbounded cleanup. Keep the
       // run registered until its actual work settles; only then can we attest.
       const finish = async () => {

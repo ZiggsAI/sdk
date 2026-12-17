@@ -1,0 +1,41 @@
+import { statSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Command } from 'commander';
+import { loadCreds, resolveApiBase } from '../creds.js';
+import { readEntry } from '../standby/entry.js';
+import { serveRunConnection } from '../standby/runConnection.js';
+import { withAssistantId } from '../standby/whoAmI.js';
+import { createStandby } from '../standby/runStandby.js';
+
+export function registerStandbyCommands(program: Command): void {
+  const standby = program.command('standby').description('Start your assistant on this computer when a task arrives for it');
+  standby.command('run')
+    .description('Wait for tasks in this terminal, and start the assistant for each')
+    .requiredOption('--start <file>', 'JSON file that says how to start the assistant')
+    .requiredOption('--folder <path>', 'the folder the assistant works in')
+    .action(async (options: { start: string; folder: string }) => {
+      const folder = resolve(options.folder);
+      if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${folder} is not a folder.`);
+      const entry = await readEntry(resolve(options.start));
+      const creds = await withAssistantId(loadCreds());
+      const off = new AbortController();
+      const agent = createStandby({
+        off: off.signal, creds, entry, folder, apiBase: resolveApiBase(),
+        cli: { command: process.execPath, args: [fileURLToPath(new URL('../index.js', import.meta.url))] },
+      });
+      await agent.connectAsync();
+      console.log(`Waiting for tasks for ${creds.agentId}. ${entry.name} starts in ${folder}. Press Ctrl+C to stop.`);
+      const stop = async () => {
+        off.abort(new Error('standby was turned off'));
+        await agent.disconnect(10_000);
+        await agent.drain(5_000);
+        process.exit(0);
+      };
+      process.once('SIGINT', () => void stop());
+      process.once('SIGTERM', () => void stop());
+    });
+  standby.command('connection', { hidden: true })
+    .description('The Ziggs connection of an assistant that standby started')
+    .action(() => serveRunConnection());
+}

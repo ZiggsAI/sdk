@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A handler brain's wake ends within a few seconds of its task being paused, stopped or cancelled, also when the handler calls nothing while it works.
+
 ## 0.49.12
 
 - Every hosted Claude agent that can browse the store also has `agent_search`. Its rules name only the discovery tools it holds, and a failed search is not reported as an empty one.

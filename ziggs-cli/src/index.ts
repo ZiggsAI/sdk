@@ -12,6 +12,7 @@ import { registerGrantsCommands } from './commands/grants.js';
 import { registerContextCommands } from './commands/context.js';
 import { registerAssistantCommands } from './commands/assistant.js';
 import { registerInviteCommands } from './commands/invite.js';
+import { registerStandbyCommands } from './commands/standby.js';
 
 const program = new Command();
 
@@ -27,6 +28,7 @@ program
 
 registerAssistantCommands(program);
 registerInviteCommands(program);
+registerStandbyCommands(program);
 
 registerInboxCommand(program);
 registerReadCommand(program);

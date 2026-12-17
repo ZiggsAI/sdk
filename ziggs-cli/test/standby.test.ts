@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, existsSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fillArgs, parseEntry } from '../src/standby/entry.js';
+import { runConnectionConfig, serveRunConnection } from '../src/standby/runConnection.js';
+import { startPrompt, tasksToStart } from '../src/standby/runStandby.js';
+import { startAssistant } from '../src/standby/startAssistant.js';
+
+const node = (script: string) => ({ name: 'Test', command: process.execPath, args: ['-e', script, '{prompt}', '{mcpConfig}'] });
+const folder = () => realpathSync(mkdtempSync(join(tmpdir(), 'standby-test-')));
+const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const until = async (what: () => boolean) => { for (let i = 0; i < 100 && !what(); i++) await new Promise(r => setTimeout(r, 50)); assert.ok(what()); };
+
+test('an entry needs a command and a place for the prompt, and its values never reach a shell', () => {
+  assert.throws(() => parseEntry({ name: 'A', command: 'a', args: ['-p'] }, 'a.json'), /\{prompt\}/);
+  assert.throws(() => parseEntry({ name: 'A', args: ['{prompt}'] }, 'a.json'), /a\.json/);
+  const entry = parseEntry({ name: 'A', command: 'a', args: ['-p', '{prompt}', '--config={mcpConfig}'] }, 'a.json');
+  assert.deepEqual(fillArgs(entry, { prompt: '$(x) {mcpConfig}', mcpConfig: '/c' }), ['-p', '$(x) {mcpConfig}', '--config=/c']);
+});
+
+test('only an active task assigned to this assistant starts it; a message never does', () => {
+  const mine = { taskId: 't1', assigneeId: 'me', state: 'active' };
+  const wake = (result: unknown) => ({ type: 'task_result', result });
+  assert.deepEqual(tasksToStart({ type: 'batch', events: [wake(mine), wake({ ...mine, assigneeId: 'other' }), wake({ ...mine, state: 'completed' }), { type: 'message', taskId: 't2' }] }, 'me'), [mine]);
+  assert.deepEqual(tasksToStart({ type: 'message', taskId: 't1' }, 'me'), []);
+  assert.match(startPrompt('t1'), /t1/);
+});
+
+test('the assistant runs in the folder, without the variables its entry removes, and its exit code comes back', async () => {
+  const cwd = folder();
+  const entry = { ...node('require("fs").writeFileSync("seen", process.cwd() + "|" + process.argv[1] + "|" + process.env.DROP_ME); process.exit(3)'), unsetEnv: ['DROP_ME'] };
+  const ended = await startAssistant({ entry, folder: cwd, prompt: 'do it', mcpConfig: '/c', env: { ...process.env, DROP_ME: '1' } });
+  assert.equal(ended.code, 3);
+  assert.equal(readFileSync(join(cwd, 'seen'), 'utf8'), `${cwd}|do it|undefined`);
+});
+
+test('a program that is not there rejects instead of looking like a finished run', async () => {
+  await assert.rejects(startAssistant({ entry: { name: 'A', command: '/nope/assistant', args: ['{prompt}'] }, folder: folder(), prompt: '', mcpConfig: '' }), /ENOENT/);
+});
+
+test('ending it also ends what it started, even when it ignores the first request', async () => {
+  const cwd = folder();
+  const stop = new AbortController();
+  const script = 'process.on("SIGTERM",()=>{});const c=require("child_process").spawn(process.execPath,["-e","process.on(\'SIGTERM\',()=>{});setInterval(()=>{},1e3)"]);require("fs").writeFileSync("pids",process.pid+" "+c.pid);setInterval(()=>{},1e3)';
+  const run = startAssistant({ entry: node(script), folder: cwd, prompt: '', mcpConfig: '', signal: stop.signal });
+  await until(() => existsSync(join(cwd, 'pids')) && readFileSync(join(cwd, 'pids'), 'utf8').includes(' '));
+  const pids = readFileSync(join(cwd, 'pids'), 'utf8').split(' ').map(Number);
+  stop.abort(new Error('cancelled'));
+  assert.equal((await run).code, null);
+  await until(() => pids.every(pid => !alive(pid)));
+});
+
+test('the connection it gets names the run that started it, and refuses to serve without one', async () => {
+  const run = { contextId: 'x1', attemptId: 'a1', actorId: 'me' } as never;
+  const config = runConnectionConfig({ run, operatorKey: 'k', agentId: 'me', apiBase: 'http://lab', cli: { command: 'node', args: ['cli.js'] } }) as { mcpServers: { ziggs: { args: string[]; env: Record<string, string> } } };
+  const { args, env } = config.mcpServers.ziggs;
+  assert.deepEqual(args, ['cli.js', 'standby', 'connection']);
+  assert.equal(JSON.parse(env.ZIGGS_STANDBY_RUN!).attemptId, 'a1');
+  await assert.rejects(serveRunConnection({}), /standby run/);
+  await assert.rejects(serveRunConnection({ ZIGGS_STANDBY_RUN: '{"contextId":"x1"}' }), /missing/);
+});
