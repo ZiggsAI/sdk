@@ -4,10 +4,15 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { configDir, normalizeApiBase } from '../keyStore.js';
-import { parseEntry, type OwnerSettings, type StartEntry } from './entry.js';
+import { parseEntry, readEntry, type OwnerSettings, type StartEntry } from './entry.js';
 
 /** What the person chose when they turned standby on. */
-export interface SavedStandby extends OwnerSettings { folder: string; entry: StartEntry }
+export interface SavedStandby extends OwnerSettings {
+  folder: string;
+  entry: StartEntry;
+  /** Set when the entry comes with the CLI. It is then read again, so an update of the CLI reaches it. */
+  shipped?: string;
+}
 
 export interface Service {
   label: string;
@@ -48,7 +53,7 @@ export async function readSaved(service: Service): Promise<SavedStandby> {
   let saved: SavedStandby;
   try { saved = JSON.parse(await readFile(service.settings, 'utf8')) as SavedStandby; }
   catch { throw new Error('Standby is not set up here. Turn it on with ziggs standby on.'); }
-  return { ...saved, entry: parseEntry(saved.entry, service.settings) };
+  return { ...saved, entry: saved.shipped ? await readEntry(saved.shipped) : parseEntry(saved.entry, service.settings) };
 }
 
 const xml = (text: string) => text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);

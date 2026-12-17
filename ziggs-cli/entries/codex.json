@@ -1,0 +1,20 @@
+{
+  "name": "Codex",
+  "command": "codex",
+  "lookIn": ["/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex", "~/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex", "/opt/homebrew/bin/codex", "/usr/local/bin/codex"],
+  "args": [
+    "exec", "{prompt}", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--ignore-rules",
+    "--disable", "apps", "--disable", "plugins", "--disable", "hooks", "--disable", "browser_use", "--disable", "in_app_browser",
+    "-c", "approval_policy=\"never\"",
+    "-c", "web_search=\"disabled\"",
+    "-c", "mcp_servers.ziggs={command=\"{connection}\",required=true,default_tools_approval_mode=\"approve\"}",
+    "-c", "default_permissions=\"standby\"",
+    "-c", "permissions.standby.network.enabled=false"
+  ],
+  "readOnly": ["-c", "permissions.standby.filesystem={\":minimal\"=\"read\",\":workspace_roots\"={\".\"=\"read\"},\":slash_tmp\"=\"deny\",\":tmpdir\"=\"deny\"}"],
+  "canWrite": ["-c", "permissions.standby.filesystem={\":minimal\"=\"read\",\":workspace_roots\"={\".\"=\"write\"},\":slash_tmp\"=\"deny\",\":tmpdir\"=\"deny\"}"],
+  "clean": ["--disable", "memories"],
+  "alwaysReads": ["~/.codex/AGENTS.md", "~/.codex/AGENTS.override.md"],
+  "withMemory": ["--enable", "memories", "-c", "memories.use_memories=true"],
+  "unsetEnv": ["CODEX_HOME"]
+}

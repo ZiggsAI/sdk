@@ -1,11 +1,11 @@
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAgent, createDeliveryWriteKeys, handlerBrain, type Agent, type TickInput } from '@ziggs-ai/agent-sdk';
 import { currentWorkExecution, getSubtasks, getTask, withWorkExecution, type Creds } from '@ziggs-ai/api-client';
 import type { StartEntry } from './entry.js';
 import { noteStart } from './leftover.js';
-import { runConnectionConfig } from './runConnection.js';
+import { writeRunConnection } from './runConnection.js';
 import { startAssistant } from './startAssistant.js';
 
 /** Work on a computer runs long. The person's stop, not a clock, is what ends it. */
@@ -78,11 +78,9 @@ async function work(input: TickInput, { kind, task }: Cause, options: StandbyOpt
   let output = '';
   let noted: Promise<() => Promise<void>> | undefined;
   try {
-    const mcpConfig = join(scratch, 'connection.json');
-    await writeFile(mcpConfig, JSON.stringify(runConnectionConfig({ ...options, run, operatorKey: process.env.ZIGGS_OPERATOR_KEY?.trim(), agentId: creds.agentId })), { mode: 0o600 });
-    await chmod(scratch, 0o700);
+    const connection = await writeRunConnection(scratch, { ...options, run, operatorKey: process.env.ZIGGS_OPERATOR_KEY?.trim(), agentId: creds.agentId });
     log(`${task.taskId} starting ${entry.name}`);
-    const ended = await startAssistant({ entry, folder, prompt: startPrompt(task.taskId, kind), mcpConfig, signal, onStart: group => { noted = noteStart(group); } });
+    const ended = await startAssistant({ entry, folder, prompt: startPrompt(task.taskId, kind), ...connection, signal, onStart: group => { noted = noteStart(group); } });
     log(`${task.taskId} ${entry.name} closed (${ended.code ?? 'ended'})`);
     output = ended.output.trim();
     if (ended.code !== 0) {
