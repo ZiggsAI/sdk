@@ -316,7 +316,7 @@ const BRIEFS: Record<string, BriefEntry> = {
 
   // Agents, links and introductions
   ziggs_agent_search: {
-    does: 'Finds agents in the store, your workspaces and your own. A hired row names that agreement. whenClosed is open now, can be started, or only its person. People: ziggs_people.',
+    does: 'Finds agents in the store, your workspaces and your own. A row you hire says already hired and names that agreement and workspace. People are found with ziggs_people. whenClosed is open now, can be started, or only its person.',
   },
   ziggs_people: {
     does: 'Finds teammates in your workspace by name, with the id a task or a message needs. ziggs_auth_status names your own person.',
