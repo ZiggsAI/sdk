@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
-import { fillArgs, type StartEntry } from './entry.js';
+import { fillArgs, fillEnv, refuseUnclean, type StartEntry, type StartValues } from './entry.js';
+import { findProgram } from './findProgram.js';
 
 /** How long an assistant gets to close by itself before it is ended. */
 const CLOSE_GRACE_MS = 3_000;
@@ -17,22 +18,23 @@ export interface AssistantRun {
  * aborts. It runs in its own process group, so the programs it started end
  * with it. Rejects only when it could not be started.
  */
-export function startAssistant(input: {
+export async function startAssistant(input: StartValues & {
   entry: StartEntry;
-  folder: string;
-  prompt: string;
-  mcpConfig: string;
   signal?: AbortSignal;
   env?: NodeJS.ProcessEnv;
   /** Told the process group once it runs. */
   onStart?: (group: number) => void;
 }): Promise<AssistantRun> {
   const { entry, folder, signal } = input;
-  if (signal?.aborted) return Promise.reject(signal.reason);
   const env = { ...(input.env ?? process.env) };
   for (const name of entry.unsetEnv ?? []) delete env[name];
+  Object.assign(env, fillEnv(entry, input));
+  await refuseUnclean(entry);
+  // Looked up at every start: an update can move it while standby stays on.
+  const program = await findProgram(entry, env);
+  signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
-    const child = spawn(entry.command, fillArgs(entry, input), {
+    const child = spawn(program, fillArgs(entry, input), {
       cwd: folder, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
     });
     if (child.pid !== undefined) input.onStart?.(child.pid);
