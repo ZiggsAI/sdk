@@ -64,7 +64,6 @@ export async function withAgreementContext(
           lifecycle: terms.lifecycle,
           expiresAt: terms.expiresAt ?? null,
           maxTasks: terms.maxExecutions ?? null,
-          wakeCeiling: terms.wakeCeiling ?? null,
           messageLimit: limit,
           messagesUsed: used,
           messagesRemaining: limit === null ? null : Math.max(0, limit - used),
