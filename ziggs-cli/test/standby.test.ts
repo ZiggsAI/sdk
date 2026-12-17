@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fillArgs, parseEntry } from '../src/standby/entry.js';
+import { applySettings, fillArgs, parseEntry } from '../src/standby/entry.js';
 import { runConnectionConfig, serveRunConnection } from '../src/standby/runConnection.js';
 import { endedTask, startPrompt, tasksToStart } from '../src/standby/runStandby.js';
 import { getBackendUrl } from '@ziggs-ai/api-client';
@@ -22,7 +22,7 @@ test('an entry needs a command and a place for the prompt, and its values never 
   assert.throws(() => parseEntry({ name: 'A', command: 'a', args: ['-p'] }, 'a.json'), /\{prompt\}/);
   assert.throws(() => parseEntry({ name: 'A', args: ['{prompt}'] }, 'a.json'), /a\.json/);
   const entry = parseEntry({ name: 'A', command: 'a', args: ['-p', '{prompt}', '--config={mcpConfig}'] }, 'a.json');
-  assert.deepEqual(fillArgs(entry, { prompt: '$(x) {mcpConfig}', mcpConfig: '/c' }), ['-p', '$(x) {mcpConfig}', '--config=/c']);
+  assert.deepEqual(fillArgs(entry, { prompt: '$(x) {mcpConfig}', mcpConfig: '/c', folder: '/f' }), ['-p', '$(x) {mcpConfig}', '--config=/c']);
 });
 
 test('only an active task assigned to this assistant starts it; a message never does', () => {
@@ -116,4 +116,12 @@ test('the connection of a started assistant answers with the key ziggs join save
   child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } })}\n`);
   const first = await Promise.race([once(child.stdout, 'data').then(([data]) => String(data)), once(child, 'exit').then(() => 'it closed')]);
   assert.match(first, /"serverInfo"/);
+});
+
+test('the owner\'s settings are added at every start, and one the entry cannot enforce stops it', () => {
+  const entry = parseEntry({ name: 'A', command: 'a', args: ['{prompt}'], readOnly: ['--read', '{folder}'], canWrite: ['--write'], clean: ['--clean'] }, 'a.json');
+  assert.deepEqual(applySettings(entry, { canWrite: false, withMemory: false }).args, ['{prompt}', '--read', '{folder}', '--clean']);
+  assert.deepEqual(applySettings(entry, { canWrite: true, withMemory: false }).args, ['{prompt}', '--write', '--clean']);
+  assert.throws(() => applySettings(entry, { canWrite: false, withMemory: true }), /withMemory/);
+  assert.throws(() => applySettings(parseEntry({ name: 'A', command: 'a', args: ['{prompt}'] }, 'a.json'), { canWrite: false, withMemory: false }), /readOnly/);
 });

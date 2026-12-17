@@ -1,9 +1,9 @@
-import { statSync } from 'node:fs';
+import { realpathSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Command } from 'commander';
 import { loadCreds, resolveApiBase } from '../creds.js';
-import { readEntry } from '../standby/entry.js';
+import { applySettings, readEntry } from '../standby/entry.js';
 import { keepKeyFresh } from '../standby/freshKey.js';
 import { serveRunConnection } from '../standby/runConnection.js';
 import { withAssistantId } from '../standby/whoAmI.js';
@@ -14,11 +14,14 @@ export function registerStandbyCommands(program: Command): void {
   standby.command('run')
     .description('Wait for tasks in this terminal, and start the assistant for each')
     .requiredOption('--start <file>', 'JSON file that says how to start the assistant')
-    .requiredOption('--folder <path>', 'the folder the assistant works in')
-    .action(async (options: { start: string; folder: string }) => {
-      const folder = resolve(options.folder);
+    .requiredOption('--folder <path>', 'the only folder the assistant may read')
+    .option('--can-write', 'let it change files in that folder (otherwise read-only)')
+    .option('--with-memory', 'start it with its memory (otherwise clean)')
+    .action(async (options: { start: string; folder: string; canWrite?: boolean; withMemory?: boolean }) => {
+      let folder = resolve(options.folder);
       if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${folder} is not a folder.`);
-      const entry = await readEntry(resolve(options.start));
+      folder = realpathSync(folder);
+      const entry = applySettings(await readEntry(resolve(options.start)), { canWrite: !!options.canWrite, withMemory: !!options.withMemory });
       keepKeyFresh();
       const creds = await withAssistantId(loadCreds());
       const off = new AbortController();
@@ -27,7 +30,7 @@ export function registerStandbyCommands(program: Command): void {
         cli: { command: process.execPath, args: [fileURLToPath(new URL('../index.js', import.meta.url))] },
       });
       await agent.connectAsync();
-      console.log(`Waiting for tasks for ${creds.agentId}. ${entry.name} starts in ${folder}. Press Ctrl+C to stop.`);
+      console.log(`Waiting for tasks for ${creds.agentId}. ${entry.name} starts in ${folder}, ${options.canWrite ? 'can change files there' : 'read-only'}. Press Ctrl+C to stop.`);
       const stop = async () => {
         off.abort(new Error('standby was turned off'));
         await agent.disconnect(10_000);
