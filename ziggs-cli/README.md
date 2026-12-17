@@ -85,6 +85,37 @@ For Claude Code, set `--app "Claude Code"`. Optional `--session-name` labels the
 
 Session IDs and labels use printable ASCII within the backend header limits. Session IDs are at most 128 characters. Do not share the same ID between concurrent chats. Legacy shorthand commands remain available but reject the new session options; use `call` for assistant work.
 
+## Start your assistant when a task arrives
+
+`ziggs standby` waits for tasks at no model cost. When one arrives for your assistant, it starts the assistant, and closes it again when it is done. It also starts when a task your assistant gave has ended. A message never starts it.
+
+```bash
+ziggs join                      # once, so the sign-in is saved on this computer
+ziggs standby on --start claude.json --folder ~/work/site
+ziggs standby status
+ziggs standby off               # ends a running assistant; tasks wait in Ziggs
+```
+
+`on` keeps waiting after you close the terminal and after a restart. It works on a Mac for now. `ziggs standby run`, with the same options, waits in the open terminal only.
+
+The assistant may read that one folder and change nothing, and it starts without its memory. `--can-write` lets it change files in the folder. `--with-memory` starts it with its memory. A task cannot change these.
+
+The start file says how to start the assistant and how to hold it to those limits. A limit the file does not cover stops the start. `{prompt}`, `{mcpConfig}` and `{folder}` are filled in. This one is for Claude Code:
+
+```json
+{
+  "name": "Claude Code",
+  "command": "claude",
+  "args": ["-p", "{prompt}", "--mcp-config", "{mcpConfig}", "--strict-mcp-config", "--setting-sources", "", "--permission-prompts", "none", "--allowedTools", "mcp__ziggs"],
+  "readOnly": ["--tools", "Read,Glob,Grep", "--permission-mode", "manual"],
+  "canWrite": ["--tools", "Read,Glob,Grep,Edit,Write", "--permission-mode", "acceptEdits"],
+  "clean": ["--restricted"],
+  "withMemory": ["--settings", "{\"autoMemoryEnabled\":true}"]
+}
+```
+
+It reads no settings file, so a file in the work folder cannot widen the limits. It has no terminal, so it cannot run commands such as your tests.
+
 ## Available capabilities and limits
 
 `tools` exposes the operations allowed by your credential: inbox and acknowledgments, task progress/results/control, chats, artifacts, scoped context, discovery, agreements, and other permitted operations. `describe` provides parameters on demand. Directory credentials retain the narrower operation set, including separate observation and claiming of the inbox.

@@ -1,0 +1,202 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, existsSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { applySettings, fillArgs, parseEntry } from '../src/standby/entry.js';
+import { runConnectionConfig, serveRunConnection } from '../src/standby/runConnection.js';
+import { endedTask, startPrompt, tasksToStart } from '../src/standby/runStandby.js';
+import { getBackendUrl } from '@ziggs-ai/api-client';
+import { writeStoredKey } from '../src/keyStore.js';
+import { keepKeyFresh } from '../src/standby/freshKey.js';
+import { workFolder } from '../src/commands/standby.js';
+import { readSaved, turnOff, turnOn, WAITING } from '../src/standby/service.js';
+import { endLeftovers, noteStart } from '../src/standby/leftover.js';
+import { startAssistant } from '../src/standby/startAssistant.js';
+
+const node = (script: string) => ({ name: 'Test', command: process.execPath, args: ['-e', script, '{prompt}', '{mcpConfig}'] });
+const folder = () => realpathSync(mkdtempSync(join(tmpdir(), 'standby-test-')));
+const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const until = async (what: () => boolean) => { for (let i = 0; i < 100 && !what(); i++) await new Promise(r => setTimeout(r, 50)); assert.ok(what()); };
+
+test('an entry needs a command and a place for the prompt, and its values never reach a shell', () => {
+  assert.throws(() => parseEntry({ name: 'A', command: 'a', args: ['-p'] }, 'a.json'), /\{prompt\}/);
+  assert.throws(() => parseEntry({ name: 'A', args: ['{prompt}'] }, 'a.json'), /a\.json/);
+  const entry = parseEntry({ name: 'A', command: 'a', args: ['-p', '{prompt}', '--config={mcpConfig}'] }, 'a.json');
+  assert.deepEqual(fillArgs(entry, { prompt: '$(x) {mcpConfig}', mcpConfig: '/c', folder: '/f' }), ['-p', '$(x) {mcpConfig}', '--config=/c']);
+});
+
+test('only an active task assigned to this assistant starts it; a message never does', () => {
+  const mine = { taskId: 't1', assigneeId: 'me', state: 'active' };
+  const wake = (result: unknown) => ({ type: 'task_result', result });
+  assert.deepEqual(tasksToStart({ type: 'batch', events: [wake(mine), wake({ ...mine, assigneeId: 'other' }), wake({ ...mine, state: 'completed' }), { type: 'message', taskId: 't2' }] }, 'me'), [mine]);
+  assert.deepEqual(tasksToStart({ type: 'message', taskId: 't1' }, 'me'), []);
+  assert.match(startPrompt('t1'), /t1/);
+});
+
+test('the assistant runs in the folder, without the variables its entry removes, and its exit code comes back', async () => {
+  const cwd = folder();
+  const entry = { ...node('require("fs").writeFileSync("seen", process.cwd() + "|" + process.argv[1] + "|" + process.env.DROP_ME); process.exit(3)'), unsetEnv: ['DROP_ME'] };
+  const ended = await startAssistant({ entry, folder: cwd, prompt: 'do it', mcpConfig: '/c', env: { ...process.env, DROP_ME: '1' } });
+  assert.equal(ended.code, 3);
+  assert.equal(readFileSync(join(cwd, 'seen'), 'utf8'), `${cwd}|do it|undefined`);
+});
+
+test('a program that is not there rejects instead of looking like a finished run', async () => {
+  await assert.rejects(startAssistant({ entry: { name: 'A', command: '/nope/assistant', args: ['{prompt}'] }, folder: folder(), prompt: '', mcpConfig: '' }), /ENOENT/);
+});
+
+test('ending it also ends what it started, even when it ignores the first request', async () => {
+  const cwd = folder();
+  const stop = new AbortController();
+  const script = 'process.on("SIGTERM",()=>{});const c=require("child_process").spawn(process.execPath,["-e","process.on(\'SIGTERM\',()=>{});setInterval(()=>{},1e3)"]);require("fs").writeFileSync("pids",process.pid+" "+c.pid);setInterval(()=>{},1e3)';
+  const run = startAssistant({ entry: node(script), folder: cwd, prompt: '', mcpConfig: '', signal: stop.signal });
+  await until(() => existsSync(join(cwd, 'pids')) && readFileSync(join(cwd, 'pids'), 'utf8').includes(' '));
+  const pids = readFileSync(join(cwd, 'pids'), 'utf8').split(' ').map(Number);
+  stop.abort(new Error('cancelled'));
+  assert.equal((await run).code, null);
+  await until(() => pids.every(pid => !alive(pid)));
+});
+
+test('the connection it gets names the run that started it, and refuses to serve without one', async () => {
+  const run = { contextId: 'x1', attemptId: 'a1', actorId: 'me' } as never;
+  const config = runConnectionConfig({ run, operatorKey: 'k', agentId: 'me', apiBase: 'http://lab', cli: { command: 'node', args: ['cli.js'] } }) as { mcpServers: { ziggs: { args: string[]; env: Record<string, string> } } };
+  const { args, env } = config.mcpServers.ziggs;
+  assert.deepEqual(args, ['cli.js', 'standby', 'connection']);
+  assert.equal(JSON.parse(env.ZIGGS_STANDBY_RUN!).attemptId, 'a1');
+  await assert.rejects(serveRunConnection({}), /standby run/);
+  await assert.rejects(serveRunConnection({ ZIGGS_STANDBY_RUN: '{"contextId":"x1"}' }), /missing/);
+});
+
+test('only the end of a task it gave starts it for an ending', () => {
+  const wake = (kind: string) => ({ type: 'resource_changed', resource: { taskId: 't9', executionContext: { action: { kind } } } });
+  assert.equal(endedTask(wake('task-outcome')), 't9');
+  assert.equal(endedTask(wake('agreement')), undefined);
+  assert.equal(endedTask({ type: 'message', taskId: 't9' }), undefined);
+  assert.match(startPrompt('t9', 'ended'), /t9, which you gave, has ended/);
+});
+
+test('a call goes out with the key of this moment, and nobody else\'s call is touched', async t => {
+  const home = folder();
+  const key = (secondsLeft: number, n: number) => `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + secondsLeft, n })).toString('base64url')}.s`;
+  const [old, next] = [key(60, 1), key(3600, 2)];
+  const before = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = home;
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before; });
+  const base = getBackendUrl();
+  writeStoredKey(base, { operatorKey: old, refreshToken: 'r1', clientId: 'c' });
+  const sent: string[] = [];
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    if (String(input).endsWith('/oauth/token')) { sent.push('renew'); return Response.json({ access_token: next, refresh_token: 'r2' }); }
+    sent.push(new Headers(init?.headers).get('authorization')!.slice(7));
+    return Response.json({});
+  }) as typeof fetch;
+  keepKeyFresh({});
+  const call = (url: string, bearer: string) => fetch(url, { headers: { Authorization: `Bearer ${bearer}` } });
+  await call(`${base}/tasks`, old);
+  await call(`${base}/tasks`, old);
+  await call(`${base}/tasks`, 'someone-else');
+  await call('https://elsewhere.example/', old);
+  assert.deepEqual(sent, ['renew', next, next, 'someone-else', old]);
+});
+
+test('the connection of a started assistant answers with the key ziggs join saved', async t => {
+  const home = folder();
+  const before = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = home;
+  const base = 'http://127.0.0.1:9';
+  writeStoredKey(base, { operatorKey: 'saved-key' });
+  if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before;
+  const { ZIGGS_OPERATOR_KEY: _key, ...rest } = process.env;
+  const child = spawn(process.execPath, ['--import', 'tsx/esm', new URL('../src/index.ts', import.meta.url).pathname, 'standby', 'connection'], {
+    env: { ...rest, XDG_CONFIG_HOME: home, ZIGGS_API_URL: base, ZIGGS_AGENT_ID: 'me', ZIGGS_STANDBY_RUN: JSON.stringify({ contextId: 'x', attemptId: 'y', actorId: 'me' }) },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  t.after(() => child.kill('SIGKILL'));
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } })}\n`);
+  const first = await Promise.race([once(child.stdout, 'data').then(([data]) => String(data)), once(child, 'exit').then(() => 'it closed')]);
+  assert.match(first, /"serverInfo"/);
+});
+
+test('the owner\'s settings are added at every start, and one the entry cannot enforce stops it', () => {
+  const entry = parseEntry({ name: 'A', command: 'a', args: ['{prompt}'], readOnly: ['--read', '{folder}'], canWrite: ['--write'], clean: ['--clean'] }, 'a.json');
+  assert.deepEqual(applySettings(entry, { canWrite: false, withMemory: false }).args, ['{prompt}', '--read', '{folder}', '--clean']);
+  assert.deepEqual(applySettings(entry, { canWrite: true, withMemory: false }).args, ['{prompt}', '--write', '--clean']);
+  assert.throws(() => applySettings(entry, { canWrite: false, withMemory: true }), /withMemory/);
+  assert.throws(() => applySettings(parseEntry({ name: 'A', command: 'a', args: ['{prompt}'] }, 'a.json'), { canWrite: false, withMemory: false }), /readOnly/);
+});
+
+test('turning it on saves the choices and a login item without the key; turning it off removes both', async t => {
+  const home = folder();
+  const service = { label: 'com.ziggsai.standby.test', settings: join(home, 's.json'), log: join(home, 's.log'), plist: join(home, 'agents', 's.plist') };
+  const calls: string[] = [];
+  let loaded = false;
+  const run = async (...args: string[]) => {
+    calls.push(args[0]!);
+    if (args[0] === 'print') return { ok: loaded, output: '' };
+    loaded = args[0] === 'bootstrap';
+    if (loaded) writeFileSync(service.log, `${WAITING} me.`);
+    return { ok: true, output: '' };
+  };
+  const saved = { folder: home, canWrite: false, withMemory: false, entry: { name: 'A & B', command: 'a', args: ['{prompt}'], readOnly: ['-r'], clean: ['-c'] } };
+  const on = { service, saved, program: ['node', 'a&b.js'], env: { PATH: '/bin' }, run };
+  assert.equal((await turnOn(on)).waiting, true);
+  assert.deepEqual(await readSaved(service), saved);
+  const plist = readFileSync(service.plist, 'utf8');
+  assert.match(plist, /a&amp;b\.js/);
+  assert.match(plist, /<key>RunAtLoad<\/key><true\/>/);
+  // On again with other choices: the old one is stopped first.
+  calls.length = 0;
+  await turnOn({ ...on, saved: { ...saved, canWrite: true } });
+  assert.deepEqual(calls.filter(call => call !== 'print'), ['bootout', 'bootstrap']);
+  assert.equal((await readSaved(service)).canWrite, true);
+  assert.equal(await turnOff(service, run), true);
+  assert.equal(existsSync(service.plist) || existsSync(service.settings), false);
+  assert.equal(await turnOff(service, run), false);
+  await assert.rejects(readSaved(service), /ziggs standby on/);
+});
+
+test('a login item the Mac refuses leaves nothing behind that starts later', async () => {
+  const home = folder();
+  const service = { label: 'x', settings: join(home, 's.json'), log: join(home, 's.log'), plist: join(home, 's.plist') };
+  const run = async (...args: string[]) => ({ ok: false, output: args[0] === 'bootstrap' ? 'refused' : '' });
+  await assert.rejects(turnOn({ service, saved: {} as never, program: [], env: {}, run }), /refused/);
+  assert.equal(existsSync(service.plist), false);
+});
+
+test('a folder that holds the saved key is refused, also through a link', () => {
+  const home = folder();
+  mkdirSync(join(home, 'keys')); mkdirSync(join(home, 'work')); symlinkSync(home, join(home, 'work', 'up'));
+  assert.equal(workFolder(join(home, 'work'), join(home, 'keys')), join(home, 'work'));
+  assert.throws(() => workFolder(home, join(home, 'keys')), /holds your Ziggs key/);
+  assert.throws(() => workFolder(join(home, 'keys'), join(home, 'keys')), /holds your Ziggs key/);
+  assert.throws(() => workFolder(join(home, 'work', 'up'), join(home, 'keys')), /holds your Ziggs key/);
+});
+
+test('what a killed standby left running is ended, and nothing else', async t => {
+  const home = folder();
+  const before = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = home;
+  const idle = () => spawn(process.execPath, ['-e', 'setInterval(()=>{},1e3)'], { detached: true, stdio: 'ignore' });
+  const [left, theirs, reused] = [idle(), idle(), idle()];
+  t.after(() => {
+    for (const child of [left, theirs, reused]) child.kill('SIGKILL');
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before;
+  });
+  const place = join(home, 'ziggs', 'standby-running');
+  const rewrite = async (child: { pid?: number }, change: object) => {
+    await noteStart(child.pid!);
+    const file = join(place, `${process.pid}-${child.pid}.json`);
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ...change }));
+  };
+  await rewrite(left, { waiter: 99999999 });
+  await rewrite(theirs, { waiter: process.ppid });
+  await rewrite(reused, { waiter: 99999999, since: 'another time' });
+  assert.equal(await endLeftovers(), 1);
+  await until(() => left.signalCode === 'SIGKILL');
+  assert.ok(alive(theirs.pid!) && alive(reused.pid!));
+  assert.equal(await endLeftovers(), 0);
+});

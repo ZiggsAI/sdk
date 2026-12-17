@@ -12,6 +12,7 @@ import { registerGrantsCommands } from './commands/grants.js';
 import { registerContextCommands } from './commands/context.js';
 import { registerAssistantCommands } from './commands/assistant.js';
 import { registerInviteCommands } from './commands/invite.js';
+import { registerStandbyCommands } from './commands/standby.js';
 
 const program = new Command();
 
@@ -27,6 +28,7 @@ program
 
 registerAssistantCommands(program);
 registerInviteCommands(program);
+registerStandbyCommands(program);
 
 registerInboxCommand(program);
 registerReadCommand(program);
@@ -49,7 +51,7 @@ program.hook('preAction', (_root, command) => {
 
 // Commands that never send the key; renewing first would only add a request.
 // `join` also has to work when the saved key is past saving.
-const KEYLESS = new Set(['join', 'session new', 'session status']);
+const KEYLESS = new Set(['join', 'session new', 'session status', 'standby off', 'standby status']);
 
 program.hook('preAction', async (_root, command) => {
   const parent = command.parent && command.parent !== program ? `${command.parent.name()} ` : '';

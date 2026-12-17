@@ -349,3 +349,25 @@ test('a tool call naming a paused task of the agent is held and the wake continu
   assert.equal(calls.includes('tool:task_set_result'), false);
   assert.ok(calls.includes('send-message'));
 });
+
+test('a handler that calls nothing is still ended by a pause or a cancel of its task, and only then acknowledged', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  for (const next of [{ control: request('pause') }, { state: 'cancelled', control: request('stop') }]) {
+    let closed = false;
+    const f = fixture(t, ({ signal }) => new Promise<TickOutput>((_, reject) => {
+      signal!.addEventListener('abort', () => setImmediate(() => { closed = true; reject(signal!.reason); }));
+    }));
+    f.internal.options.brain = { kind: 'handler', config: {} };
+    const running = f.run();
+    await new Promise(resolve => setImmediate(resolve));
+    t.mock.timers.tick(3_000);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(closed, false, 'an open task is left running');
+    f.setTask(next as never);
+    t.mock.timers.tick(3_000);
+    await running;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(closed, true);
+    assert.deepEqual(f.acks.map(ack => ack.id), ['request-1']);
+  }
+});

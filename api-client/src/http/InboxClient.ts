@@ -201,6 +201,24 @@ export class InboxClient {
     return JSON.parse(body) as InboxAckResult;
   }
 
+  /**
+   * Settle only these receipts. No position moves, so mail this caller never
+   * read stays where the host of the inbox will find it, and the caller does
+   * not have to be that host. For a process that does one piece of work
+   * beside somebody else's inbox.
+   */
+  async settle(receiptIds: string[]): Promise<InboxAckResult> {
+    if (!receiptIds.length) throw new Error('InboxClient.settle: receiptIds is required');
+    const res = await fetch(`${this.baseUrl}/inbox/ack`, {
+      method: 'POST',
+      headers: { ...this.headers(), [INBOX_HOSTS_HEADER]: 'shared' },
+      body: JSON.stringify({ handledDeliveryIds: receiptIds }),
+    });
+    const body = await res.text().catch(() => '');
+    if (!res.ok) throw pollSurfaceError('InboxClient.settle', res, body);
+    return JSON.parse(body) as InboxAckResult;
+  }
+
   /** The person said to leave this proposal pending. Does not approve or reject. */
   async park(agreementId: string): Promise<{ agreementId: string; parked: true }> {
     if (!agreementId) throw new Error('InboxClient.park: agreementId is required');
