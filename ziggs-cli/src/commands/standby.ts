@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Command } from 'commander';
 import { loadCreds, resolveApiBase } from '../creds.js';
 import { readEntry } from '../standby/entry.js';
+import { keepKeyFresh } from '../standby/freshKey.js';
 import { serveRunConnection } from '../standby/runConnection.js';
 import { withAssistantId } from '../standby/whoAmI.js';
 import { createStandby } from '../standby/runStandby.js';
@@ -18,6 +19,7 @@ export function registerStandbyCommands(program: Command): void {
       const folder = resolve(options.folder);
       if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${folder} is not a folder.`);
       const entry = await readEntry(resolve(options.start));
+      keepKeyFresh();
       const creds = await withAssistantId(loadCreds());
       const off = new AbortController();
       const agent = createStandby({
@@ -37,5 +39,5 @@ export function registerStandbyCommands(program: Command): void {
     });
   standby.command('connection', { hidden: true })
     .description('The Ziggs connection of an assistant that standby started')
-    .action(() => serveRunConnection());
+    .action(() => { keepKeyFresh(); return serveRunConnection(); });
 }

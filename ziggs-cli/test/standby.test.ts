@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fillArgs, parseEntry } from '../src/standby/entry.js';
 import { runConnectionConfig, serveRunConnection } from '../src/standby/runConnection.js';
-import { startPrompt, tasksToStart } from '../src/standby/runStandby.js';
+import { endedTask, startPrompt, tasksToStart } from '../src/standby/runStandby.js';
+import { getBackendUrl } from '@ziggs-ai/api-client';
+import { writeStoredKey } from '../src/keyStore.js';
+import { keepKeyFresh } from '../src/standby/freshKey.js';
 import { startAssistant } from '../src/standby/startAssistant.js';
 
 const node = (script: string) => ({ name: 'Test', command: process.execPath, args: ['-e', script, '{prompt}', '{mcpConfig}'] });
@@ -60,4 +63,37 @@ test('the connection it gets names the run that started it, and refuses to serve
   assert.equal(JSON.parse(env.ZIGGS_STANDBY_RUN!).attemptId, 'a1');
   await assert.rejects(serveRunConnection({}), /standby run/);
   await assert.rejects(serveRunConnection({ ZIGGS_STANDBY_RUN: '{"contextId":"x1"}' }), /missing/);
+});
+
+test('only the end of a task it gave starts it for an ending', () => {
+  const wake = (kind: string) => ({ type: 'resource_changed', resource: { taskId: 't9', executionContext: { action: { kind } } } });
+  assert.equal(endedTask(wake('task-outcome')), 't9');
+  assert.equal(endedTask(wake('agreement')), undefined);
+  assert.equal(endedTask({ type: 'message', taskId: 't9' }), undefined);
+  assert.match(startPrompt('t9', 'ended'), /t9, which you gave, has ended/);
+});
+
+test('a call goes out with the key of this moment, and nobody else\'s call is touched', async t => {
+  const home = folder();
+  const key = (secondsLeft: number, n: number) => `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + secondsLeft, n })).toString('base64url')}.s`;
+  const [old, next] = [key(60, 1), key(3600, 2)];
+  const before = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = home;
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before; });
+  const base = getBackendUrl();
+  writeStoredKey(base, { operatorKey: old, refreshToken: 'r1', clientId: 'c' });
+  const sent: string[] = [];
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    if (String(input).endsWith('/oauth/token')) { sent.push('renew'); return Response.json({ access_token: next, refresh_token: 'r2' }); }
+    sent.push(new Headers(init?.headers).get('authorization')!.slice(7));
+    return Response.json({});
+  }) as typeof fetch;
+  keepKeyFresh({});
+  const call = (url: string, bearer: string) => fetch(url, { headers: { Authorization: `Bearer ${bearer}` } });
+  await call(`${base}/tasks`, old);
+  await call(`${base}/tasks`, old);
+  await call(`${base}/tasks`, 'someone-else');
+  await call('https://elsewhere.example/', old);
+  assert.deepEqual(sent, ['renew', next, next, 'someone-else', old]);
 });

@@ -10,7 +10,8 @@ const RUN_ENV = 'ZIGGS_STANDBY_RUN';
  */
 export function runConnectionConfig(input: {
   run: WorkExecutionContext;
-  operatorKey: string;
+  /** Only a key from the environment. A saved one is read where `ziggs join` put it, and renewed there. */
+  operatorKey?: string;
   agentId: string;
   apiBase: string;
   cli: { command: string; args: string[] };
@@ -21,7 +22,8 @@ export function runConnectionConfig(input: {
         command: input.cli.command,
         args: [...input.cli.args, 'standby', 'connection'],
         env: {
-          ZIGGS_OPERATOR_KEY: input.operatorKey,
+          ...(input.operatorKey ? { ZIGGS_OPERATOR_KEY: input.operatorKey } : {}),
+          ...(process.env.XDG_CONFIG_HOME ? { XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME } : {}),
           ZIGGS_AGENT_ID: input.agentId,
           ZIGGS_API_URL: input.apiBase,
           [RUN_ENV]: JSON.stringify(input.run),

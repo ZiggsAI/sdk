@@ -87,6 +87,7 @@ import { laneUnderAgreement } from '@ziggs-ai/api-client';
 import { TaskService } from './platform/tasks/TaskService.js';
 import { AgreementService } from './platform/agreements/AgreementService.js';
 import { INBOX_STOP_TIMEOUT_MS, runInboxLoop, sharedInboxHost, type InboxLoopHandle } from './platform/inboxLoop.js';
+import { runTaskLoop } from './platform/taskLoop.js';
 import { SeenMessages } from './platform/SeenMessages.js';
 import { runtimeLog } from './shared/runtimeLog.js';
 import {
@@ -283,6 +284,13 @@ export interface AgentOptions {
    * Disable for offline tests or callers that deliver wakes themselves.
    */
   inboxCatchUp?: boolean;
+  /**
+   * What wakes this agent. `all` (default) makes this process the host of its
+   * inbox. `tasks` wakes it only for tasks assigned to it and leaves the inbox
+   * alone: messages stay unread for whoever else reads it, such as the
+   * person's own open session, and nothing here is refused because of one.
+   */
+  wakesOn?: 'all' | 'tasks';
   /**
    * How many assigned wakes run at once. Different threads and tasks run side
    * by side up to this bound; one lane still runs one wake at a time. Defaults
@@ -602,6 +610,7 @@ export class Agent {
       metricsTap: resolved.metricsTap,
       wakeTap: resolved.wakeTap,
       inboxCatchUp: resolved.inboxCatchUp,
+      wakesOn: resolved.wakesOn,
       inboxConcurrency: resolved.inboxConcurrency,
       sharedInbox: resolved.sharedInbox,
       telemetryIngest: resolved.telemetryIngest,
@@ -2162,7 +2171,7 @@ export class Agent {
     // how a withheld join node got handed to its assignee before its turn.
     if (this.inboxLoopEnabled) {
       const label = this.options.name || 'agent';
-      this.inboxLoop = runInboxLoop({
+      this.inboxLoop = (this.options.wakesOn === 'tasks' ? runTaskLoop : runInboxLoop)({
         creds: {
           operatorKey: this.options.operatorKey!,
           agentId: this.options.agentId!,
