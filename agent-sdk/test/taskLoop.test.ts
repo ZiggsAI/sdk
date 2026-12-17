@@ -70,7 +70,7 @@ test('one at a time: the second task starts when the first is done', async t => 
   let finish = () => {};
   const started: string[] = [];
   const f = fixture(t, { onTask: (item: { taskId: string }) => { started.push(item.taskId); return new Promise<void>(resolve => { finish = resolve; }); } });
-  f.server.tasks = [task('t1'), task('t2')];
+  f.server.tasks = [task('t2'), task('t1')];
   f.arrive({ taskId: 't1' });
   await until(() => started.length === 1);
   await tick(30);
@@ -78,6 +78,14 @@ test('one at a time: the second task starts when the first is done', async t => 
   finish();
   await until(() => started.length === 2);
   finish();
+});
+
+test('the task that waited longest goes first; the server lists the newest first', async t => {
+  const f = fixture(t);
+  f.server.tasks = [task('new'), task('old')];
+  f.arrive({ taskId: 'new' }, { taskId: 'old' });
+  await until(() => f.ran.length === 2);
+  assert.deepEqual(f.ran, ['old', 'new']);
 });
 
 test('a task another runner has is left to it, without trying again at once', async t => {

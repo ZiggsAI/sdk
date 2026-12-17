@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { Command } from 'commander';
 import { loadCreds, resolveApiBase } from '../creds.js';
 import { configDir, readStoredKey } from '../keyStore.js';
-import { applySettings, readEntry, refuseUnclean, shippedEntries } from '../standby/entry.js';
+import { applySettings, readEntry, refuseUnheld, shippedEntries } from '../standby/entry.js';
 import { findProgram } from '../standby/findProgram.js';
 import { keepKeyFresh } from '../standby/freshKey.js';
 import { endLeftovers } from '../standby/leftover.js';
@@ -37,7 +37,7 @@ async function choicesFrom(options: Choices): Promise<SavedStandby> {
   }
   const shipped = (await shippedEntries()).includes(options.start) ? options.start : undefined;
   const saved = { folder: workFolder(options.folder), entry: await readEntry(options.start), ...(shipped ? { shipped } : {}), canWrite: !!options.canWrite, withMemory: !!options.withMemory };
-  await refuseUnclean(applySettings(saved.entry, saved));
+  await refuseUnheld(applySettings(saved.entry, saved), saved.folder);
   await findProgram(saved.entry);
   return saved;
 }

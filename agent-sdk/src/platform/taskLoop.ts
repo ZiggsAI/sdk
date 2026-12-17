@@ -139,7 +139,8 @@ export function runTaskLoop(deps: InboxLoopDeps, opts: { waitSeconds?: number; b
       if (wait > 0) due = Math.min(due ?? wait, wait);
       else if (!dispatch.full) start(key, what, work);
     };
-    for (const task of open) {
+    // Listed newest first. The one that waited longest goes first, or new work could keep it waiting forever.
+    for (const task of [...open].reverse()) {
       if (task.executionBlocked) {
         await deps.onTaskControlCheck?.(task.taskId).catch(error =>
           runtimeLog.warn(label, `task control observation failed for ${task.taskId}: ${(error as Error).message}`));

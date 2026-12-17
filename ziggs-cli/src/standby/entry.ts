@@ -1,6 +1,6 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** The entries that come with the CLI. `--start codex` is `codex.json` here. */
@@ -38,6 +38,12 @@ export interface StartEntry {
    * has text in it, a clean start is refused. `~/` is the home folder.
    */
   alwaysReads?: string[];
+  /**
+   * It opens links that lead out of the folder, and nothing can be set against
+   * that. A folder with such a link is then refused. Leave it out only after
+   * trying one.
+   */
+  followsLinks?: boolean;
   /** Starts with its memory. */
   withMemory?: string[];
   /** Variables set for the assistant. Filled in like `args`. */
@@ -70,8 +76,27 @@ export function applySettings(entry: StartEntry, settings: OwnerSettings): Start
 /** `~/` is the home folder; nothing else is filled in. */
 export const fromHome = (path: string): string => path.startsWith('~/') ? join(homedir(), path.slice(2)) : path;
 
-/** Throws when a clean start would still read about its person. Checked at every start: the file can appear later. */
-export async function refuseUnclean(entry: StartEntry): Promise<void> {
+/** A link in the folder that leads out of it. */
+async function linkOut(folder: string, root = folder): Promise<string | undefined> {
+  for (const item of await readdir(folder, { withFileTypes: true })) {
+    const path = join(folder, item.name);
+    if (item.isDirectory()) {
+      const found = await linkOut(path, root);
+      if (found) return found;
+    } else if (item.isSymbolicLink()) {
+      // One that leads nowhere now can lead somewhere later.
+      const target = await realpath(path).catch(() => undefined);
+      if (!target || (target !== root && !target.startsWith(root + sep))) return path;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Throws when this assistant cannot be held to its owner's settings here.
+ * Checked at every start: what it depends on can change while standby is on.
+ */
+export async function refuseUnheld(entry: StartEntry, folder: string): Promise<void> {
   for (const path of entry.alwaysReads ?? []) {
     const text = await readFile(fromHome(path), 'utf8').catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return '';
@@ -79,6 +104,8 @@ export async function refuseUnclean(entry: StartEntry): Promise<void> {
     });
     if (text.trim()) throw new Error(`${entry.name} always reads ${path}, so it cannot start without its memory. Use --with-memory, or empty that file.`);
   }
+  const link = entry.followsLinks && await linkOut(folder);
+  if (link) throw new Error(`${entry.name} follows links, and ${link} leads out of its folder or nowhere. Remove that link or pick another folder.`);
 }
 
 export function parseEntry(value: unknown, source: string): StartEntry {
@@ -89,11 +116,12 @@ export function parseEntry(value: unknown, source: string): StartEntry {
   }
   for (const name of LISTS) if (entry[name] !== undefined && !strings(entry[name])) throw new Error(`${source}: ${name} must be a list of text.`);
   if (entry.env !== undefined && (!entry.env || typeof entry.env !== 'object' || !strings(Object.values(entry.env)))) throw new Error(`${source}: env must hold names with text.`);
-  const unknown = Object.keys(entry).find(key => !['name', 'command', 'args', 'env', ...LISTS].includes(key));
+  if (entry.followsLinks !== undefined && typeof entry.followsLinks !== 'boolean') throw new Error(`${source}: followsLinks must be true or false.`);
+  const unknown = Object.keys(entry).find(key => !['name', 'command', 'args', 'env', 'followsLinks', ...LISTS].includes(key));
   if (unknown) throw new Error(`${source}: "${unknown}" is not part of a start entry.`);
   if (!entry.args.some(arg => arg.includes('{prompt}'))) throw new Error(`${source}: one of args must hold {prompt}.`);
   const lists = Object.fromEntries(LISTS.flatMap(name => entry[name] ? [[name, entry[name]]] : []));
-  return { name: entry.name, command: entry.command, args: entry.args, ...lists, ...(entry.env ? { env: entry.env } : {}) };
+  return { name: entry.name, command: entry.command, args: entry.args, ...lists, ...(entry.env ? { env: entry.env } : {}), ...(entry.followsLinks ? { followsLinks: true } : {}) };
 }
 
 /** The names `--start` takes without a file. */

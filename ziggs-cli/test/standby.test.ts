@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, existsSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { applySettings, fillArgs, parseEntry, readEntry, refuseUnclean, shippedEntries } from '../src/standby/entry.js';
+import { applySettings, fillArgs, parseEntry, readEntry, refuseUnheld, shippedEntries } from '../src/standby/entry.js';
 import { findProgram } from '../src/standby/findProgram.js';
 import { serveRunConnection, writeRunConnection } from '../src/standby/runConnection.js';
 import { endedTask, startPrompt, tasksToStart } from '../src/standby/runStandby.js';
@@ -39,10 +39,10 @@ test('only an active task assigned to this assistant starts it; a message never 
 
 test('the assistant runs in the folder, with the variables its entry sets and without those it removes, and its exit code comes back', async () => {
   const cwd = folder();
-  const entry = { ...node('require("fs").writeFileSync("seen", process.cwd() + "|" + process.argv[1] + "|" + process.env.DROP_ME + "|" + process.env.ADDED); process.exit(3)'), unsetEnv: ['DROP_ME'], env: { ADDED: 'at {connection}' } };
+  const entry = { ...node('require("fs").writeFileSync("seen", process.cwd() + "|" + process.argv[1] + "|" + process.env.DROP_ME + "|" + process.env.ADDED + "|" + process.env.PWD); process.exit(3)'), unsetEnv: ['DROP_ME'], env: { ADDED: 'at {connection}' } };
   const ended = await startAssistant({ entry, folder: cwd, prompt: 'do it', connection: '/x', mcpConfig: '/c', env: { ...process.env, DROP_ME: '1' } });
   assert.equal(ended.code, 3);
-  assert.equal(readFileSync(join(cwd, 'seen'), 'utf8'), `${cwd}|do it|undefined|at /x`);
+  assert.equal(readFileSync(join(cwd, 'seen'), 'utf8'), `${cwd}|do it|undefined|at /x|${cwd}`);
 });
 
 test('a program that is not there rejects instead of looking like a finished run', async () => {
@@ -102,10 +102,22 @@ test('a clean start is refused while the assistant would still read about its pe
   const about = join(folder(), 'ABOUT.md');
   const entry = parseEntry({ name: 'A', command: 'a', args: ['{prompt}'], readOnly: ['-r'], clean: ['-c'], withMemory: ['-m'], alwaysReads: [about] }, 'a.json');
   const clean = applySettings(entry, { canWrite: false, withMemory: false });
-  await refuseUnclean(clean);
+  await refuseUnheld(clean, folder());
   writeFileSync(about, 'lives in Seoul');
-  await assert.rejects(refuseUnclean(clean), /--with-memory/);
-  await refuseUnclean(applySettings(entry, { canWrite: false, withMemory: true }));
+  await assert.rejects(refuseUnheld(clean, folder()), /--with-memory/);
+  await refuseUnheld(applySettings(entry, { canWrite: false, withMemory: true }), folder());
+});
+
+test('an assistant that follows links is not started in a folder with a link out of it', async () => {
+  const work = folder();
+  mkdirSync(join(work, 'deep'));
+  writeFileSync(join(work, 'notes'), 'x');
+  symlinkSync(join(work, 'notes'), join(work, 'deep', 'inside'));
+  const entry = parseEntry({ name: 'A', command: 'a', args: ['{prompt}'], followsLinks: true }, 'a.json');
+  await refuseUnheld(entry, work);
+  symlinkSync(folder(), join(work, 'deep', 'out'));
+  await assert.rejects(refuseUnheld(entry, work), /deep\/out leads out/);
+  await refuseUnheld({ ...entry, followsLinks: false }, work);
 });
 
 test('another assistant is added with a file, and a misspelled limit in it is refused', async () => {

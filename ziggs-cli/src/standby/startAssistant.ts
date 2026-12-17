@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { fillArgs, fillEnv, refuseUnclean, type StartEntry, type StartValues } from './entry.js';
+import { fillArgs, fillEnv, refuseUnheld, type StartEntry, type StartValues } from './entry.js';
 import { findProgram } from './findProgram.js';
 
 /** How long an assistant gets to close by itself before it is ended. */
@@ -28,8 +28,10 @@ export async function startAssistant(input: StartValues & {
   const { entry, folder, signal } = input;
   const env = { ...(input.env ?? process.env) };
   for (const name of entry.unsetEnv ?? []) delete env[name];
-  Object.assign(env, fillEnv(entry, input));
-  await refuseUnclean(entry);
+  // Some assistants take their folder from PWD, which still names the folder standby was started in.
+  Object.assign(env, fillEnv(entry, input), { PWD: folder });
+  delete env.OLDPWD;
+  await refuseUnheld(entry, folder);
   // Looked up at every start: an update can move it while standby stays on.
   const program = await findProgram(entry, env);
   signal?.throwIfAborted();

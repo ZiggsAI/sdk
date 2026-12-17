@@ -91,7 +91,7 @@ Session IDs and labels use printable ASCII within the backend header limits. Ses
 
 ```bash
 ziggs join                      # once, so the sign-in is saved on this computer
-ziggs standby on --start claude.json --folder ~/work/site
+ziggs standby on --start claude-code --folder ~/work/site
 ziggs standby status
 ziggs standby off               # ends a running assistant; tasks wait in Ziggs
 ```
@@ -100,21 +100,12 @@ ziggs standby off               # ends a running assistant; tasks wait in Ziggs
 
 The assistant may read that one folder and change nothing, and it starts without its memory. `--can-write` lets it change files in the folder. `--with-memory` starts it with its memory. A task cannot change these.
 
-The start file says how to start the assistant and how to hold it to those limits. A limit the file does not cover stops the start. `{prompt}`, `{mcpConfig}` and `{folder}` are filled in. This one is for Claude Code:
+`--start` takes `claude-code`, `codex`, or a file that says how to start another assistant. [How to write one](./entries/README.md).
 
-```json
-{
-  "name": "Claude Code",
-  "command": "claude",
-  "args": ["-p", "{prompt}", "--mcp-config", "{mcpConfig}", "--strict-mcp-config", "--setting-sources", "", "--permission-prompts", "none", "--allowedTools", "mcp__ziggs"],
-  "readOnly": ["--tools", "Read,Glob,Grep", "--permission-mode", "manual"],
-  "canWrite": ["--tools", "Read,Glob,Grep,Edit,Write", "--permission-mode", "acceptEdits"],
-  "clean": ["--restricted"],
-  "withMemory": ["--settings", "{\"autoMemoryEnabled\":true}"]
-}
-```
+Each assistant is held to these limits by its own settings, not by what it is told. Where that is not possible, it is not started:
 
-It reads no settings file, so a file in the work folder cannot widen the limits. It has no terminal, so it cannot run commands such as your tests.
+- **Claude Code** has no terminal here, so it cannot run commands such as your tests.
+- **Codex** can run commands, but they reach only the folder and the system's own programs, and no network. Programs installed under your home folder are out of its reach. It always reads `~/.codex/AGENTS.md`, so while that file has text it starts only with `--with-memory`.
 
 ## Available capabilities and limits
 
