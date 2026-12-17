@@ -7,6 +7,7 @@ import { runtimeLog } from '../shared/runtimeLog.js';
 const WAIT_SECONDS = 110;
 const BACKOFF_BASE_MS = 1_000;
 const BACKOFF_MAX_MS = 60_000;
+const REFUSALS_BEFORE_LEAVING = 4;
 
 const statusOf = (error: unknown): number | undefined => (error as { status?: number } | null)?.status;
 
@@ -45,6 +46,8 @@ export function runTaskLoop(deps: InboxLoopDeps, opts: { waitSeconds?: number; b
   const ran = new Set<string>();
   /** Not done here: when it may be tried again. */
   const retry = new Map<string, { at: number; failures: number }>();
+  /** Refused each time, so not this agent's: nothing to do until there is news. */
+  const left = new Set<string>();
   /** Ended tasks handled here: never run again, whatever the server still lists. */
   const handled = new Set<string>();
   /** Of those, the ones the server has answered for. */
@@ -70,7 +73,7 @@ export function runTaskLoop(deps: InboxLoopDeps, opts: { waitSeconds?: number; b
       for (let hold = wait; ; hold = 0) {
         const page = await inbox.getChanges({ ...(cursor ? { cursor } : {}), ...(hold ? { waitSeconds: hold } : {}), signal });
         cursor = page.cursor;
-        for (const change of page.deliveries) if (change.taskId) ran.delete(change.taskId);
+        for (const change of page.deliveries) if (change.taskId) { ran.delete(change.taskId); left.delete(`task:${change.taskId}`); }
         if (!page.hasMore) return;
       }
     } catch (error) {
@@ -93,8 +96,13 @@ export function runTaskLoop(deps: InboxLoopDeps, opts: { waitSeconds?: number; b
         const taken = statusOf(error) === 409;
         const failures = (retry.get(key)?.failures ?? 0) + (taken ? 0 : 1);
         retry.set(key, { failures, at: Date.now() + (taken ? BACKOFF_MAX_MS : Math.min(BACKOFF_MAX_MS, backoffMs * 2 ** (failures - 1))) });
+        // A task can be refused for a moment while it is being handed over. One
+        // that stays refused is somebody else's: an assistant's list also holds
+        // its person's own tasks. Leave it until there is news about it.
+        const notMine = statusOf(error) === 403 && failures >= REFUSALS_BEFORE_LEAVING;
+        if (notMine) { retry.delete(key); left.add(key); }
         if (!taken && !shutdown.signal.aborted)
-          runtimeLog.warn(label, `${what} was not finished here: ${(error as Error)?.message ?? error}`);
+          runtimeLog.warn(label, `${what} was ${notMine ? 'left alone' : 'not finished here'}: ${(error as Error)?.message ?? error}`);
         return false;
       }
     // Its slot is free, or its retry has a time now: look again either way.
@@ -134,7 +142,7 @@ export function runTaskLoop(deps: InboxLoopDeps, opts: { waitSeconds?: number; b
     for (const key of retry.keys()) if (!listed.has(key)) retry.delete(key);
     let due: number | undefined;
     const offer = (key: string, what: string, work: () => Promise<void>): void => {
-      if (dispatch.has(key)) return;
+      if (dispatch.has(key) || left.has(key)) return;
       const wait = (retry.get(key)?.at ?? 0) - Date.now();
       if (wait > 0) due = Math.min(due ?? wait, wait);
       else if (!dispatch.full) start(key, what, work);

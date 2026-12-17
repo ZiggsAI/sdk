@@ -98,6 +98,21 @@ test('a task another runner has is left to it, without trying again at once', as
   assert.equal(f.server.calls.filter(call => call.startsWith('POST')).length, 1);
 });
 
+test('a task that stays refused is left alone until there is news about it', async t => {
+  const f = fixture(t);
+  f.server.refuse.theirs = 403;
+  f.server.tasks = [task('theirs')];
+  f.arrive({ taskId: 'theirs' });
+  const tries = () => f.server.calls.filter(call => call.startsWith('POST')).length;
+  // A retry waits at least a second.
+  for (let i = 0; i < 1500 && tries() < 4; i++) await tick();
+  await tick(1500);
+  assert.equal(tries(), 4);
+  f.server.refuse = {};
+  f.arrive({ taskId: 'theirs' });
+  await until(() => f.ran.length === 1);
+});
+
 test('the end of a task it gave runs once and settles that one receipt, with no position', async t => {
   const f = fixture(t);
   f.server.deliveries = [end('t9')];
