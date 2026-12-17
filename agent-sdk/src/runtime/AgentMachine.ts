@@ -19,20 +19,9 @@ export type TransitionEvent =
   | { kind: 'transition'; fromState: string; toState: string; outcomeKind: string; depth: number }
   | { kind: 'no-match'; state: string; outcomeKind: string; depth: number }
   | { kind: 'depth-guard'; state: string; depth: number }
-  | { kind: 'turn-budget-guard'; state: string; turns: number }
   | { kind: 'error-escape'; fromState: string; toState: string }
   | { kind: 'unmatched-escape'; fromState: string; toState: string }
   | { kind: 'timeout-unhandled'; state: string; waitedMs: number };
-
-/**
- * Max thinking turns a session may run without any human (USER) input before it
- * is treated as a runaway loop and parked. The depth-guard only bounds
- * re-entries within a single event chain; this bounds turns ACROSS events, which
- * is how a supervising session ran 436 turns in a day. The counter resets on
- * every USER frame, so human-driven conversations are never affected — only
- * autonomous agent↔agent loops accumulate toward it.
- */
-const DEFAULT_MAX_TURNS_WITHOUT_USER_INPUT = 100;
 
 interface MachineInput {
   identity: Identity;
@@ -55,8 +44,6 @@ interface MachineOptions {
   input: MachineInput;
   /** Optional tap for FSM transition events — called synchronously on each transition. */
   transitionTap?: (event: TransitionEvent) => void;
-  /** Runaway-loop backstop: max thinking turns without human input before parking. Default 100. */
-  maxTurnsWithoutUserInput?: number;
   /** This wake's replay-stable write keys — one stream shared by every turn of the tick. */
   writeKeys?: DeliveryWriteKeys;
 }
@@ -103,16 +90,13 @@ export class AgentMachine {
   _lastUserSenderId: string | null = null;
   _stateTimeoutUnhandled = false;
   _transitionTap: ((event: TransitionEvent) => void) | undefined;
-  /** Thinking turns run since the last human (USER) frame. Reset on USER input. */
-  _turnsSinceUserInput = 0;
-  _maxTurnsWithoutUserInput: number;
 
   get llmCalls(): number { return this._llmCalls; }
   get tokens(): { total: number; input: number; output: number } { return this._tokens; }
   get skippedReason(): string | undefined { return this._skippedReason; }
   get stateTimeoutUnhandled(): boolean { return this._stateTimeoutUnhandled; }
 
-  constructor({ workflow, executionCore, eff, toolManager, promptBuilder, memory, input, transitionTap, maxTurnsWithoutUserInput, writeKeys }: MachineOptions) {
+  constructor({ workflow, executionCore, eff, toolManager, promptBuilder, memory, input, transitionTap, writeKeys }: MachineOptions) {
     this.workflow = workflow;
     this.executionCore = executionCore;
     this.eff = eff;
@@ -121,7 +105,6 @@ export class AgentMachine {
     this.memory = memory;
     this.writeKeys = writeKeys;
     this._transitionTap = transitionTap;
-    this._maxTurnsWithoutUserInput = maxTurnsWithoutUserInput ?? DEFAULT_MAX_TURNS_WITHOUT_USER_INPUT;
     this.state = input.state || workflow.initial;
     this.ctx = bootstrapCtx(input.identity, input.ctx);
   }
@@ -176,8 +159,6 @@ export class AgentMachine {
     this._lastIncomingEvent = ev ?? null;
     if (ev?.senderId && String(ev?.senderType ?? '').toUpperCase() === 'USER') {
       this._lastUserSenderId = String(ev.senderId);
-      // Human input is real progress — reset the runaway-loop budget.
-      this._turnsSinceUserInput = 0;
     }
     runtimeLog.debug(
       'FSM',
@@ -289,16 +270,6 @@ export class AgentMachine {
         this._parkAtInitial();
         return;
       }
-      if (this._turnsSinceUserInput >= this._maxTurnsWithoutUserInput) {
-        runtimeLog.warn(
-          'AgentMachine',
-          `state=${this.state} runaway loop: ${this._turnsSinceUserInput} turns without user input (cap ${this._maxTurnsWithoutUserInput}); parking`,
-        );
-        this._transitionTap?.({ kind: 'turn-budget-guard', state: this.state, turns: this._turnsSinceUserInput });
-        await this._sendFallbackIfUserWaiting('I got stuck in a loop and paused. Please send another message to continue.');
-        this._parkAtInitial();
-        return;
-      }
       runtimeLog.debug('FSM', `_step mechanical state=${this.state} — run tool`);
       this._running = true;
       try {
@@ -313,7 +284,6 @@ export class AgentMachine {
         });
         this.ctx.toolResults = toolResults;
         this._llmCalls += llmCalls;
-        this._turnsSinceUserInput += 1;
         this._tokens.total += tokens.total;
         this._tokens.input += tokens.input;
         this._tokens.output += tokens.output;
@@ -373,22 +343,6 @@ export class AgentMachine {
       this._parkAtInitial();
       return;
     }
-    // Cross-event runaway guard. The depth-guard above only bounds
-    // one event chain; a supervising session that keeps waking on agent/system
-    // messages re-enters at depth 0 each time and never trips it. Bound the
-    // total thinking turns since the last human input instead — a runaway
-    // agent↔agent loop climbs toward the cap while a human conversation resets
-    // it on every user message.
-    if (this._turnsSinceUserInput >= this._maxTurnsWithoutUserInput) {
-      runtimeLog.warn(
-        'AgentMachine',
-        `state=${this.state} runaway loop: ${this._turnsSinceUserInput} turns without user input (cap ${this._maxTurnsWithoutUserInput}); parking`,
-      );
-      this._transitionTap?.({ kind: 'turn-budget-guard', state: this.state, turns: this._turnsSinceUserInput });
-      await this._sendFallbackIfUserWaiting('I got stuck in a loop and paused. Please send another message to continue.');
-      this._parkAtInitial();
-      return;
-    }
     runtimeLog.debug('FSM', `_step thinking state=${this.state} — run turn`);
 
     // Thinking: run a turn, produce an outcome, re-step.
@@ -411,7 +365,6 @@ export class AgentMachine {
       this.ctx.toolResults = toolResults;
       this._llmCalls += llmCalls;
       if (skippedReason) this._skippedReason = skippedReason;
-      this._turnsSinceUserInput += 1;
       this._tokens.total += tokens.total;
       this._tokens.input += tokens.input;
       this._tokens.output += tokens.output;
