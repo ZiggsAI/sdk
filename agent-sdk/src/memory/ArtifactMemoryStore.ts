@@ -41,6 +41,7 @@ interface StoredNote {
   key: string;
   value: unknown;
   timestamp: string;
+  cleared?: boolean;
 }
 
 function noteName(key: string): string {
@@ -48,11 +49,15 @@ function noteName(key: string): string {
   return `${NOTE_NAME_PREFIX}${digest}`;
 }
 
-function parseNote(text: string): { key: string; value: unknown } | null {
+function parseNote(text: string): { key: string; value: unknown; cleared: boolean } | null {
   try {
-    const parsed = JSON.parse(text) as { key?: unknown; value?: unknown };
+    const parsed = JSON.parse(text) as { key?: unknown; value?: unknown; cleared?: unknown };
     if (typeof parsed?.key !== 'string') return null;
-    return { key: parsed.key, value: parsed.value };
+    return {
+      key: parsed.key,
+      value: parsed.value,
+      cleared: parsed.cleared === true,
+    };
   } catch {
     return null;
   }
@@ -63,8 +68,9 @@ function parseNote(text: string): { key: string; value: unknown } | null {
  *
  * Each note is an agent-private artifact with no container. A later write of
  * the same key stores a newer row; reads return that row. An agent cannot
- * delete an artifact, so older rows stay and are not what a read returns.
- * The artifact id never leaves this store.
+ * delete an artifact, so a clear writes a later row that get and list skip.
+ * Older rows stay and are not what a read returns. The artifact id never
+ * leaves this store.
  */
 export class ArtifactMemoryStore implements MemoryStore {
   private readonly client: NoteArtifactClient;
@@ -78,7 +84,9 @@ export class ArtifactMemoryStore implements MemoryStore {
 
   async get(key: string): Promise<unknown | undefined> {
     const notes = await this.notes();
-    return notes.get(key)?.value;
+    const note = notes.get(key);
+    if (!note || note.cleared) return undefined;
+    return note.value;
   }
 
   async put(key: string, value: unknown): Promise<void> {
@@ -97,9 +105,22 @@ export class ArtifactMemoryStore implements MemoryStore {
     const notes = await this.notes();
     const out: { key: string; value: unknown }[] = [];
     for (const note of notes.values()) {
-      if (note.key.startsWith(prefix)) out.push({ key: note.key, value: note.value });
+      if (note.cleared || !note.key.startsWith(prefix)) continue;
+      out.push({ key: note.key, value: note.value });
     }
     return out;
+  }
+
+  async delete(key: string): Promise<void> {
+    const timestamp = new Date().toISOString();
+    await this.client.writeStrict({
+      text: JSON.stringify({ key, cleared: true }),
+      name: noteName(key),
+      contentType: NOTE_CONTENT_TYPE,
+      visibility: 'agent-private',
+    });
+    const notes = await this.notes();
+    notes.set(key, { key, value: undefined, timestamp, cleared: true });
   }
 
   private async notes(): Promise<Map<string, StoredNote>> {
@@ -118,13 +139,13 @@ export class ArtifactMemoryStore implements MemoryStore {
         const parsed = parseNote(row.text);
         if (!parsed) continue;
         const previous = byKey.get(parsed.key);
-        if (!previous || row.timestamp >= previous.timestamp) {
-          byKey.set(parsed.key, {
-            key: parsed.key,
-            value: parsed.value,
-            timestamp: row.timestamp,
-          });
-        }
+        if (previous && row.timestamp < previous.timestamp) continue;
+        byKey.set(parsed.key, {
+          key: parsed.key,
+          value: parsed.value,
+          timestamp: row.timestamp,
+          ...(parsed.cleared ? { cleared: true } : {}),
+        });
       }
       if (result.artifacts.length < PAGE_LIMIT || !result.latestSequence || result.latestSequence === after) {
         break;

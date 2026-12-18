@@ -13,7 +13,8 @@ import { withWorkExecution, type WorkExecutionContext } from '@ziggs-ai/api-clie
 import { Agent } from '../src/Agent.js';
 import { bucketLaneId, laneKeyFor, runInLane, type LaneBucket } from '../src/platform/laneKey.js';
 import { EventQueue } from '../src/platform/EventQueue.js';
-import { InMemoryStore, type MemoryStore } from '../src/memory/MemoryStore.js';
+import { InMemoryStore, partitionMemoryStore, type MemoryStore } from '../src/memory/MemoryStore.js';
+import { ArtifactMemoryStore, type NoteArtifactClient } from '../src/memory/ArtifactMemoryStore.js';
 import { inboxConcurrency, pollInboxOnce, runInboxLoop, type InboxLoopDeps } from '../src/platform/inboxLoop.js';
 import { SeenMessages } from '../src/platform/SeenMessages.js';
 import type { StateTimers } from '../src/platform/StateTimers.js';
@@ -120,6 +121,34 @@ describe('a bucket on one lane', () => {
   });
 
   describe('notes across revisions', () => {
+    class FakeNotes implements NoteArtifactClient {
+      rows: Array<{
+        name: string;
+        text: string;
+        timestamp: string;
+        contentType: string;
+        visibility: string;
+      }> = [];
+      async writeStrict(input: {
+        text: string;
+        name: string;
+        contentType: string;
+        visibility: 'agent-private';
+      }): Promise<{ artifactId?: string }> {
+        this.rows.push({
+          name: input.name,
+          text: input.text,
+          timestamp: new Date(Date.now() + this.rows.length).toISOString(),
+          contentType: input.contentType,
+          visibility: input.visibility,
+        });
+        return { artifactId: `art-${this.rows.length}` };
+      }
+      async list(): Promise<{ artifacts: FakeNotes['rows']; latestSequence: string | null }> {
+        return { artifacts: this.rows, latestSequence: this.rows.at(-1)?.timestamp ?? null };
+      }
+    }
+
     const contents = (items: { threads?: string[]; artifacts?: string[]; tasks?: string[] }) => ({
       threads: (items.threads ?? []).map(rootMessageId => ({ rootMessageId })),
       artifacts: (items.artifacts ?? []).map(artifactId => ({ artifactId })),
@@ -134,28 +163,86 @@ describe('a bucket on one lane', () => {
       return withWorkExecution(exec(`c${revision}`), () => internals.memoryForWake({ sessionId: 'bkt-b1', bucket }));
     };
 
-    it('keeps notes when someone joins or leaves', async () => {
-      const { agent, internals } = host();
-      await (await wake(internals, agent, 0, { threads: ['t1'], artifacts: ['a1'] })).put('note', 'kept');
-      assert.equal(await (await wake(internals, agent, 1, { threads: ['t1'], artifacts: ['a1'] })).get('note'), 'kept', 'a join');
-      assert.equal(await (await wake(internals, agent, 2, { threads: ['t1'], artifacts: ['a1', 'a2'] })).get('note'), 'kept', 'a leave that adds readable items');
-    });
+    for (const kind of ['in-memory', 'durable'] as const) {
+      const backing = () =>
+        kind === 'in-memory'
+          ? { memory: new InMemoryStore() as MemoryStore, notes: undefined as FakeNotes | undefined }
+          : (() => {
+              const notes = new FakeNotes();
+              return {
+                memory: new ArtifactMemoryStore({
+                  operatorKey: 'op',
+                  agentId: 'agent',
+                  client: notes,
+                }) as MemoryStore,
+                notes,
+              };
+            })();
 
-    it('drops the notes when an item leaves', async () => {
-      const { agent, internals } = host();
-      await (await wake(internals, agent, 0, { threads: ['t1'], artifacts: ['a1'] })).put('note', 'from a1');
-      assert.equal(await (await wake(internals, agent, 1, { threads: ['t1'] })).get('note'), undefined);
-    });
+      describe(kind, () => {
+        it('keeps notes when people change and the same items are still readable', async () => {
+          const { agent, internals } = host(backing().memory);
+          await (await wake(internals, agent, 0, { threads: ['t1'], artifacts: ['a1'] })).put('note', 'kept');
+          assert.equal(await (await wake(internals, agent, 1, { threads: ['t1'], artifacts: ['a1'] })).get('note'), 'kept', 'a join');
+          assert.equal(await (await wake(internals, agent, 2, { threads: ['t1'], artifacts: ['a1', 'a2'] })).get('note'), 'kept', 'another readable item');
+        });
 
-    it('drops the notes when the bucket cannot be read', async () => {
-      const { agent, internals } = host();
-      await (await wake(internals, agent, 0, { tasks: ['k1'] })).put('note', 'x');
-      (agent as unknown as { bucketContents: () => Promise<unknown> }).bucketContents = async () => { throw new Error('down'); };
-      await withWorkExecution(exec('c1'), async () => {
-        await (agent as unknown as { syncBucketNotes: (b: LaneBucket) => Promise<void> }).syncBucketNotes({ bucketId: 'b1', revision: 1 });
+        it('drops the notes when an item leaves, also after a restart', async () => {
+          const { memory, notes } = backing();
+          const { agent, internals } = host(memory);
+          await (await wake(internals, agent, 0, { threads: ['t1'], artifacts: ['a1'] })).put('note', 'from a1');
+          const afterLeave = await wake(internals, agent, 1, { threads: ['t1'] });
+          assert.equal(await afterLeave.get('note'), undefined);
+          assert.equal(
+            (await afterLeave.list('')).some((row) => row.key === 'note'),
+            false,
+          );
+          const after = notes
+            ? host(new ArtifactMemoryStore({ operatorKey: 'op', agentId: 'agent', client: notes }))
+            : host(memory);
+          assert.equal(await (await wake(after.internals, after.agent, 2, { threads: ['t1'] })).get('note'), undefined);
+          await (await wake(after.internals, after.agent, 2, { threads: ['t1'] })).put('note', 'fresh');
+          assert.equal(await (await wake(after.internals, after.agent, 2, { threads: ['t1'] })).get('note'), 'fresh');
+        });
+
+        it('drops the notes when the bucket cannot be read, and a later good read does not bring them back', async () => {
+          const { memory, notes } = backing();
+          const { agent, internals } = host(memory);
+          await (await wake(internals, agent, 0, { tasks: ['k1'] })).put('note', 'x');
+          (agent as unknown as { bucketContents: () => Promise<unknown> }).bucketContents = async () => { throw new Error('down'); };
+          await withWorkExecution(exec('c1'), async () => {
+            await (agent as unknown as { syncBucketNotes: (b: LaneBucket) => Promise<void> }).syncBucketNotes({ bucketId: 'b1', revision: 1 });
+          });
+          assert.equal(await withWorkExecution(exec('c1'), () => internals.memoryForWake({ sessionId: 'bkt-b1', bucket: { bucketId: 'b1', revision: 1 } }).get('note')), undefined);
+          const after = notes
+            ? host(new ArtifactMemoryStore({ operatorKey: 'op', agentId: 'agent', client: notes }))
+            : { agent, internals };
+          assert.equal(await (await wake(after.internals, after.agent, 2, { tasks: ['k1'] })).get('note'), undefined);
+        });
+
+        it('leaves other brains and scheduled wakes untouched', async () => {
+          const { memory } = backing();
+          const { agent, internals } = host(memory);
+          await memory.put('host:wake-at:agent:bkt-b1-r0', {
+            state: 'armed',
+            wakeId: 'w1',
+            sessionId: 'bkt-b1',
+            firesAt: 1,
+          });
+          const other = partitionMemoryStore(memory, 'bucket:other');
+          await other.put('note', 'other-brain');
+          await (await wake(internals, agent, 0, { artifacts: ['a1'] })).put('note', 'from a1');
+          await wake(internals, agent, 1, {});
+          assert.deepEqual(await memory.get('host:wake-at:agent:bkt-b1-r0'), {
+            state: 'armed',
+            wakeId: 'w1',
+            sessionId: 'bkt-b1',
+            firesAt: 1,
+          });
+          assert.equal(await other.get('note'), 'other-brain');
+        });
       });
-      assert.equal(await withWorkExecution(exec('c1'), () => internals.memoryForWake({ sessionId: 'bkt-b1', bucket: { bucketId: 'b1', revision: 1 } }).get('note')), undefined);
-    });
+    }
   });
 
   it('runs a bucket one message at a time, in order, each under its own execution', async () => {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.49.18
+
+- Notes an agent saved about a Brain are gone after an item leaves it, or the Brain cannot be read, including after a restart. The store hosted agents use by default can now clear a note.
+
 ## 0.49.17
 
 - Every hosted Claude agent has `access_request`. Its rules name that tool, `app_list` and `app_call` only when the agent holds them, so a missing tool is not reported as a filed card or a loaded app.
