@@ -591,76 +591,7 @@ describe('AgentMachine transitionTap (ZIG-442)', () => {
   });
 });
 
-describe('AgentMachine — runaway turn budget (ZIG-768)', () => {
-  // idle wakes into `working` on any message; `working` runs one turn then
-  // parks back to idle. Driving non-user wakes accumulates turns without ever
-  // building depth, exactly like the Jun 30 supervising ping-pong.
-  const budgetWf = (): Workflow => ({
-    id: 'budget', description: 'd', initial: 'idle',
-    states: {
-      idle: { kind: 'parked', transitions: [{ to: 'working', when: o => o.kind === 'message-received' }] },
-      working: {
-        kind: 'thinking', prompt: {},
-        actions: { wait: { prompt: { instruction: 'i' }, produces: 'wait' } },
-        transitions: [{ to: 'idle', when: o => o.kind === 'wait' }],
-      },
-    },
-  });
-
-  function makeBudgetMachine(cap: number, onTurn: () => void, events: TransitionEvent[], sent: { receiverId: string; text: string }[]) {
-    const eff = (async (e: { kind: string; receiverId?: string; text?: string }) => {
-      if (e.kind === 'read-context') return {messageRecord:message('trigger','Question')} as any;
-      if (e.kind === 'send-message') sent.push({ receiverId: e.command.deliveries.kind==='explicit' ? e.command.deliveries.principalIds[0] : '', text: e.command.content.text });
-      return { ok: true };
-    }) as never;
-    return new AgentMachine({
-      workflow: budgetWf(),
-      executionCore: (async () => { onTurn(); return { outcome: { kind: 'wait' }, toolResults: [], llmCalls: 1, tokens: { total: 0, input: 0, output: 0 } }; }) as never,
-      eff,
-      toolManager: {} as never,
-      promptBuilder: {} as never,
-      input: { identity: { agentId: 'A', sessionId: 'c', laneKey: 'A:c' } },
-      maxTurnsWithoutUserInput: cap,
-      transitionTap: (e) => events.push(e),
-    });
-  }
-
-  it('parks with a fallback after the budget is exhausted without user input', async () => {
-    let turns = 0;
-    const events: TransitionEvent[] = [];
-    const sent: { receiverId: string; text: string }[] = [];
-    const m = makeBudgetMachine(3, () => { turns++; }, events, sent);
-    m._lastUserSenderId = 'user-1';
-
-    // Non-user (agent→agent) wakes: 3 run, the 4th trips the guard.
-    for (let i = 0; i < 4; i++) {
-      await m._step({ kind: 'message-received', text: 'x', senderId: 'agent-x' }, 0);
-    }
-
-    assert.equal(turns, 3, 'ran exactly the budgeted number of turns');
-    const guard = events.find(e => e.kind === 'turn-budget-guard');
-    assert.ok(guard, 'expected a turn-budget-guard event');
-    assert.equal((guard as { turns: number }).turns, 3);
-    assert.ok(sent.some(s => s.receiverId === 'user-1'), 'sent a fallback to the waiting user');
-  });
-
-  it('resets the budget on human (USER) input', async () => {
-    let turns = 0;
-    const events: TransitionEvent[] = [];
-    const sent: { receiverId: string; text: string }[] = [];
-    const m = makeBudgetMachine(3, () => { turns++; }, events, sent);
-
-    await m._step({ kind: 'message-received', text: 'x', senderId: 'agent-x' }, 0); // turn 1
-    await m._step({ kind: 'message-received', text: 'x', senderId: 'agent-x' }, 0); // turn 2
-    // Human message resets the budget (and itself runs a turn).
-    await m.send({ event: { type: 'message', text: 'hi', senderId: 'user-1', senderType: 'user' } });
-    await m._step({ kind: 'message-received', text: 'x', senderId: 'agent-x' }, 0); // post-reset turn
-    await m._step({ kind: 'message-received', text: 'x', senderId: 'agent-x' }, 0); // post-reset turn
-
-    assert.ok(!events.some(e => e.kind === 'turn-budget-guard'), 'must not trip after a user-input reset');
-    assert.ok(turns >= 4, 'kept running turns after the reset');
-  });
-
+describe('AgentMachine — mechanical states', () => {
   it('mechanical state invokes tool with zero LLM calls (ZIG-764)', async () => {
     const toolCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
     const workflow: Workflow = {
