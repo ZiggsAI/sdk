@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.16
+
 - The unused cross-wake turn budget is gone. A new machine per wake never tripped it; the platform step limit is the loop stop.
 
 ## 0.49.15
