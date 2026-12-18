@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.15
+
 - `InboxClient.getSnapshot` takes `presence: 'none'` for a look that does not show the assistant as open now.
 
 ## 0.43.14
