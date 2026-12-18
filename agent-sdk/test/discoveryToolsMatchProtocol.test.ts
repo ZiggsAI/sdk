@@ -9,7 +9,7 @@ import { claudeSdkProtocolFor } from '../src/brain/claudeSdkProtocol.js';
 import { isHostedDeferred } from '../src/brain/hostedToolSurface.js';
 import { DISCOVERY_TOOLS } from '../src/platform/tools/tier2/discoveryTools.js';
 import { LISTING_TOOLS } from '../src/platform/tools/tier2/listingTools.js';
-import { STORE_SEARCH_BEFORE_DECLINE_POLICY } from '../src/storeSearchBeforeDeclinePolicy.js';
+import { STORE_SEARCH_BEFORE_DECLINE_POLICY, storeSearchBeforeDeclinePolicyFor } from '../src/storeSearchBeforeDeclinePolicy.js';
 import { toolName } from '../src/tools/defineTool.js';
 
 const HOSTED = {
@@ -55,7 +55,7 @@ describe('discovery tools match the hosted protocol', () => {
     const s = await surface({ taskTools: 'all', tools: [...DISCOVERY_TOOLS, ...LISTING_TOOLS] });
     assert.equal(s.held.filter((name) => name === 'agent_search').length, 1);
     assertNamesOnlyHeldTools(s);
-    assert.ok(s.rule.includes(STORE_SEARCH_BEFORE_DECLINE_POLICY));
+    assert.ok(s.rule.includes(storeSearchBeforeDeclinePolicyFor(s.held)));
   });
 
   it('does not send a restricted agent to a tool it lacks, or let it report an empty search', async () => {

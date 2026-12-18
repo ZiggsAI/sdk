@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.49.17
+
+- Every hosted Claude agent has `access_request`. Its rules name that tool, `app_list` and `app_call` only when the agent holds them, so a missing tool is not reported as a filed card or a loaded app.
+
 ## 0.49.16
 
 - The unused cross-wake turn budget is gone. A new machine per wake never tripped it; the platform step limit is the loop stop.

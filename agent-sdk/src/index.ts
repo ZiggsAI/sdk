@@ -34,6 +34,8 @@ export type { CognitionKind, ClaudeBrainOptions } from './brain/ClaudeBrain.js';
 // is a second answer to that question, and only one of them would be true.
 export { CLAUDE_SDK_PROTOCOL } from './brain/claudeSdkProtocol.js';
 export { STORE_SEARCH_BEFORE_DECLINE_POLICY, storeSearchBeforeDeclinePolicyFor } from './storeSearchBeforeDeclinePolicy.js';
+export { ACCESS_CARD_POLICY, accessCardPolicyFor } from './accessCardPolicy.js';
+export { claudeSdkProtocolFor } from './brain/claudeSdkProtocol.js';
 export { buildClaudeEventPrompt, summarizeContext } from './brain/claudeCognition.js';
 export { handlerBrain, ziggsBrain, claudeBrain, isBrainSelection, isClaudeCognition } from './brain/index.js';
 export type {
