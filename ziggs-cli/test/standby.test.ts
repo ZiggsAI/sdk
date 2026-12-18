@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { applySettings, fillArgs, parseEntry, readEntry, refuseUnheld, shippedEntries } from '../src/standby/entry.js';
 import { findProgram } from '../src/standby/findProgram.js';
 import { serveRunConnection, writeRunConnection } from '../src/standby/runConnection.js';
-import { endedTask, startPrompt, tasksToStart } from '../src/standby/runStandby.js';
+import { endedTask, recordedOrLogged, startPrompt, tasksToStart } from '../src/standby/runStandby.js';
 import { reportClosedStart } from '../src/standby/closedStart.js';
 import { getBackendUrl } from '@ziggs-ai/api-client';
 import { writeStoredKey } from '../src/keyStore.js';
@@ -406,4 +406,11 @@ test('a Windows argument is quoted only when it has to be, and backslashes stay'
   assert.equal(windowsArgument('C:\\Program Files\\'), '"C:\\Program Files\\\\"');
   assert.equal(windowsArgument('say "hi"'), '"say \\"hi\\""');
   assert.deepEqual(unpackValues(packValues({ A: 'é "x" %y%' })), { A: 'é "x" %y%' });
+});
+
+test('when the server refuses the failure note, the assistant is not started again on that task', async () => {
+  const lines: string[] = [];
+  assert.equal(await recordedOrLogged(async () => { throw new Error('AGENT_STEP_LIMIT: no steps left'); }, 't1', 'Codex', line => lines.push(line)), false);
+  assert.deepEqual(lines, ['t1 Codex is not started again: AGENT_STEP_LIMIT: no steps left']);
+  assert.equal(await recordedOrLogged(async () => true, 't1', 'Codex', line => lines.push(line)), true);
 });
