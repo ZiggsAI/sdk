@@ -107,4 +107,34 @@ describe('ArtifactMemoryStore', () => {
     });
     assert.equal(given, local);
   });
+
+  it('a cleared note is gone from get and list after a restart, and a new note can take its place', async () => {
+    const notes = new FakeNotes();
+    const store = new ArtifactMemoryStore({
+      operatorKey: 'op',
+      agentId: 'agent',
+      client: notes,
+    });
+    await store.put('secret', 'from the file');
+    await store.put('keep', 'other');
+    await store.delete('secret');
+    assert.equal(await store.get('secret'), undefined);
+    assert.deepEqual(await store.list(''), [{ key: 'keep', value: 'other' }]);
+
+    const restarted = new ArtifactMemoryStore({
+      operatorKey: 'op',
+      agentId: 'agent',
+      client: notes,
+    });
+    assert.equal(await restarted.get('secret'), undefined);
+    assert.deepEqual(await restarted.list(''), [{ key: 'keep', value: 'other' }]);
+    await restarted.put('secret', 'fresh');
+    assert.equal(await restarted.get('secret'), 'fresh');
+    const after = new ArtifactMemoryStore({
+      operatorKey: 'op',
+      agentId: 'agent',
+      client: notes,
+    });
+    assert.equal(await after.get('secret'), 'fresh');
+  });
 });
