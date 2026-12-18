@@ -22,7 +22,7 @@ ziggs standby run --start ./my-assistant.json --folder ~/work/site
 `args` and `env` can hold:
 
 - `{prompt}`: which task to do. The assistant reads the task itself.
-- `{connection}`: a program that is its Ziggs connection, an MCP server on stdio. It signs in as your assistant.
+- `{connection}`: a program that is its Ziggs connection, an MCP server on stdio. It signs in as your assistant. On Windows it is a `.cmd` file, and its path holds backslashes: inside a TOML value, put it in single quotes.
 - `{mcpConfig}`: a file that names that program as `{"mcpServers": {"ziggs": {"command": ...}}}`.
 - `{folder}`: the folder it works in. It is also started there.
 

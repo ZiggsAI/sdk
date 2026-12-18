@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { configDir, normalizeApiBase } from '../keyStore.js';
 import { parseEntry, readEntry, type OwnerSettings, type StartEntry } from './entry.js';
 import { launchd } from './launchd.js';
+import { schtasks } from './schtasks.js';
 import { systemd } from './systemd.js';
 
 /** What the person chose when they turned standby on. */
@@ -35,6 +36,10 @@ export const run: Run = (program, args) => new Promise(done =>
 export interface Manager {
   /** "your Mac", in "Your Mac did not accept standby". */
   system: string;
+  /** It only starts the program at login, and `ziggs standby keep` does the rest. */
+  supervised?: boolean;
+  /** How its file is written, when the system reads only that. */
+  itemEncoding?: 'utf16le';
   /** Where its file for this label goes. */
   itemPath(label: string): string;
   /** The file's text. It holds no key: standby reads the saved one when it starts. */
@@ -53,6 +58,7 @@ export interface Manager {
 export function managerHere(platform: NodeJS.Platform = process.platform): Manager | undefined {
   if (platform === 'darwin') return launchd(run);
   if (platform === 'linux') return systemd(run);
+  if (platform === 'win32') return schtasks(run);
   return undefined;
 }
 
@@ -66,9 +72,9 @@ export function serviceFor(apiBase: string, manager: Manager): Service {
   return { label, settings: join(home, `standby-${id}.json`), log: join(home, `standby-${id}.log`), item: manager.itemPath(label) };
 }
 
-async function save(path: string, content: string): Promise<void> {
+async function save(path: string, content: string, encoding?: 'utf16le'): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(`${path}.tmp`, content, { mode: 0o600 });
+  await writeFile(`${path}.tmp`, encoding ? `\ufeff${content}` : content, { mode: 0o600, encoding: encoding ?? 'utf8' });
   await rename(`${path}.tmp`, path);
 }
 
@@ -88,7 +94,7 @@ export async function turnOn(input: {
   if (await manager.isOn(service)) await manager.stop(service);
   await save(service.settings, `${JSON.stringify(input.saved, null, 2)}\n`);
   await save(service.log, '');
-  await save(service.item, manager.item(service, input.program, input.env));
+  await save(service.item, manager.item(service, input.program, input.env), manager.itemEncoding);
   const started = await manager.start(service);
   if (!started.ok) {
     await manager.stop(service).catch(() => {});

@@ -17,6 +17,9 @@ import { workFolder } from '../src/commands/standby.js';
 import { readSaved, turnOff, turnOn, WAITING } from '../src/standby/service.js';
 import { launchd } from '../src/standby/launchd.js';
 import { systemd, unitWord } from '../src/standby/systemd.js';
+import { packValues, schtasks, unpackValues, windowsArgument } from '../src/standby/schtasks.js';
+import { askKeeper, keep } from '../src/standby/keep.js';
+import { startLine } from '../src/standby/processes.js';
 import { endLeftovers, noteStart } from '../src/standby/leftover.js';
 import { startAssistant } from '../src/standby/startAssistant.js';
 
@@ -318,4 +321,89 @@ test('a real start is POSTed; turning the command off DELETEs; nothing is sent f
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('the keeper starts standby again when it ends, answers while on, and stops it through its channel', async () => {
+  const home = folder();
+  const log = join(home, 'standby.log');
+  const address = join(home, 'k.sock');
+  const script = `console.log(${JSON.stringify(WAITING)}, process.pid); process.on('message', m => { if (m === 'stop') { console.log('asked to stop'); process.exit(0); } }); setInterval(() => {}, 1e3);`;
+  const kept = keep({ program: [process.execPath, '-e', script], env: process.env, log, address, restartMs: 100, stopMs: 5_000 });
+  const pids = () => [...readFileSync(log, 'utf8').matchAll(new RegExp(`${WAITING} (\\d+)`, 'g'))].map(m => Number(m[1]));
+  await until(() => existsSync(log) && pids().length === 1);
+  assert.equal(await askKeeper(address, 'ping', 2_000), 'on');
+  assert.equal(await keep({ program: ['false'], env: process.env, log, address }), 'already on');
+  process.kill(pids()[0]!, 'SIGKILL');
+  await until(() => pids().length === 2);
+  assert.match(readFileSync(log, 'utf8'), /standby ended \(SIGKILL\); starting it again/);
+  assert.equal(await askKeeper(address, 'stop', 10_000), 'stopped');
+  assert.equal(await kept, 'stopped');
+  assert.match(readFileSync(log, 'utf8'), /asked to stop/);
+  assert.ok(!alive(pids()[1]!));
+  assert.equal(await askKeeper(address, 'ping', 500), undefined);
+});
+
+test('a keeper that does not stop in time is ended with everything it started', async () => {
+  const home = folder();
+  const log = join(home, 'standby.log');
+  const address = join(home, 'k.sock');
+  const script = `console.log(${JSON.stringify(WAITING)}, process.pid); process.on('message', () => {}); process.on('SIGTERM', () => {}); setInterval(() => {}, 1e3);`;
+  const kept = keep({ program: [process.execPath, '-e', script], env: process.env, log, address, stopMs: 300 });
+  await until(() => existsSync(log) && readFileSync(log, 'utf8').includes(WAITING));
+  const pid = Number(readFileSync(log, 'utf8').match(new RegExp(`${WAITING} (\\d+)`))![1]);
+  assert.equal(await askKeeper(address, 'stop', 10_000), 'stopped');
+  await kept;
+  assert.match(readFileSync(log, 'utf8'), /did not stop in time/);
+  await until(() => !alive(pid));
+});
+
+test('on Windows a .cmd program gets each argument as one, and cmd.exe acts on none of them', () => {
+  const plain = startLine('C:\\Tools\\claude.exe', ['a b'], 'win32');
+  assert.deepEqual(plain, { command: 'C:\\Tools\\claude.exe', args: ['a b'], verbatim: false });
+  const line = startLine('C:\\npm\\claude.cmd', ['-p', 'read it & del *', '{"autoMemoryEnabled":true}', '100%PATH%', 'end\\'], 'win32');
+  assert.equal(line.verbatim, true);
+  assert.deepEqual(line.args.slice(0, 3), ['/d', '/s', '/c']);
+  assert.equal(line.args[3], '"C:\\npm\\claude.cmd ^^^"-p^^^" ^^^"read^^^ it^^^ ^^^&^^^ del^^^ ^^^*^^^" ^^^"{\\^^^"autoMemoryEnabled\\^^^":true}^^^" ^^^"100^^^%PATH^^^%^^^" ^^^"end\\\\^^^""');
+  // Elsewhere nothing changes.
+  assert.equal(startLine('/bin/claude.cmd', ['&'], 'darwin').command, '/bin/claude.cmd');
+});
+
+test('on Windows standby is a task that starts at login without a window, and its values travel in one word', async () => {
+  const home = folder();
+  const service = { label: 'com.ziggsai.standby.test', settings: join(home, 's.json'), log: join(home, 's.log'), item: join(home, 's.xml') };
+  const calls: string[][] = [];
+  let registered = false;
+  let keeper: string | undefined;
+  const manager = schtasks(async (program, args) => {
+    calls.push([program, ...args]);
+    if (args[0] === '/Query') return { ok: registered, output: '' };
+    if (args[0] === '/Create') registered = true;
+    if (args[0] === '/Run') { keeper = 'on'; writeFileSync(service.log, `${WAITING} me.`); }
+    if (args[0] === '/Delete') registered = false;
+    return { ok: true, output: '' };
+  }, async (_, word) => { const was = keeper; if (word === 'stop') keeper = undefined; return was && (word === 'stop' ? 'stopped' : was); }, () => 'PC\\me & you');
+  const env = { PATH: 'C:\\Program Files\\nodejs', ZIGGS_API_URL: 'http://lab' };
+  const saved = { folder: home, canWrite: false, withMemory: false, entry: { name: 'A', command: 'a', args: ['{prompt}'], readOnly: ['-r'], clean: ['-c'] } };
+  assert.equal((await turnOn({ service, manager, saved, program: ['C:\\Program Files\\nodejs\\node.exe', 'C:\\npm\\ziggs\\dist\\index.js', 'standby', 'keep'], env })).waiting, true);
+  const raw = readFileSync(service.item);
+  assert.deepEqual([...raw.subarray(0, 2)], [0xff, 0xfe]);
+  const task = raw.toString('utf16le');
+  assert.match(task, /<LogonTrigger>[\s\S]*<UserId>PC\\me &amp; you<\/UserId>/);
+  assert.match(task, /<Command>conhost\.exe<\/Command>/);
+  const args = task.match(/<Arguments>(.*)<\/Arguments>/)![1]!.replace(/&quot;/g, '"');
+  assert.ok(args.startsWith('--headless "C:\\Program Files\\nodejs\\node.exe" C:\\npm\\ziggs\\dist\\index.js standby keep --env '));
+  assert.deepEqual(unpackValues(args.split(' ').at(-1)!), env);
+  assert.deepEqual(calls.map(call => call[1]), ['/Query', '/Create', '/Run']);
+  calls.length = 0;
+  assert.equal(await turnOff(service, manager), true);
+  assert.equal(keeper, undefined);
+  assert.deepEqual(calls.map(call => call[1]), ['/Query', '/Query', '/Delete']);
+  assert.equal(existsSync(service.item), false);
+});
+
+test('a Windows argument is quoted only when it has to be, and backslashes stay', () => {
+  assert.equal(windowsArgument('C:\\a\\b.js'), 'C:\\a\\b.js');
+  assert.equal(windowsArgument('C:\\Program Files\\'), '"C:\\Program Files\\\\"');
+  assert.equal(windowsArgument('say "hi"'), '"say \\"hi\\""');
+  assert.deepEqual(unpackValues(packValues({ A: 'é "x" %y%' })), { A: 'é "x" %y%' });
 });

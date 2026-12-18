@@ -9,9 +9,11 @@ import { applySettings, readEntry, refuseUnheld, shippedEntries } from '../stand
 import { findProgram } from '../standby/findProgram.js';
 import { keepKeyFresh } from '../standby/freshKey.js';
 import { endLeftovers } from '../standby/leftover.js';
-import { serveRunConnection } from '../standby/runConnection.js';
+import { readConnectionEnv, serveRunConnection } from '../standby/runConnection.js';
 import { managerHere, readSaved, serviceFor, turnOff, turnOn, WAITING, type Manager, type SavedStandby } from '../standby/service.js';
 import { withAssistantId } from '../standby/whoAmI.js';
+import { keep, keeperAddress } from '../standby/keep.js';
+import { unpackValues } from '../standby/schtasks.js';
 import { createStandby } from '../standby/runStandby.js';
 import { reportClosedStart } from '../standby/closedStart.js';
 
@@ -46,7 +48,7 @@ async function choicesFrom(options: Choices): Promise<SavedStandby> {
 /** What keeps standby on here. Throws where nothing can yet. */
 function here(): Manager {
   const manager = managerHere();
-  if (!manager) throw new Error('standby on works on a Mac and on Linux with systemd for now. Elsewhere, keep ziggs standby run going with the service manager of your system.');
+  if (!manager) throw new Error('standby on works on a Mac, on Linux with systemd, and on Windows for now. Elsewhere, keep ziggs standby run going with the service manager of your system.');
   return manager;
 }
 
@@ -70,12 +72,12 @@ export function registerStandbyCommands(program: Command): void {
       if (process.env.ZIGGS_OPERATOR_KEY?.trim() || !readStoredKey(apiBase)) {
         throw new Error('Standby needs a sign-in that is saved on this computer. Run ziggs join first, without ZIGGS_OPERATOR_KEY set.');
       }
-      if (CLI.includes('/_npx/')) throw new Error('npx removes its copy of this program later. Install it first: npm install -g @ziggs-ai/ziggs-cli');
+      if (/[\\/]_npx[\\/]/.test(CLI)) throw new Error('npx removes its copy of this program later. Install it first: npm install -g @ziggs-ai/ziggs-cli');
       const saved = await choicesFrom(options);
       const { agentId } = await withAssistantId(loadCreds());
       const service = serviceFor(apiBase, manager);
       const { waiting, log } = await turnOn({
-        service, manager, saved, program: [process.execPath, CLI, 'standby', 'run', '--saved'],
+        service, manager, saved, program: [process.execPath, CLI, 'standby', ...(manager.supervised ? ['keep'] : ['run', '--saved'])],
         env: {
           PATH: process.env.PATH ?? '/usr/bin:/bin', ZIGGS_API_URL: apiBase,
           ...(process.env.XDG_CONFIG_HOME ? { XDG_CONFIG_HOME: resolve(process.env.XDG_CONFIG_HOME) } : {}),
@@ -118,7 +120,10 @@ export function registerStandbyCommands(program: Command): void {
       const agent = createStandby({ off: off.signal, creds, entry, folder, apiBase: resolveApiBase(), cli: { command: process.execPath, args: [CLI] } });
       await agent.connectAsync();
       console.log(`${WAITING} ${creds.agentId}. ${inWords({ ...saved, folder })}${options.saved ? '' : ' Press Ctrl+C to stop.'}`);
+      let stopping = false;
       const stop = async () => {
+        if (stopping) return;
+        stopping = true;
         off.abort(new Error('standby was turned off'));
         await reportClosedStart(creds, resolveApiBase(), false);
         await agent.disconnect(10_000);
@@ -127,11 +132,28 @@ export function registerStandbyCommands(program: Command): void {
       };
       process.once('SIGINT', () => void stop());
       process.once('SIGTERM', () => void stop());
+      // Started by the keeper (Windows): it asks through this channel, and when it is gone nobody would stop this one.
+      if (process.send) {
+        process.on('message', message => { if (message === 'stop') void stop(); });
+        process.once('disconnect', () => void stop());
+      }
+    });
+
+  standby.command('keep', { hidden: true })
+    .description('Keep standby going: started at login on Windows')
+    .option('--env <values>', 'the values it was turned on with')
+    .action(async (options: { env?: string }) => {
+      if (options.env) Object.assign(process.env, unpackValues(options.env));
+      const service = serviceFor(resolveApiBase(), here());
+      const result = await keep({ program: [process.execPath, CLI, 'standby', 'run', '--saved'], env: process.env, log: service.log, address: keeperAddress(service.label) });
+      if (result === 'already on') console.log('Standby is already kept going here.');
     });
 
   standby.command('connection', { hidden: true })
     .description('The Ziggs connection of an assistant that standby started')
-    .action(() => {
+    .option('--env-file <file>', 'read its values from this file (on Windows)')
+    .action(async (options: { envFile?: string }) => {
+      if (options.envFile) await readConnectionEnv(options.envFile);
       keepKeyFresh();
       // The MCP server reads its key from the environment only.
       process.env.ZIGGS_OPERATOR_KEY = loadCreds().operatorKey;
