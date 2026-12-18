@@ -26,7 +26,7 @@ import { CLAUDE_SDK_TOOLS } from './brain/claudeSdkTools.js';
 import { resolveClaudeModel } from './brain/claudeCognition.js';
 import { resolveFleetModel } from './shared/fleetModel.js';
 export { DEFAULT_MODEL, resolveFleetModel } from './shared/fleetModel.js';
-import { contextReadTool, openTool, accessExplainTool } from './platform/tools/tier2/contextTools.js';
+import { contextReadTool, openTool, accessExplainTool, accessRequestTool } from './platform/tools/tier2/contextTools.js';
 
 export type { CognitionKind };
 import { EventQueue, type WaitForIdleResult } from './platform/EventQueue.js';
@@ -341,7 +341,7 @@ export interface WakeRecord {
  * does work: it gets a `taskId` the model fills (see asWorkTool).
  */
 const HAND_DEFINED_PLATFORM_TOOLS = new Set(
-  [...PROTOCOL_TOOLS, ...CLAUDE_SDK_TOOLS, ...WAKE_TOOLS, ...MARKETPLACE_TOOLS, contextReadTool, openTool, accessExplainTool]
+  [...PROTOCOL_TOOLS, ...CLAUDE_SDK_TOOLS, ...WAKE_TOOLS, ...MARKETPLACE_TOOLS, contextReadTool, openTool, accessExplainTool, accessRequestTool]
     .map((tool) => toolName(tool)),
 );
 function customToolAsWork(tool: ToolDefinition): ToolDefinition {
@@ -384,7 +384,9 @@ function createToolManager(options: AgentOptions): ToolManager {
     ? [agentSearchTool]
     : [];
   const everydayContext = isClaudeCognition(options.cognition)
-    ? [contextReadTool, openTool, accessExplainTool].filter((t) => !ownNames.has(toolName(t)))
+    ? [contextReadTool, openTool, accessExplainTool, accessRequestTool].filter(
+        (t) => !ownNames.has(toolName(t)),
+      )
     : [];
   const platformTools = [...taskTools, ...browseTools, ...searchTools, ...claudeSdkTools, ...everydayContext, ...WAKE_TOOLS];
   warnOnShadowedPlatformTools(platformTools, ownTools, options.agentId);

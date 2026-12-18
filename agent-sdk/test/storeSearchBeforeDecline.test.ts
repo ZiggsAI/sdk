@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CLAUDE_SDK_PROTOCOL } from '../src/brain/claudeSdkProtocol.js';
-import { STORE_SEARCH_BEFORE_DECLINE_POLICY } from '../src/storeSearchBeforeDeclinePolicy.js';
+import { STORE_SEARCH_BEFORE_DECLINE_POLICY, storeSearchBeforeDeclinePolicyFor } from '../src/storeSearchBeforeDeclinePolicy.js';
 
 describe('ZIG-2607 store search before decline', () => {
   it('policy names search tools and request_post with person consent', () => {
@@ -12,6 +12,11 @@ describe('ZIG-2607 store search before decline', () => {
     assert.match(STORE_SEARCH_BEFORE_DECLINE_POLICY, /request_post/);
     assert.match(STORE_SEARCH_BEFORE_DECLINE_POLICY, /agreement_propose/);
     assert.match(STORE_SEARCH_BEFORE_DECLINE_POLICY, /after the person agrees/i);
+  });
+
+  it('does not name app_list when the agent does not hold it', () => {
+    const rule = storeSearchBeforeDeclinePolicyFor(['agent_search', 'marketplace_view']);
+    assert.equal(rule.includes('`app_list`'), false);
   });
 
   it('hosted protocol includes the policy once', () => {
