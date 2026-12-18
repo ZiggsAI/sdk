@@ -8,13 +8,18 @@ import { join } from 'node:path';
 import { applySettings, fillArgs, parseEntry, readEntry, refuseUnheld, shippedEntries } from '../src/standby/entry.js';
 import { findProgram } from '../src/standby/findProgram.js';
 import { serveRunConnection, writeRunConnection } from '../src/standby/runConnection.js';
-import { endedTask, startPrompt, tasksToStart } from '../src/standby/runStandby.js';
+import { endedTask, recordedOrLogged, startPrompt, tasksToStart } from '../src/standby/runStandby.js';
 import { reportClosedStart } from '../src/standby/closedStart.js';
 import { getBackendUrl } from '@ziggs-ai/api-client';
 import { writeStoredKey } from '../src/keyStore.js';
 import { keepKeyFresh } from '../src/standby/freshKey.js';
 import { workFolder } from '../src/commands/standby.js';
 import { readSaved, turnOff, turnOn, WAITING } from '../src/standby/service.js';
+import { launchd } from '../src/standby/launchd.js';
+import { systemd, unitWord } from '../src/standby/systemd.js';
+import { packValues, schtasks, unpackValues, windowsArgument } from '../src/standby/schtasks.js';
+import { askKeeper, keep } from '../src/standby/keep.js';
+import { startLine } from '../src/standby/processes.js';
 import { endLeftovers, noteStart } from '../src/standby/leftover.js';
 import { startAssistant } from '../src/standby/startAssistant.js';
 
@@ -192,21 +197,21 @@ test('the owner\'s settings are added at every start, and one the entry cannot e
 
 test('turning it on saves the choices and a login item without the key; turning it off removes both', async t => {
   const home = folder();
-  const service = { label: 'com.ziggsai.standby.test', settings: join(home, 's.json'), log: join(home, 's.log'), plist: join(home, 'agents', 's.plist') };
+  const service = { label: 'com.ziggsai.standby.test', settings: join(home, 's.json'), log: join(home, 's.log'), item: join(home, 'agents', 's.plist') };
   const calls: string[] = [];
   let loaded = false;
-  const run = async (...args: string[]) => {
+  const manager = launchd(async (_, args) => {
     calls.push(args[0]!);
     if (args[0] === 'print') return { ok: loaded, output: '' };
     loaded = args[0] === 'bootstrap';
     if (loaded) writeFileSync(service.log, `${WAITING} me.`);
     return { ok: true, output: '' };
-  };
+  }, () => 501);
   const saved = { folder: home, canWrite: false, withMemory: false, entry: { name: 'A & B', command: 'a', args: ['{prompt}'], readOnly: ['-r'], clean: ['-c'] } };
-  const on = { service, saved, program: ['node', 'a&b.js'], env: { PATH: '/bin' }, run };
+  const on = { service, manager, saved, program: ['node', 'a&b.js'], env: { PATH: '/bin' } };
   assert.equal((await turnOn(on)).waiting, true);
   assert.deepEqual(await readSaved(service), saved);
-  const plist = readFileSync(service.plist, 'utf8');
+  const plist = readFileSync(service.item, 'utf8');
   assert.match(plist, /a&amp;b\.js/);
   assert.match(plist, /<key>RunAtLoad<\/key><true\/>/);
   // On again with other choices: the old one is stopped first.
@@ -214,18 +219,54 @@ test('turning it on saves the choices and a login item without the key; turning 
   await turnOn({ ...on, saved: { ...saved, canWrite: true } });
   assert.deepEqual(calls.filter(call => call !== 'print'), ['bootout', 'bootstrap']);
   assert.equal((await readSaved(service)).canWrite, true);
-  assert.equal(await turnOff(service, run), true);
-  assert.equal(existsSync(service.plist) || existsSync(service.settings), false);
-  assert.equal(await turnOff(service, run), false);
+  assert.equal(await turnOff(service, manager), true);
+  assert.equal(existsSync(service.item) || existsSync(service.settings), false);
+  assert.equal(await turnOff(service, manager), false);
   await assert.rejects(readSaved(service), /ziggs standby on/);
 });
 
-test('a login item the Mac refuses leaves nothing behind that starts later', async () => {
+test('a login item the system refuses leaves nothing behind that starts later', async () => {
   const home = folder();
-  const service = { label: 'x', settings: join(home, 's.json'), log: join(home, 's.log'), plist: join(home, 's.plist') };
-  const run = async (...args: string[]) => ({ ok: false, output: args[0] === 'bootstrap' ? 'refused' : '' });
-  await assert.rejects(turnOn({ service, saved: {} as never, program: [], env: {}, run }), /refused/);
-  assert.equal(existsSync(service.plist), false);
+  const service = { label: 'x', settings: join(home, 's.json'), log: join(home, 's.log'), item: join(home, 's.plist') };
+  const manager = launchd(async (_, args) => ({ ok: false, output: args[0] === 'bootstrap' ? 'refused' : '' }), () => 501);
+  await assert.rejects(turnOn({ service, manager, saved: {} as never, program: [], env: {} }), /Your Mac did not accept standby: refused/);
+  assert.equal(existsSync(service.item), false);
+});
+
+test('on Linux it is a user service of systemd that starts at login, and its words reach the program as they are', async () => {
+  const home = folder();
+  const service = { label: 'com.ziggsai.standby.test', settings: join(home, 's.json'), log: join(home, 'a 50% log'), item: join(home, 'units', 's.service') };
+  const calls: string[][] = [];
+  let state = { enabled: false, active: false };
+  const manager = systemd(async (program, args) => {
+    calls.push([program, ...args]);
+    const verb = args[1];
+    if (verb === 'is-enabled') return { ok: state.enabled, output: '' };
+    if (verb === 'is-active') return { ok: state.active, output: '' };
+    if (verb === 'enable') { state = { enabled: true, active: true }; writeFileSync(service.log, `${WAITING} me.`); }
+    if (verb === 'disable') state = { enabled: false, active: false };
+    return { ok: true, output: '' };
+  }, async () => false);
+  const saved = { folder: home, canWrite: false, withMemory: false, entry: { name: 'A', command: 'a', args: ['{prompt}'], readOnly: ['-r'], clean: ['-c'] } };
+  const program = [process.execPath, '-e', 'console.log(JSON.stringify(process.argv.slice(1)), process.env.ODD)', 'say "hi" \\ $HOME 100% done'];
+  const env = { ODD: 'a "b" $c %d' };
+  assert.equal((await turnOn({ service, manager, saved, program, env })).waiting, true);
+  assert.deepEqual(calls.filter(call => call[0] === 'systemctl').map(call => call.slice(1, 3)).slice(-2), [['--user', 'daemon-reload'], ['--user', 'enable']]);
+  const unit = readFileSync(service.item, 'utf8');
+  assert.match(unit, /^WantedBy=default\.target$/m);
+  assert.match(unit, /^Restart=always$/m);
+  assert.match(unit, /^KillMode=mixed$/m);
+  assert.match(unit, /^StandardOutput=append:.*a 50%% log$/m);
+  assert.match(await manager.caveat!() ?? '', /loginctl enable-linger/);
+  assert.ok(unit.includes('Environment="ODD=a \\"b\\" $c %%d"'));
+  assert.equal(await turnOff(service, manager), true);
+  assert.equal(existsSync(service.item), false);
+  assert.equal(await turnOff(service, manager), false);
+});
+
+test('a unit word is quoted, and systemd fills nothing into it', () => {
+  assert.equal(unitWord('a "b" \\ $HOME 50%'), '"a \\"b\\" \\\\ $$HOME 50%%"');
+  assert.equal(unitWord('$HOME', false), '"$HOME"');
 });
 
 test('a folder that holds the saved key is refused, also through a link', () => {
@@ -280,4 +321,102 @@ test('a real start is POSTed; turning the command off DELETEs; nothing is sent f
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('the keeper starts standby again when it ends, answers while on, and stops it through its channel', async () => {
+  const home = folder();
+  const log = join(home, 'standby.log');
+  const address = join(home, 'k.sock');
+  const script = `console.log(${JSON.stringify(WAITING)}, process.pid); process.on('message', m => { if (m === 'stop') { console.log('asked to stop'); process.exit(0); } }); setInterval(() => {}, 1e3);`;
+  const kept = keep({ program: [process.execPath, '-e', script], env: process.env, log, address, restartMs: 100, stopMs: 5_000 });
+  const pids = () => [...readFileSync(log, 'utf8').matchAll(new RegExp(`${WAITING} (\\d+)`, 'g'))].map(m => Number(m[1]));
+  await until(() => existsSync(log) && pids().length === 1);
+  assert.equal(await askKeeper(address, 'ping', 2_000), 'on');
+  assert.equal(await keep({ program: ['false'], env: process.env, log, address }), 'already on');
+  process.kill(pids()[0]!, 'SIGKILL');
+  await until(() => pids().length === 2);
+  assert.match(readFileSync(log, 'utf8'), /standby ended \(SIGKILL\); starting it again/);
+  assert.equal(await askKeeper(address, 'stop', 10_000), 'stopped');
+  assert.equal(await kept, 'stopped');
+  assert.match(readFileSync(log, 'utf8'), /asked to stop/);
+  assert.ok(!alive(pids()[1]!));
+  assert.equal(await askKeeper(address, 'ping', 500), undefined);
+});
+
+test('a keeper that does not stop in time is ended with everything it started', async () => {
+  const home = folder();
+  const log = join(home, 'standby.log');
+  const address = join(home, 'k.sock');
+  const script = `console.log(${JSON.stringify(WAITING)}, process.pid); process.on('message', () => {}); process.on('SIGTERM', () => {}); setInterval(() => {}, 1e3);`;
+  const kept = keep({ program: [process.execPath, '-e', script], env: process.env, log, address, stopMs: 300 });
+  await until(() => existsSync(log) && readFileSync(log, 'utf8').includes(WAITING));
+  const pid = Number(readFileSync(log, 'utf8').match(new RegExp(`${WAITING} (\\d+)`))![1]);
+  assert.equal(await askKeeper(address, 'stop', 10_000), 'stopped');
+  await kept;
+  assert.match(readFileSync(log, 'utf8'), /did not stop in time/);
+  await until(() => !alive(pid));
+});
+
+test('on Windows a .cmd program gets each argument as one, and cmd.exe acts on none of them', () => {
+  const plain = startLine('C:\\Tools\\claude.exe', ['a b'], 'win32');
+  assert.deepEqual(plain, { command: 'C:\\Tools\\claude.exe', args: ['a b'], verbatim: false });
+  const line = startLine('C:\\npm\\claude.cmd', ['-p', 'read it & del *', '{"autoMemoryEnabled":true}', '100%PATH%', 'end\\'], 'win32');
+  assert.equal(line.verbatim, true);
+  assert.deepEqual(line.args.slice(0, 3), ['/d', '/s', '/c']);
+  assert.equal(line.args[3], '"C:\\npm\\claude.cmd ^^^"-p^^^" ^^^"read^^^ it^^^ ^^^&^^^ del^^^ ^^^*^^^" ^^^"{\\^^^"autoMemoryEnabled\\^^^":true}^^^" ^^^"100^^^%PATH^^^%^^^" ^^^"end\\\\^^^""');
+  // Elsewhere nothing changes.
+  assert.equal(startLine('/bin/claude.cmd', ['&'], 'darwin').command, '/bin/claude.cmd');
+});
+
+test('on Windows standby is a task that starts at login without a window, and its values travel in one word', async () => {
+  const home = folder();
+  const service = { label: 'com.ziggsai.standby.test', settings: join(home, 's.json'), log: join(home, 's.log'), item: join(home, 's.xml') };
+  const calls: string[][] = [];
+  let registered = false;
+  let keeper: string | undefined;
+  const manager = schtasks(async (program, args) => {
+    calls.push([program, ...args]);
+    if (args[0] === '/Query') return { ok: registered, output: '' };
+    if (args[0] === '/Create') registered = true;
+    if (args[0] === '/Run') { keeper = 'on'; writeFileSync(service.log, `${WAITING} me.`); }
+    if (args[0] === '/Delete') registered = false;
+    return { ok: true, output: '' };
+  }, async (_, word) => { const was = keeper; if (word === 'stop') keeper = undefined; return was && (word === 'stop' ? 'stopped' : was); }, () => 'PC\\me & you');
+  const env = { PATH: 'C:\\Program Files\\nodejs', ZIGGS_API_URL: 'http://lab' };
+  const saved = { folder: home, canWrite: false, withMemory: false, entry: { name: 'A', command: 'a', args: ['{prompt}'], readOnly: ['-r'], clean: ['-c'] } };
+  assert.equal((await turnOn({ service, manager, saved, program: ['C:\\Program Files\\nodejs\\node.exe', 'C:\\npm\\ziggs\\dist\\index.js', 'standby', 'keep'], env })).waiting, true);
+  const raw = readFileSync(service.item);
+  assert.deepEqual([...raw.subarray(0, 2)], [0xff, 0xfe]);
+  const task = raw.toString('utf16le');
+  assert.match(task, /<LogonTrigger>[\s\S]*<UserId>PC\\me &amp; you<\/UserId>/);
+  assert.match(task, /<Command>conhost\.exe<\/Command>/);
+  const args = task.match(/<Arguments>(.*)<\/Arguments>/)![1]!.replace(/&quot;/g, '"');
+  assert.ok(args.startsWith('--headless "C:\\Program Files\\nodejs\\node.exe" C:\\npm\\ziggs\\dist\\index.js standby keep --env '));
+  assert.deepEqual(unpackValues(args.split(' ').at(-1)!), env);
+  assert.deepEqual(calls.map(call => call[1]), ['/Query', '/Create', '/Run']);
+  calls.length = 0;
+  assert.equal(await turnOff(service, manager), true);
+  assert.equal(keeper, undefined);
+  assert.deepEqual(calls.map(call => call[1]), ['/Query', '/Query', '/Delete']);
+  assert.equal(existsSync(service.item), false);
+});
+
+test('a Windows argument is quoted only when it has to be, and backslashes stay', () => {
+  assert.equal(windowsArgument('C:\\a\\b.js'), 'C:\\a\\b.js');
+  assert.equal(windowsArgument('C:\\Program Files\\'), '"C:\\Program Files\\\\"');
+  assert.equal(windowsArgument('say "hi"'), '"say \\"hi\\""');
+  assert.deepEqual(unpackValues(packValues({ A: 'é "x" %y%' })), { A: 'é "x" %y%' });
+});
+
+test('when the server refuses the failure note, the assistant is not started again on that task', async () => {
+  const lines: string[] = [];
+  assert.equal(await recordedOrLogged(async () => { throw new Error('AGENT_STEP_LIMIT: no steps left'); }, 't1', 'Codex', line => lines.push(line)), false);
+  assert.deepEqual(lines, ['t1 Codex is not started again: AGENT_STEP_LIMIT: no steps left']);
+  assert.equal(await recordedOrLogged(async () => true, 't1', 'Codex', line => lines.push(line)), true);
+});
+
+test('on a Mac it says where to allow it, since macOS lists it as Node.js Foundation and can switch it off', async () => {
+  const manager = launchd(async () => ({ ok: true, output: '' }), () => 501);
+  assert.match(await manager.caveat!() ?? '', /Node\.js Foundation/);
+  assert.match(manager.notRunning ?? '', /Allow in the Background.*ziggs standby on/);
 });

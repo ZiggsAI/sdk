@@ -102,8 +102,22 @@ async function work(input: TickInput, { kind, task }: Cause, options: StandbyOpt
   }
   if (signal.aborted) throw signal.reason;
   const own = kind === 'task' ? task.taskId : (await look(() => getTask(task.taskId, creds))).parentTaskId;
+  if (!own) return;
   // What it printed stays on this computer: it can hold anything.
-  if (own && await recordFailure(input, own, problem, creds) && output) log(output);
+  if (await recordedOrLogged(() => recordFailure(input, own, problem, creds), own, entry.name, log) && output) log(output);
+}
+
+/**
+ * Record why nobody is doing the task, or say on this computer that it could
+ * not be recorded. Never throws: the assistant has already run, and a throw
+ * would start it again on the same task, as often as the server refuses.
+ */
+export async function recordedOrLogged(record: () => Promise<boolean>, taskId: string, name: string, log: (line: string) => void): Promise<boolean> {
+  try { return await record(); }
+  catch (error) {
+    log(`${taskId} ${name} is not started again: ${(error as Error).message}`);
+    return false;
+  }
 }
 
 /** Wait for tasks at no model cost, and start the assistant for each, one at a time. */

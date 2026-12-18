@@ -51,6 +51,23 @@ jobs:
           path: ${{ runner.temp }}/checked/tree
           retention-days: 30
 
+  # Standby starts programs through cmd.exe, taskkill and the Task Scheduler: checked on Windows itself.
+  standby-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: |
+          npx tsc -p api-client/tsconfig.json
+          npx tsc -p agent-sdk/tsconfig.json
+          npx tsc -p ziggs-mcp/tsconfig.json
+          npx tsc -p ziggs-cli/tsconfig.json
+      - run: node --import tsx/esm --test --test-timeout=60000 --test-reporter=spec test/standby.windows.test.ts
+        working-directory: ziggs-cli
+
   secrets:
     runs-on: ubuntu-latest
     steps:

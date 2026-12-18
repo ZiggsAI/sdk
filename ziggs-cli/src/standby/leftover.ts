@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { configDir } from '../keyStore.js';
+import { endTree, onWindows } from './processes.js';
 
 /**
  * A waiting program that is killed cannot end the assistant it started. Its
@@ -14,8 +15,12 @@ interface Started { waiter: number; group: number; since: string }
 const place = () => join(configDir(), 'standby-running');
 
 /** When a process started, or undefined when it is gone. Tells it apart from a later one with its number. */
-const startedAt = (pid: number): Promise<string | undefined> => new Promise(done =>
-  execFile('ps', ['-o', 'lstart=', '-p', String(pid)], { env: { ...process.env, LC_ALL: 'C' } }, (error, out) => done(error ? undefined : out.trim() || undefined)));
+const startedAt = (pid: number): Promise<string | undefined> => new Promise(done => {
+  const [program, args] = onWindows()
+    ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o')`]]
+    : ['ps', ['-o', 'lstart=', '-p', String(pid)]];
+  execFile(program, args, { env: { ...process.env, LC_ALL: 'C' }, windowsHide: true }, (error, out) => done(error ? undefined : out.trim() || undefined));
+});
 
 /** Write down a started assistant. Returns how to cross it off when it has closed. */
 export async function noteStart(group: number): Promise<() => Promise<void>> {
@@ -36,7 +41,8 @@ export async function endLeftovers(): Promise<number> {
     try { left = JSON.parse(await readFile(file, 'utf8')) as Started; } catch { await rm(file, { force: true }); continue; }
     if (left.waiter !== process.pid && await startedAt(left.waiter)) continue;
     if (Number.isInteger(left.group) && left.group > 1 && await startedAt(left.group) === left.since) {
-      try { process.kill(-left.group, 'SIGKILL'); ended++; } catch { /* just gone */ }
+      await endTree(left.group);
+      ended++;
     }
     await rm(file, { force: true });
   }
