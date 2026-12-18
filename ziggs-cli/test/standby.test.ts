@@ -414,3 +414,9 @@ test('when the server refuses the failure note, the assistant is not started aga
   assert.deepEqual(lines, ['t1 Codex is not started again: AGENT_STEP_LIMIT: no steps left']);
   assert.equal(await recordedOrLogged(async () => true, 't1', 'Codex', line => lines.push(line)), true);
 });
+
+test('on a Mac it says where to allow it, since macOS lists it as Node.js Foundation and can switch it off', async () => {
+  const manager = launchd(async () => ({ ok: true, output: '' }), () => 501);
+  assert.match(await manager.caveat!() ?? '', /Node\.js Foundation/);
+  assert.match(manager.notRunning ?? '', /Allow in the Background.*ziggs standby on/);
+});

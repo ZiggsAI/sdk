@@ -96,7 +96,7 @@ ziggs standby status
 ziggs standby off               # ends a running assistant; tasks wait in Ziggs
 ```
 
-`on` keeps waiting after you close the terminal and after a restart. It works on a Mac (a login item), on Linux (a user service of systemd) and on Windows (a task of the Task Scheduler that starts at login, without a window). On Linux it stops when you log out unless lingering is on for you: `loginctl enable-linger`. `ziggs standby run`, with the same options, waits in the open terminal only.
+`on` keeps waiting after you close the terminal and after a restart. It works on a Mac (a login item), on Linux (a user service of systemd) and on Windows (a task of the Task Scheduler that starts at login, without a window). On a Mac, it is listed as "Node.js Foundation" under Login Items & Extensions, Allow in the Background: switched off there, it does not start after a restart. On Linux it stops when you log out unless lingering is on for you: `loginctl enable-linger`. `ziggs standby run`, with the same options, waits in the open terminal only.
 
 The assistant may read that one folder and change nothing, and it starts without its memory. `--can-write` lets it change files in the folder. `--with-memory` starts it with its memory. A task cannot change these.
 

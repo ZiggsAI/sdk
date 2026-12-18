@@ -52,6 +52,8 @@ export interface Manager {
   stop(service: Service): Promise<void>;
   /** Said after it is on, when this system can still stop it without asking. */
   caveat?(): Promise<string | undefined>;
+  /** Said when its file is there but the system is not running it: where the person allows it. */
+  notRunning?: string;
 }
 
 /** The manager of this system, or undefined where standby cannot stay on yet. */

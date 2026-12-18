@@ -11,6 +11,11 @@ export function launchd(run: Run, uid: () => number = () => process.getuid!()): 
   const isOn: Manager['isOn'] = async service => (await launchctl('print', target(service.label))).ok;
   return {
     system: 'your Mac',
+    // macOS lists it under the signer of node, not under Ziggs, and a person can switch it off there.
+    notRunning: 'In System Settings, General, Login Items & Extensions, turn on "Node.js Foundation" under Allow in the Background, then run ziggs standby on again.',
+    async caveat() {
+      return 'If your Mac asks, allow it in the background: it is listed as "Node.js Foundation". Switched off there, it does not start after a restart.';
+    },
     itemPath: label => join(homedir(), 'Library', 'LaunchAgents', `${label}.plist`),
     item(service, program, env) {
       const strings = program.map(item => `    <string>${xml(item)}</string>`).join('\n');

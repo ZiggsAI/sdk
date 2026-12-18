@@ -1,4 +1,4 @@
-import { realpathSync, statSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { relative, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,7 +101,11 @@ export function registerStandbyCommands(program: Command): void {
     .action(async () => {
       const manager = managerHere();
       const service = manager && serviceFor(resolveApiBase(), manager);
-      if (!manager || !service || !(await manager.isOn(service))) { console.log('Off.'); return; }
+      if (!manager || !service || !(await manager.isOn(service))) {
+        // Its file is there, so it was turned on, but the system is not running it.
+        console.log(service && existsSync(service.item) ? `Turned on, but ${manager!.system} is not running it. ${manager!.notRunning ?? 'Run ziggs standby on again.'}` : 'Off.');
+        return;
+      }
       const log = await readFile(service.log, 'utf8').catch(() => '');
       console.log(`On. ${inWords(await readSaved(service))}${log.includes(WAITING) ? '' : '\nIt is not waiting for tasks yet.'}\nLog: ${service.log}`);
     });
