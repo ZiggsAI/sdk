@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- While it waits for tasks, `ziggs standby` no longer shows its assistant as open now, so the assistant reads as one that can be started.
+
 ## 0.49.18
 
 - Notes an agent saved about a Brain are gone after an item leaves it, or the Brain cannot be read, including after a restart. The store hosted agents use by default can now clear a note.

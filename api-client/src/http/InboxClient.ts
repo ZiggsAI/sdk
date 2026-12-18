@@ -110,9 +110,15 @@ export class InboxClient {
     return JSON.parse(body) as InboxChangesResult;
   }
 
-  /** Read without acquiring worker ownership or recording receipts. */
-  async getSnapshot(opts: InboxReadOptions & { signal?: AbortSignal } = {}): Promise<InboxEnvelope> {
-    const res = await fetch(this.inboxUrl('/inbox/snapshot', opts), {
+  /** Read without acquiring worker ownership or recording receipts.
+   * `presence: 'none'` is a standby's look while its assistant is closed: it
+   * does not show the assistant open now. */
+  async getSnapshot(
+    opts: InboxReadOptions & { signal?: AbortSignal; presence?: 'none' } = {},
+  ): Promise<InboxEnvelope> {
+    const url = new URL(this.inboxUrl('/inbox/snapshot', opts));
+    if (opts.presence) url.searchParams.set('presence', opts.presence);
+    const res = await fetch(url.toString(), {
       method: 'GET', headers: this.headers(), signal: opts.signal,
     });
     const body = await res.text().catch(() => '');

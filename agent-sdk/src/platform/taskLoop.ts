@@ -133,7 +133,8 @@ export function runTaskLoop(deps: InboxLoopDeps, opts: { waitSeconds?: number; b
 
   /** Start what is open now. Returns how long until a failed task is due, if one is. */
   const pass = async (): Promise<number | undefined> => {
-    const envelope = await inbox.getSnapshot({ signal: shutdown.signal });
+    // Waiting for tasks is not the assistant being open: it is closed.
+    const envelope = await inbox.getSnapshot({ signal: shutdown.signal, presence: 'none' });
     shutdown.signal.throwIfAborted();
     const open = envelope.tasksAwaitingMe ?? [];
     const ended = envelope.deliveries.filter(d => d.action?.kind === 'task-outcome' && d.assigneeId === deps.ownAgentId

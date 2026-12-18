@@ -11,7 +11,7 @@ const end = (taskId: string) => ({ kind: 'task-state', resourceId: taskId, taskI
 
 function fixture(t: TestContext, more: Record<string, unknown> = {}) {
   const server = { tasks: [] as unknown[], deliveries: [] as unknown[], news: [] as unknown[], calls: [] as string[],
-    settled: [] as unknown[], refuse: {} as Record<string, number>, changesStatus: 0 };
+    settled: [] as unknown[], refuse: {} as Record<string, number>, changesStatus: 0, presence: [] as Array<string | null> };
   let cursor = 0;
   let wake = () => {};
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -26,6 +26,7 @@ function fixture(t: TestContext, more: Record<string, unknown> = {}) {
       });
       return json({ asOf: '', cursor: `c${++cursor}`, expiresAt: '', hasMore: false, deliveries: server.news.splice(0) });
     }
+    if (url.pathname === '/inbox/snapshot') server.presence.push(url.searchParams.get('presence'));
     if (url.pathname === '/inbox/snapshot') return json({ deliveries: server.deliveries, tasksAwaitingMe: server.tasks, proposalsAwaitingMe: [] });
     if (url.pathname === '/inbox/ack') {
       const status = server.refuse.ack; if (status) return json({ message: 'no' }, status);
@@ -52,6 +53,8 @@ test('it only looks: a message starts nothing, and the inbox is neither taken no
   f.arrive({ kind: 'message', resourceId: 'm1' });
   await until(() => f.server.calls.filter(call => call === 'GET /inbox/snapshot').length >= 2);
   assert.deepEqual([...new Set(f.server.calls)].sort(), ['GET /inbox/changes', 'GET /inbox/snapshot']);
+  // Waiting is not the assistant being open: no look shows it open now.
+  assert.deepEqual([...new Set(f.server.presence)], ['none']);
 });
 
 test('a task left open after its run waits for news about it', async t => {
