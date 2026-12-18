@@ -10,7 +10,7 @@ import { findProgram } from '../standby/findProgram.js';
 import { keepKeyFresh } from '../standby/freshKey.js';
 import { endLeftovers } from '../standby/leftover.js';
 import { serveRunConnection } from '../standby/runConnection.js';
-import { isOn, readSaved, serviceFor, turnOff, turnOn, WAITING, type SavedStandby } from '../standby/service.js';
+import { managerHere, readSaved, serviceFor, turnOff, turnOn, WAITING, type Manager, type SavedStandby } from '../standby/service.js';
 import { withAssistantId } from '../standby/whoAmI.js';
 import { createStandby } from '../standby/runStandby.js';
 import { reportClosedStart } from '../standby/closedStart.js';
@@ -43,6 +43,13 @@ async function choicesFrom(options: Choices): Promise<SavedStandby> {
   return saved;
 }
 
+/** What keeps standby on here. Throws where nothing can yet. */
+function here(): Manager {
+  const manager = managerHere();
+  if (!manager) throw new Error('standby on works on a Mac and on Linux with systemd for now. Elsewhere, keep ziggs standby run going with the service manager of your system.');
+  return manager;
+}
+
 const inWords = (saved: SavedStandby) =>
   `${saved.entry.name} starts in ${saved.folder}, ${saved.canWrite ? 'can change files there' : 'read-only'}, ${saved.withMemory ? 'with its memory' : 'without its memory'}.`;
 
@@ -58,7 +65,7 @@ export function registerStandbyCommands(program: Command): void {
   withChoices(standby.command('on'))
     .description('Turn it on: it keeps waiting after this terminal closes and after a restart')
     .action(async (options: Choices) => {
-      if (process.platform !== 'darwin') throw new Error('standby on works on a Mac only for now. Elsewhere, keep ziggs standby run going with the service manager of your system.');
+      const manager = here();
       const apiBase = resolveApiBase();
       if (process.env.ZIGGS_OPERATOR_KEY?.trim() || !readStoredKey(apiBase)) {
         throw new Error('Standby needs a sign-in that is saved on this computer. Run ziggs join first, without ZIGGS_OPERATOR_KEY set.');
@@ -66,29 +73,33 @@ export function registerStandbyCommands(program: Command): void {
       if (CLI.includes('/_npx/')) throw new Error('npx removes its copy of this program later. Install it first: npm install -g @ziggs-ai/ziggs-cli');
       const saved = await choicesFrom(options);
       const { agentId } = await withAssistantId(loadCreds());
-      const service = serviceFor(apiBase);
+      const service = serviceFor(apiBase, manager);
       const { waiting, log } = await turnOn({
-        service, saved, program: [process.execPath, CLI, 'standby', 'run', '--saved'],
+        service, manager, saved, program: [process.execPath, CLI, 'standby', 'run', '--saved'],
         env: {
           PATH: process.env.PATH ?? '/usr/bin:/bin', ZIGGS_API_URL: apiBase,
           ...(process.env.XDG_CONFIG_HOME ? { XDG_CONFIG_HOME: resolve(process.env.XDG_CONFIG_HOME) } : {}),
         },
       });
       if (!waiting) throw new Error(`Standby is on but is not waiting for tasks yet. It keeps trying. Its log is ${service.log}\n${log.trim().slice(-600)}`);
-      console.log(`On for ${agentId}. ${inWords(saved)}\nIt keeps waiting after a restart. Log: ${service.log}\nTurn it off with ziggs standby off.`);
+      const caveat = await manager.caveat?.();
+      console.log(`On for ${agentId}. ${inWords(saved)}\nIt keeps waiting after a restart.${caveat ? ` ${caveat}` : ''} Log: ${service.log}\nTurn it off with ziggs standby off.`);
     });
 
   standby.command('off').description('Turn it off: a running assistant is ended, and tasks wait in Ziggs')
     .action(async () => {
       const apiBase = resolveApiBase();
       try { await reportClosedStart(loadCreds(), apiBase, false); } catch { /* no saved sign-in */ }
-      console.log(await turnOff(serviceFor(apiBase)) ? 'Off. Tasks for this assistant wait in Ziggs until you turn it on again.' : 'It was not on.');
+      const manager = managerHere();
+      if (!manager) { console.log('It was not on.'); return; }
+      console.log(await turnOff(serviceFor(apiBase, manager), manager) ? 'Off. Tasks for this assistant wait in Ziggs until you turn it on again.' : 'It was not on.');
     });
 
   standby.command('status').description('Say whether it is on, and with which settings')
     .action(async () => {
-      const service = serviceFor(resolveApiBase());
-      if (process.platform !== 'darwin' || !(await isOn(service))) { console.log('Off.'); return; }
+      const manager = managerHere();
+      const service = manager && serviceFor(resolveApiBase(), manager);
+      if (!manager || !service || !(await manager.isOn(service))) { console.log('Off.'); return; }
       const log = await readFile(service.log, 'utf8').catch(() => '');
       console.log(`On. ${inWords(await readSaved(service))}${log.includes(WAITING) ? '' : '\nIt is not waiting for tasks yet.'}\nLog: ${service.log}`);
     });
@@ -97,7 +108,7 @@ export function registerStandbyCommands(program: Command): void {
     .description('Wait for tasks in this terminal only, until you close it')
     .option('--saved', 'use the settings saved by ziggs standby on')
     .action(async (options: Choices) => {
-      const saved = options.saved ? await readSaved(serviceFor(resolveApiBase())) : await choicesFrom(options);
+      const saved = options.saved ? await readSaved(serviceFor(resolveApiBase(), here())) : await choicesFrom(options);
       const folder = workFolder(saved.folder);
       const entry = applySettings(saved.entry, saved);
       if (await endLeftovers()) console.log('Ended an assistant that an earlier standby left running.');

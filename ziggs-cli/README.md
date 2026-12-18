@@ -96,7 +96,7 @@ ziggs standby status
 ziggs standby off               # ends a running assistant; tasks wait in Ziggs
 ```
 
-`on` keeps waiting after you close the terminal and after a restart. It works on a Mac for now. `ziggs standby run`, with the same options, waits in the open terminal only.
+`on` keeps waiting after you close the terminal and after a restart. It works on a Mac (a login item) and on Linux (a user service of systemd). On Linux it stops when you log out unless lingering is on for you: `loginctl enable-linger`. `ziggs standby run`, with the same options, waits in the open terminal only.
 
 The assistant may read that one folder and change nothing, and it starts without its memory. `--can-write` lets it change files in the folder. `--with-memory` starts it with its memory. A task cannot change these.
 

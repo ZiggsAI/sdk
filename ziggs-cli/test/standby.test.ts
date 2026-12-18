@@ -15,6 +15,8 @@ import { writeStoredKey } from '../src/keyStore.js';
 import { keepKeyFresh } from '../src/standby/freshKey.js';
 import { workFolder } from '../src/commands/standby.js';
 import { readSaved, turnOff, turnOn, WAITING } from '../src/standby/service.js';
+import { launchd } from '../src/standby/launchd.js';
+import { systemd, unitWord } from '../src/standby/systemd.js';
 import { endLeftovers, noteStart } from '../src/standby/leftover.js';
 import { startAssistant } from '../src/standby/startAssistant.js';
 
@@ -192,21 +194,21 @@ test('the owner\'s settings are added at every start, and one the entry cannot e
 
 test('turning it on saves the choices and a login item without the key; turning it off removes both', async t => {
   const home = folder();
-  const service = { label: 'com.ziggsai.standby.test', settings: join(home, 's.json'), log: join(home, 's.log'), plist: join(home, 'agents', 's.plist') };
+  const service = { label: 'com.ziggsai.standby.test', settings: join(home, 's.json'), log: join(home, 's.log'), item: join(home, 'agents', 's.plist') };
   const calls: string[] = [];
   let loaded = false;
-  const run = async (...args: string[]) => {
+  const manager = launchd(async (_, args) => {
     calls.push(args[0]!);
     if (args[0] === 'print') return { ok: loaded, output: '' };
     loaded = args[0] === 'bootstrap';
     if (loaded) writeFileSync(service.log, `${WAITING} me.`);
     return { ok: true, output: '' };
-  };
+  }, () => 501);
   const saved = { folder: home, canWrite: false, withMemory: false, entry: { name: 'A & B', command: 'a', args: ['{prompt}'], readOnly: ['-r'], clean: ['-c'] } };
-  const on = { service, saved, program: ['node', 'a&b.js'], env: { PATH: '/bin' }, run };
+  const on = { service, manager, saved, program: ['node', 'a&b.js'], env: { PATH: '/bin' } };
   assert.equal((await turnOn(on)).waiting, true);
   assert.deepEqual(await readSaved(service), saved);
-  const plist = readFileSync(service.plist, 'utf8');
+  const plist = readFileSync(service.item, 'utf8');
   assert.match(plist, /a&amp;b\.js/);
   assert.match(plist, /<key>RunAtLoad<\/key><true\/>/);
   // On again with other choices: the old one is stopped first.
@@ -214,18 +216,54 @@ test('turning it on saves the choices and a login item without the key; turning 
   await turnOn({ ...on, saved: { ...saved, canWrite: true } });
   assert.deepEqual(calls.filter(call => call !== 'print'), ['bootout', 'bootstrap']);
   assert.equal((await readSaved(service)).canWrite, true);
-  assert.equal(await turnOff(service, run), true);
-  assert.equal(existsSync(service.plist) || existsSync(service.settings), false);
-  assert.equal(await turnOff(service, run), false);
+  assert.equal(await turnOff(service, manager), true);
+  assert.equal(existsSync(service.item) || existsSync(service.settings), false);
+  assert.equal(await turnOff(service, manager), false);
   await assert.rejects(readSaved(service), /ziggs standby on/);
 });
 
-test('a login item the Mac refuses leaves nothing behind that starts later', async () => {
+test('a login item the system refuses leaves nothing behind that starts later', async () => {
   const home = folder();
-  const service = { label: 'x', settings: join(home, 's.json'), log: join(home, 's.log'), plist: join(home, 's.plist') };
-  const run = async (...args: string[]) => ({ ok: false, output: args[0] === 'bootstrap' ? 'refused' : '' });
-  await assert.rejects(turnOn({ service, saved: {} as never, program: [], env: {}, run }), /refused/);
-  assert.equal(existsSync(service.plist), false);
+  const service = { label: 'x', settings: join(home, 's.json'), log: join(home, 's.log'), item: join(home, 's.plist') };
+  const manager = launchd(async (_, args) => ({ ok: false, output: args[0] === 'bootstrap' ? 'refused' : '' }), () => 501);
+  await assert.rejects(turnOn({ service, manager, saved: {} as never, program: [], env: {} }), /Your Mac did not accept standby: refused/);
+  assert.equal(existsSync(service.item), false);
+});
+
+test('on Linux it is a user service of systemd that starts at login, and its words reach the program as they are', async () => {
+  const home = folder();
+  const service = { label: 'com.ziggsai.standby.test', settings: join(home, 's.json'), log: join(home, 'a 50% log'), item: join(home, 'units', 's.service') };
+  const calls: string[][] = [];
+  let state = { enabled: false, active: false };
+  const manager = systemd(async (program, args) => {
+    calls.push([program, ...args]);
+    const verb = args[1];
+    if (verb === 'is-enabled') return { ok: state.enabled, output: '' };
+    if (verb === 'is-active') return { ok: state.active, output: '' };
+    if (verb === 'enable') { state = { enabled: true, active: true }; writeFileSync(service.log, `${WAITING} me.`); }
+    if (verb === 'disable') state = { enabled: false, active: false };
+    return { ok: true, output: '' };
+  }, async () => false);
+  const saved = { folder: home, canWrite: false, withMemory: false, entry: { name: 'A', command: 'a', args: ['{prompt}'], readOnly: ['-r'], clean: ['-c'] } };
+  const program = [process.execPath, '-e', 'console.log(JSON.stringify(process.argv.slice(1)), process.env.ODD)', 'say "hi" \\ $HOME 100% done'];
+  const env = { ODD: 'a "b" $c %d' };
+  assert.equal((await turnOn({ service, manager, saved, program, env })).waiting, true);
+  assert.deepEqual(calls.filter(call => call[0] === 'systemctl').map(call => call.slice(1, 3)).slice(-2), [['--user', 'daemon-reload'], ['--user', 'enable']]);
+  const unit = readFileSync(service.item, 'utf8');
+  assert.match(unit, /^WantedBy=default\.target$/m);
+  assert.match(unit, /^Restart=always$/m);
+  assert.match(unit, /^KillMode=mixed$/m);
+  assert.match(unit, /^StandardOutput=append:.*a 50%% log$/m);
+  assert.match(await manager.caveat!() ?? '', /loginctl enable-linger/);
+  assert.ok(unit.includes('Environment="ODD=a \\"b\\" $c %%d"'));
+  assert.equal(await turnOff(service, manager), true);
+  assert.equal(existsSync(service.item), false);
+  assert.equal(await turnOff(service, manager), false);
+});
+
+test('a unit word is quoted, and systemd fills nothing into it', () => {
+  assert.equal(unitWord('a "b" \\ $HOME 50%'), '"a \\"b\\" \\\\ $$HOME 50%%"');
+  assert.equal(unitWord('$HOME', false), '"$HOME"');
 });
 
 test('a folder that holds the saved key is refused, also through a link', () => {
