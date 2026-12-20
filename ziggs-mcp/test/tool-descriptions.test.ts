@@ -6,6 +6,7 @@ import type { Creds } from '@ziggs-ai/api-client';
 import { createZiggsMcpServer } from '../src/server.js';
 import type { ZiggsMcpConfig } from '../src/config.js';
 import { surfaceTools } from './support/surface.js';
+import { captureSurface } from '../scripts/lib/capture-surface.mts';
 
 /**
  * ZIG-222's "smoke" labeling stuck to the propose verb long after it
@@ -41,6 +42,25 @@ function clientVisibleBlob(tool: {
 }
 
 describe('tool descriptions', () => {
+  for (const directConnection of [false, true]) {
+    const surface = directConnection ? 'compact' : 'directory';
+    it(`${surface} tool and parameter descriptions do not prescribe follow-up calls`, async () => {
+      const { tools } = await captureSurface({ directConnection, debugTools: false });
+      const orders = /\bnext:\s|\b(?:call|invoke|run|use) ziggs_\w+|\bcall again\b|\balways call\b|\bsession start\b|\bevery (?:session|request)\b/i;
+      for (const tool of tools) {
+        assert.doesNotMatch(clientVisibleBlob(tool), orders, tool.name);
+      }
+
+      // Reading an identity, browsing offers or listing contacts is complete on its own.
+      const descriptions = new Map(tools.map((t) => [t.name, t.description ?? '']));
+      assert.doesNotMatch(descriptions.get('ziggs_auth_status')!, /ziggs_inbox/);
+      assert.doesNotMatch(descriptions.get('ziggs_marketplace_view')!, /ziggs_agreement_claim/);
+      assert.doesNotMatch(descriptions.get('ziggs_link_list')!, /ziggs_bucket_create/);
+      assert.doesNotMatch(descriptions.get('ziggs_context_discover_grantable')!, /ziggs_access_request/);
+      assert.match(descriptions.get('ziggs_artifact_upload_url')!, /PUT.*ziggs_artifact_complete_file/);
+    });
+  }
+
   it('each agreement verb describes its own shape, not the whole table', async () => {
     const client = await connectedClient();
     const tools = await surfaceTools(client);

@@ -14,9 +14,8 @@ import { surfaceTools } from './support/surface.js';
 
 /**
  * ZIG-1442: the shared protocol paragraphs appear once, in the generated
- * SKILL / .cursorrules. Tool descriptions keep their own fields and next
- * calls. (ZIG-2116 moved the connect text to its own short form; see
- * server-instructions.test.ts.)
+ * SKILL / .cursorrules. Tool descriptions cover the operation and its effects.
+ * See server-instructions.test.ts for the short connect text.
  */
 const SHARED = [
   PROTOCOL.reporting,

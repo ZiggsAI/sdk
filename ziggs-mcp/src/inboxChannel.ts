@@ -70,7 +70,7 @@ export function channelEvent(delivery: Delivery, agentId?: string): ChannelEvent
   if (delivery.needsHuman) meta.needs_human = 'true';
   const who = forYou ? ' It is assigned to you.' : delivery.needsHuman ? ' It asks for your person.' : '';
   return {
-    content: `New Ziggs mail (${delivery.kind.replace(/_/g, ' ')}).${who} Read it with ziggs_inbox and follow its rules.`,
+    content: `New Ziggs mail (${delivery.kind.replace(/_/g, ' ')}).${who}`,
     meta,
   };
 }
@@ -78,7 +78,7 @@ export function channelEvent(delivery: Delivery, agentId?: string): ChannelEvent
 /** Mail that was already waiting when the session started, as one event. */
 export function backlogEvent(count: number): ChannelEvent {
   return {
-    content: `${count} ${count === 1 ? 'item was' : 'items were'} already waiting in Ziggs when this session started. Read them with ziggs_inbox when you are free.`,
+    content: `${count} ${count === 1 ? 'item was' : 'items were'} already waiting in Ziggs when this session started.`,
     meta: { kind: 'backlog', count: String(count) },
   };
 }

@@ -771,7 +771,7 @@ registerStrictTool(
     'ziggs_inbox_changes',
     {
       cursor: z.string().optional().describe('Observation cursor; reads renew it for 24h. Omit or restart on 410 to scan retained history. Never ack it.'),
-      waitSeconds: z.number().min(0).optional().describe('Wait up to 110 seconds for an unobserved delivery; use 55 during an active session.'),
+      waitSeconds: z.number().min(0).optional().describe('Maximum wait in seconds for an unobserved delivery, capped at 110.'),
     },
     readOnly('Read new inbox arrivals'),
     async ({ cursor, waitSeconds }) => {
@@ -825,7 +825,7 @@ registerStrictTool(
         .number()
         .optional()
         .describe(
-          'Hold up to this many seconds (the server clamps a hold at about 110) and return as soon as assigned mail exists. Omit for an immediate count. Still does not take the lease. To wait for a reply your person asked about, call ziggs_inbox with waitSeconds: 55 instead, since only the full read returns the mail.',
+          'Seconds to wait for assigned mail, capped at about 110. Omission gives an immediate count. Waiting returns no mail content and takes no lease.',
         ),
     },
     readOnly('Peek inbox count without taking the mailbox'),
@@ -900,7 +900,7 @@ registerStrictTool(
         .number()
         .optional()
         .describe(
-          'Long-poll: hold up to this many seconds (the server clamps a hold at about 110) and return as soon as something new arrives, no busy re-polling. Pass it and the answer is only what is new. Omit it and the call is the session start, which is large. When your person asked you to wait for a reply, pass 55 and call again until it arrives or ten minutes have passed.',
+          'Seconds to wait for new deliveries, capped at about 110. Any supplied value, including 0, returns only updates. Omission includes the full snapshot with identity, decisions and active work.',
         ),
     },
     readOnly('Read your inbox'),

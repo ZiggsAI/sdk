@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.16
+
+- MCP descriptions explain when each tool is useful and what it changes. The optional `McpBrief.next` field has been removed. Structured actions in tool results are unchanged.
+
 ## 0.43.15
 
 - `InboxClient.getSnapshot` takes `presence: 'none'` for a look that does not show the assistant as open now.

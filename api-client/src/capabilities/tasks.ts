@@ -47,8 +47,7 @@ export const listTasksCapability: CapabilityDefinition = {
     },
     createdByMe: {
       type: 'boolean',
-      description:
-        'Work you delegated. Check before assigning again; assignedToMe only lists work assigned to you.',
+      description: 'Filters to tasks you created, including work delegated to others.',
     },
     assignedToMe: {
       type: 'boolean',
