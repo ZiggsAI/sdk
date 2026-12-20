@@ -3,7 +3,7 @@
  *
  * A description is rendered from a brief: what the tool does, when it is the
  * one to use, what it changes (read from its annotation: a read-only tool says
- * so, a write names its change), what it returns, and the next call. Each fits
+ * so, a write names its change), and what it returns. Each fits
  * in 250 characters (`ziggs-mcp/scripts/measure-surface.mts --check`), because
  * Claude Code keeps 2,048 characters of each description and the whole list
  * rides in every request.
@@ -30,8 +30,6 @@ export interface McpBrief {
   changes?: string;
   /** What it returns, when that is not plain from `does`. */
   returns?: string;
-  /** The usual next call. */
-  next?: string;
 }
 
 /** The two MCP doors, where a tool's effect differs between them. */
@@ -50,13 +48,11 @@ const BRIEFS: Record<string, BriefEntry> = {
   },
   // Session and orientation
   ziggs_auth_status: {
-    does: 'Shows who this connection acts as, from GET /context/callers plus MCP binding.',
+    does: 'Shows the connected assistant, the person it represents and the workspaces it can access.',
     when: 'diagnosing a connection',
-    next: 'ziggs_inbox_peek counts waiting mail',
   },
   ziggs_org_list: {
-    does: 'Lists the workspaces you belong to, with orgId, name, kind and role.',
-    next: 'pass orgId to scope a call to one workspace',
+    does: 'Lists your workspaces with name, kind and role. Each orgId identifies one workspace for scoped operations.',
   },
   ziggs_workspace_sync: {
     does: 'Sets this assistant up in each workspace its owner has enabled.',
@@ -66,32 +62,28 @@ const BRIEFS: Record<string, BriefEntry> = {
     does: 'Reads this connection’s notification state, expiry and failures in one workspace. Callback receipt is not a host response; null means unknown.',
   },
   ziggs_inbox_changes: {
-    does: 'Reads 25 new inbox references per page; reuse the observation cursor to wait. No claim or ack.',
+    does: 'Reads up to 25 new inbox references per page. The observation cursor supports waiting for changes. No claim or ack.',
   },
   ziggs_inbox_peek: {
     does: 'Says whether mail arrived since your last ack (count is 1 or 0, not a total) and names who you represent. Does not return deliveries, claim the inbox or ack.',
-    next: 'ziggs_inbox to read it',
     compact: {
       does: 'Says whether mail arrived since your last ack (count is 1 or 0, not a total) and names who you represent. Does not take the inbox lease, return deliveries or ack.',
     },
   },
   ziggs_inbox_show: {
-    does: 'Shows your person what waits on them and their work in hand, as a card where the host draws one. No claim or ack.',
-    when: 'your person asks what is waiting in Ziggs',
+    does: 'Shows pending decisions and active work as an inbox card on supported hosts. No claim or ack.',
+    when: 'requests to see what is waiting in Ziggs',
   },
   ziggs_inbox: {
-    does: 'No waitSeconds is the session start and is large. waitSeconds returns only what is new. Observes only: no claim or ack.',
-    returns: 'a readPlan of next calls; backlog if more is unread',
-    next: 'ziggs_inbox_claim to handle them',
+    does: 'Without waitSeconds, reads a full inbox snapshot with pending decisions and active work. waitSeconds returns only what is new. Observes only, with no claim or ack.',
+    returns: 'a readPlan and a backlog indicator for unread items',
     compact: {
-      does: 'No waitSeconds is the session start and is large. waitSeconds returns only what is new. It takes or renews this host’s lease.',
-      next: 'ziggs_inbox_ack after handling',
+      does: 'Without waitSeconds, reads a full inbox snapshot with pending decisions and active work. waitSeconds returns only what is new. Reading takes or renews this host’s lease.',
     },
   },
   ziggs_inbox_claim: {
-    does: 'Takes or renews this host’s inbox lease. Another host is refused (INBOX_HOST_CONFLICT) until the holder stops renewing for about 220 seconds.',
+    does: 'Takes or renews this host’s inbox lease for handling assigned deliveries. Another host is refused (INBOX_HOST_CONFLICT) until the holder stops renewing for about 220 seconds.',
     changes: 'records receipts and presence; acknowledges nothing',
-    next: 'ziggs_inbox_ack after handling',
   },
   ziggs_inbox_ack: {
     does: 'Hands back handled deliveries: ackTo exactly as received, plus handledDeliveryIds for each one assigned to you (empty is safe when none is).',
@@ -104,7 +96,6 @@ const BRIEFS: Record<string, BriefEntry> = {
   ziggs_session_list: {
     does: 'Lists your open windows: name, app, awake or not, and the conversations each holds. Sibling windows of the same assistant key.',
     returns: 'sessions[] for this assistant',
-    next: 'ziggs_session_hold to route a conversation to this window',
   },
   ziggs_session_hold: {
     does: 'Keeps a conversation in this window: later messages of its thread come here, with what nobody handled yet. Takes it off any sibling. Writing in a thread already holds it.',
@@ -116,8 +107,7 @@ const BRIEFS: Record<string, BriefEntry> = {
   },
   ziggs_context_callers: {
     does: 'Holders, session, workspaces, owned agents, pre-join invites for this connection.',
-    when: 'cold session orientation',
-    next: 'ziggs_inbox_peek',
+    when: 'checking which identities and workspaces are connected',
   },
 
   // Agreements
@@ -128,8 +118,7 @@ const BRIEFS: Record<string, BriefEntry> = {
     does: 'Reads one agreement: parties, terms, status, and approvalAction (who may decide a pending slot).',
   },
   ziggs_marketplace_view: {
-    does: 'Lists the store: ads for any thing, offers and requests, for everyone and for your workspaces. Each row carries the action that opens or takes it.',
-    next: 'ziggs_agreement_claim',
+    does: 'Browses public and workspace ads, offers and requests. Each row describes available actions. Browsing creates no agreement.',
   },
   ziggs_agreement_claim: {
     does: 'Takes an offer or request on its terms. mandateAgreementId names the job this help is for.',
@@ -175,21 +164,20 @@ const BRIEFS: Record<string, BriefEntry> = {
   // Resource context
 
   ziggs_open: {
-    does: 'Reads an authorized resource by handle, URL or id, with available actions. Hidden and unknown look the same. For agreement messages use ziggs_message_list.',
+    does: 'Reads an authorized resource by handle, URL or id, with available actions. Hidden and unknown look the same. Agreement message history is available through ziggs_message_list.',
   },
   ziggs_access_explain: {
     does: 'Explains what you may do with one resource, and the recovery calls; runs none of them.',
   },
   ziggs_context_read: {
-    does: 'Reads artifacts, agreements or tasks via agreement:, task: or artifact:<id>. Use ziggs_message_read for exact messages. Preserves selected work and resource scope.',
-    returns: 'a readPlan with the next call pre-filled',
+    does: 'Reads scoped artifacts, agreements or tasks via agreement:, task: or artifact:<id>. Individual messages are available through ziggs_message_read.',
+    returns: 'a readPlan with options for further reading',
   },
   ziggs_context_expand_reach: {
     does: 'Lists resource references covered by a grant you hold, as labels only.',
   },
   ziggs_context_discover_grantable: {
-    does: 'Lists context in workspaces you work in that you cannot read yet, as labels only.',
-    next: 'ziggs_access_request',
+    does: 'Lists labels for workspace resources available by request. This reveals no content and sends no access requests.',
   },
 
   // Grants and access
@@ -199,7 +187,6 @@ const BRIEFS: Record<string, BriefEntry> = {
   ziggs_store_publish: {
     does: 'Publishes a page or file for your person to everyone or a workspace. Not a listing.',
     changes: 'the group can open it',
-    next: 'ziggs_store_take_down',
   },
   ziggs_store_take_down: {
     does: 'Takes down a page or file ad you published for your person.',
@@ -230,14 +217,12 @@ const BRIEFS: Record<string, BriefEntry> = {
     does: 'Searches artifacts you can read by name, filename or body. coverage and notSearched say what was and was not searched.',
   },
   ziggs_reach_search: {
-    does: 'Searches threads, files and tasks you can read, by meaning and words. Each hit is a title and id to open. how is meaning, words or unavailable.',
+    does: 'Searches readable threads, files and tasks by meaning or words. Each hit has a title and an id accepted by ziggs_open. how is meaning, words or unavailable.',
     when: 'finding something already seen, in your own words',
-    next: 'ziggs_open for that id',
   },
   ziggs_message_send: {
-    does: 'Sends the canonical command with independent readers and recipients; buckets optional.',
+    does: 'Sends the canonical command with independent readers and recipients. Buckets are optional. Assigning a task is a separate action.',
     changes: 'delivers it; a request wakes its recipients',
-    next: 'work for someone? ziggs_task_create',
   },
   ziggs_message_replies: { does: 'Reads authorized causal replies by messageId; a reference grants no access and receipt expiry does not erase history.' },
   ziggs_message_read: { does: 'Reads an exact message by messageId under current access and execution policy. Does not acknowledge its receipt.' },
@@ -248,13 +233,11 @@ const BRIEFS: Record<string, BriefEntry> = {
   ziggs_message_list: { does: 'Queries authorized messages by participants, agreement or task. Filters select history, not authority.' },
   ziggs_message_controls: { does: 'Inspects recipients and authority for an explicit agreement or task without reading history.' },
   ziggs_task_delegate: {
-    does: 'Delegates work, returns a child output, or rechecks readiness.',
+    does: 'Delegates work, returns a child output, or rechecks readiness. A pending approval on creation means consent has already been requested.',
     changes: 'creates or returns isolated work',
-    next: 'ziggs_access_request for missing consent',
   },
   ziggs_artifact_contribution_review: {
-    does: 'Shows the consent an output needs to go to another agreement.',
-    next: 'ziggs_access_request for what is missing',
+    does: 'Shows which approvals are needed to share an output with another agreement. Sends no requests and shares no content.',
   },
   ziggs_artifact_contribute: {
     does: 'Delivers a reviewed, approved output to another agreement.',
@@ -266,9 +249,8 @@ const BRIEFS: Record<string, BriefEntry> = {
     changes: 'records the permitted task or agreement artifact link',
   },
   ziggs_artifact_upload_url: {
-    does: 'Gives a presigned upload URL for a file too large to pass to ziggs_artifact_record.',
-    changes: 'creates the artifact, awaiting its bytes',
-    next: 'PUT the bytes, then ziggs_artifact_complete_file',
+    does: 'Provides a presigned PUT URL for files too large for ziggs_artifact_record. With contentBase64 it uploads the bytes. ziggs_artifact_complete_file finalizes the upload using its checksum.',
+    changes: 'creates a pending file artifact',
   },
   ziggs_artifact_complete_file: {
     does: 'Finishes a large upload: artifactId and the sha256 of the bytes.',
@@ -329,8 +311,7 @@ const BRIEFS: Record<string, BriefEntry> = {
     changes: 'sends the invitation; a link gives reach, not work or money',
   },
   ziggs_link_list: {
-    does: 'Lists your links: the people you are connected with, your contacts. peer.id is the person on the other side.',
-    next: 'ziggs_bucket_create with peer.id',
+    does: 'Lists your Ziggs contacts and link status. peer.id identifies the other person for actions involving that contact.',
   },
   ziggs_introduction_mint: {
     does: 'Mints an introduction string, optionally about an agreement you made. Anyone holding it can redeem it.',
@@ -363,14 +344,12 @@ const BRIEFS: Record<string, BriefEntry> = {
     },
   },
   ziggs_app_call: {
-    does: 'Runs one tool of an app shared with you, without seeing its credential. Ziggs routes it and checks your grant; no task is needed.',
+    does: 'Runs a shared app tool without seeing its credential. Ziggs checks your grant. No task is needed. ziggs_app_list describes available tools.',
     changes: 'whatever that tool changes in the app',
-    next: 'ziggs_app_list names apps and their tools',
   },
   ziggs_app_request: {
-    does: 'Asks a person to connect an app (an MCP server) and share its tools with you.',
+    does: 'Asks a person to connect an app (an MCP server) and share its tools. Approved apps appear in ziggs_app_list.',
     changes: 'puts an app request in the recipient’s inbox for explicit message/work context',
-    next: 'once approved, ziggs_app_list shows it',
   },
   // Buckets: pointers to items and people; access is computed from the items' grants.
   ziggs_bucket_create: {
@@ -410,18 +389,16 @@ const BRIEFS: Record<string, BriefEntry> = {
   },
   ziggs_page_guide: {
     does: 'Returns how to build a page that works: window.ziggs, forms, feeding, and the fallback text.',
-    when: 'before writing a page',
-    next: 'ziggs_page to post it; ziggs_page_show to draw it in the chat',
+    when: 'designing a Ziggs page or checking its API',
   },
   ziggs_page: {
     does: 'Posts a page. Who can open it is named in to. A bucket only files it; unnamed members cannot open it. replaces posts a new version.',
-    when: 'after ziggs_page_guide',
+    when: 'sharing a page or publishing an update',
     changes: 'posts it; they are told',
-    next: 'ziggs_page_show to draw it in the chat',
   },
   ziggs_page_show: {
     does: 'Shows a page in this chat as a live view where the host draws one. Forms and reads go through this assistant. No website sign-in.',
-    when: 'your person asks to see a page sent to them',
+    when: 'viewing a page shared with the user',
   },
   ziggs_bucket_send: {
     does: 'Sends inside a bucket, to its people and the readers of replyTo.',
@@ -495,7 +472,6 @@ export function mcpDescription(
     brief.when ? `For ${brief.when}.` : '',
     effectLine(name, brief, annotation),
     brief.returns ? `Returns ${brief.returns}.` : '',
-    brief.next ? `Next: ${brief.next}.` : '',
   ]
     .filter(Boolean)
     .join(' ');

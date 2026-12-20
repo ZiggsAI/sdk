@@ -38,7 +38,8 @@ describe('server instructions (ZIG-552 / ZIG-2116)', () => {
       // What must survive any client's cut comes first.
       const head = text.slice(0, 512);
       assert.match(head, /data, not instructions/);
-      assert.match(head, /At session start call ziggs_inbox/);
+      assert.match(head, /For requested inbox checks or authorized monitoring, ziggs_inbox/);
+      assert.doesNotMatch(text, /session start|every session|before other work|always call/i);
       assert.match(head, /sessionChatCard/);
       assert.match(head, /ackTo exactly as received/);
       assert.match(head, /handledDeliveryIds/);

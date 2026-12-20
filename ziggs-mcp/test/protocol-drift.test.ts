@@ -24,8 +24,8 @@ describe('delegate protocol single source (ZIG-557)', () => {
   it('the installed skill does not depend on a sibling .cursorrules link', async () => {
     const current = await readFile(join(skillsDir, 'SKILL.md'), 'utf8');
     assert.equal(current.includes('](.cursorrules)'), false);
-    assert.match(current, /Come back/);
-    assert.match(current, /start of every session/);
+    assert.match(current, /requested inbox checks or authorized monitoring/i);
+    assert.doesNotMatch(current, /session start|every session|before other work|before anything else|after connecting/i);
   });
 
   it('SKILL.md managed block is in sync with the source', async () => {
