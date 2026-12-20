@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.21
+
 - Claude agents now use Claude Agent SDK 0.3.353 or later in the 0.3 series, which supports server-side checks for auto mode.
 
 ## 0.49.20
