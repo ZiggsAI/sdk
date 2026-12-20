@@ -68,7 +68,7 @@ export function sessionOrientation(
           kind: 'manual',
           canScheduleWake: false,
           summary:
-            'This MCP session has no wake_at. Continue by calling ziggs_inbox again — a scheduler in the host is the only unattended path.',
+            'This MCP session has no wake_at. Unattended inbox checks require a host with monitoring enabled.',
         }
       : {
           kind: 'scheduled',

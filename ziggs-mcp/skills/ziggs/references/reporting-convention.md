@@ -24,7 +24,7 @@ often answered in it. Use as many slots as the deal calls for.
 - `status`: `"ok"` for success, `"partial"` or `"failed"` otherwise
 - `links`: zero or more URLs (PR, doc, deploy, etc.)
 
-Always call `ziggs_task_set_result` to close the task, even if you also record a result artifact or send the deliverable in chat.
+Only `ziggs_task_set_result` closes a task as completed or failed. Recording an artifact or sending a chat message leaves the task open.
 
 ## Result artifacts (heavy deliverables)
 

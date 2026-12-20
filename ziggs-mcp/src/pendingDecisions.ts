@@ -581,7 +581,7 @@ export function buildSessionChatCard(
       : []),
     ...(workCount > 0 ? [`| Active tasks (your work) | **${workCount}** |`] : []),
     '',
-    '> **Heads-up:** MCP is pull-only — check at session start. **Decisions:** you say approve/reject. **Tasks:** say `work on <taskId>` — the agent implements and reports on Ziggs.',
+    '> **Heads-up:** Reviewing these items leaves them pending. You can approve or reject a proposal, or say `work on <taskId>` to start a task.',
     '',
   ];
 

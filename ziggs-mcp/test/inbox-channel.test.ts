@@ -58,14 +58,14 @@ it('rings with ids only, never what the mail says', () => {
     delivery('m1', { assigneeId: 'agent', taskId: 't1', orgId: 'org-1' }),
     'agent',
   );
-  assert.equal(event.content, 'New Ziggs mail (message). It is assigned to you. Read it with ziggs_inbox and follow its rules.');
+  assert.equal(event.content, 'New Ziggs mail (message). It is assigned to you.');
   assert.deepEqual(event.meta, {
     kind: 'message', resource_id: 'm1', task_id: 't1', org_id: 'org-1', for_you: 'true',
   });
   // Claude Code drops meta keys that are not identifiers.
   for (const key of Object.keys(event.meta)) assert.match(key, /^[A-Za-z0-9_]+$/);
   const other = channelEvent(delivery('m2', { kind: 'task_update', assigneeId: 'someone-else', needsHuman: true }), 'agent');
-  assert.equal(other.content, 'New Ziggs mail (task update). It asks for your person. Read it with ziggs_inbox and follow its rules.');
+  assert.equal(other.content, 'New Ziggs mail (task update). It asks for your person.');
   assert.equal(other.meta.for_you, undefined);
 });
 
@@ -92,7 +92,7 @@ it('folds the backlog into one event, then rings each new delivery, and starts o
     stop = startInboxChannel(server, observe, { agentId: 'agent', log: () => {} });
     await until(() => calls.length >= 6);
     assert.deepEqual(seen.map((e) => e.meta.kind), ['backlog', 'message']);
-    assert.equal(seen[0].content, '3 items were already waiting in Ziggs when this session started. Read them with ziggs_inbox when you are free.');
+    assert.equal(seen[0].content, '3 items were already waiting in Ziggs when this session started.');
     assert.equal(seen[1].meta.for_you, 'true');
     // Catch-up never holds; the watch holds; the expired cursor scans again from nothing.
     assert.deepEqual(calls.map((c) => [c.cursor, c.waitSeconds]), [

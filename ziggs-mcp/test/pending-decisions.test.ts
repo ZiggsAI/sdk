@@ -119,9 +119,9 @@ describe('pendingDecisions (ZIG-625)', () => {
     assert.equal((out.decisions as any[]).length, 2);
     assert.match(String(out.sessionChatCard), /agr-1/);
     assert.match(String(out.sessionChatCard), /req-9/);
-    assert.match(String(out.sessionChatCard), /Heads-up/);
+    assert.match(String(out.sessionChatCard), /> \*\*Heads-up:\*\* Reviewing/);
     assert.match(String(out.sessionChatCard), /approvalAction/);
-    assert.doesNotMatch(String(out.sessionChatCard), /You say in chat/);
+    assert.doesNotMatch(String(out.sessionChatCard), /You say in chat|session start|before other work/i);
     // ZIG-1039: link consent title uses display name + org, not opaque id.
     assert.match(String(out.sessionChatCard), /lab-cleo's delegate \(Lab Globex\)/);
     assert.doesNotMatch(
