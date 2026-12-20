@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.20
+
 ## 0.49.19
 
 - While it waits for tasks, `ziggs standby` no longer shows its assistant as open now, so the assistant reads as one that can be started.
