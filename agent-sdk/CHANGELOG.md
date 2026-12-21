@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.25
+
 ## 0.49.24
 
 - A task refused for an input its readers cannot read now finds the input in the refusal's access request, so the request to the input's owner is sent.
