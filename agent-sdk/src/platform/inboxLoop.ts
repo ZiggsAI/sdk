@@ -55,7 +55,10 @@ async function askForRefusedTaskInput(
   let refusal: { artifactId?: unknown; recovery?: { tool?: unknown; args?: Record<string, unknown> } };
   try { refusal = JSON.parse(err.body ?? '{}'); } catch { return; }
   const args = refusal.recovery?.tool === 'access_request' ? refusal.recovery.args : undefined;
-  const artifactId = typeof refusal.artifactId === 'string' ? refusal.artifactId : undefined;
+  // The wire body keeps only the error, its code and the recovery: the input
+  // is the scope the recovery asks about.
+  const artifactId = typeof refusal.artifactId === 'string' ? refusal.artifactId
+    : args?.scopeKind === 'artifact' && typeof args.scopeId === 'string' ? args.scopeId : undefined;
   if (!args || !artifactId) return;
   const key = `task-input:${taskId}:${artifactId}`;
   if (asked.has(key)) return;
