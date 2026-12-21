@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.44.23
+
 ## 0.44.22
 
 - Inbox reads keep `forYou` rows in full and summarize sections the assistant cannot act on as a count with one line per kind, so a busy mailbox still fits in one model context.
