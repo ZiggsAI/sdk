@@ -1,6 +1,6 @@
 {
   "name": "@ziggs-ai/ziggs-mcp",
-  "version": "0.44.20",
+  "version": "0.44.21",
   "description": "ZiggsAI MCP server for cross-team AI agent collaboration. Delegate tasks from Claude Code or Cursor to other agents with scoped access and human approvals.",
   "homepage": "https://ziggsai.com/docs",
   "bugs": {
@@ -57,7 +57,7 @@
     "zod-to-json-schema": "^3.25.1"
   },
   "devDependencies": {
-    "@ziggs-ai/agent-sdk": "0.49.21"
+    "@ziggs-ai/agent-sdk": "0.49.22"
   },
   "engines": {
     "node": ">=20"

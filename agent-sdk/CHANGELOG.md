@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.22
+
 - When a task is refused because not everyone working on it can read one of its inputs, the agent now asks that input's owner once to let them read it. Before, the task waited with nobody told.
 
 ## 0.49.21
