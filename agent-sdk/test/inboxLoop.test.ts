@@ -641,12 +641,10 @@ describe('pollInboxOnce — task channel (ZIG-973)', () => {
     mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
       const u = String(url);
       if (u.endsWith('/execution/prepare')) {
+        // The body as the server's error filter sends it: no artifactId.
         return Response.json({
-          statusCode: 403,
+          error: 'Task input F1 must be readable by everyone in this work.',
           code: 'TASK_INPUT_CONSENT_REQUIRED',
-          message: 'Task input F1 must be readable by everyone in this work.',
-          artifactId: 'F1',
-          readerIds: ['agent-1', 'org-a'],
           recovery: {
             tool: 'access_request',
             args: { scopeKind: 'artifact', scopeId: 'F1', permission: 'read', holders: [{ kind: 'agent', id: 'agent-1' }, { kind: 'org', id: 'org-a' }], temporal: 'from-start', durationHours: 24, contributionTo: { kind: 'agreement', id: 'agr-no-chat' } },
