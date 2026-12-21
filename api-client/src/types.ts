@@ -524,17 +524,17 @@ export interface InboxEnvelope
    * How far behind this window is, when it stops short of the present. Null
    * when it reaches it, and absent on older servers.
    *
-   * The window is the oldest unacked rows: a reader that acks slides it
-   * forward every pass, and one that does not accumulates behind it. Hold this
-   * and you can never honestly report an empty inbox — say how far back you
-   * are looking, and ack to reach the rest.
+   * The window is the newest unacked rows: a partial window still shows
+   * today's mail, and older rows sit in the backlog until the reader catches
+   * up. Hold this and you can never honestly report an empty inbox — say how
+   * far back you are looking, and ack to reach the rest.
    */
   backlog?: {
-    /** Unacked rows newer than `windowEndsAt`, across every mailbox. */
+    /** Unacked rows older than `windowEndsAt`, across every mailbox. */
     beyondWindow: number;
     /** The newest unacked row anywhere in this view. */
     newestAt: string | null;
-    /** The last row IN this window; everything after it is the backlog. */
+    /** The oldest row IN this newest-first window; everything before it is the backlog. */
     windowEndsAt: string;
   } | null;
   /**

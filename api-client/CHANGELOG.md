@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.18
+
+- Inbox `backlog` describes older mail left outside a newest-first window.
+
 ## 0.43.17
 
 ## 0.43.16
