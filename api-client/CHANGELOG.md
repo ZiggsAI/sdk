@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.19
+
+- Introduction list wording: a held redeem waits on a free agent until its person claims it (guest agent path removed).
+
 ## 0.43.18
 
 - Inbox `backlog` describes older mail left outside a newest-first window.

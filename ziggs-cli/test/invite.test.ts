@@ -186,9 +186,10 @@ for (const [name, introduction, outcome, line] of joinOutcomes) {
       preload,
       `globalThis.fetch = async (url) => {
       const path = new URL(url).pathname;
-      if (path === '/introductions/zint_abc/board') return Response.json({
+      if (path === '/oauth/device_authorization') return Response.json({
         device_code: 'd', user_code: 'BCDF-GHJK', verification_uri: 'https://app.test',
-        verification_uri_complete: 'https://app.test?c', expires_in: 60, interval: 1, client_id: 'c' });
+        verification_uri_complete: 'https://app.test?c', expires_in: 60, interval: 1, client_id: 'c',
+        free_agent: { access_token: 'free-key', refresh_token: 'free-refresh', agent_id: 'agent_free' } });
       if (path === '/oauth/token') return Response.json(${JSON.stringify({ access_token: "secret-key", introduction })});
       throw new Error('unexpected call ' + path);
     };`,
@@ -263,9 +264,10 @@ async function joinPreload(dir: string, tokenHandler: string): Promise<string> {
     preload,
     `globalThis.fetch = async (url) => {
       const path = new URL(url).pathname;
-      if (path === '/introductions/zint_abc/board') return Response.json({
+      if (path === '/oauth/device_authorization') return Response.json({
         device_code: 'device-secret', user_code: 'BCDF-GHJK', verification_uri: 'https://app.test',
-        verification_uri_complete: 'https://app.test?c', expires_in: 60, interval: 1, client_id: 'c' });
+        verification_uri_complete: 'https://app.test?c', expires_in: 60, interval: 1, client_id: 'c',
+        free_agent: { access_token: 'free-key' } });
       ${tokenHandler}
       throw new Error('unexpected call ' + path);
     };`,
@@ -305,9 +307,10 @@ test("--json join prints the page and code before the code runs out", async (t) 
     preload,
     `globalThis.fetch = async (url) => {
       const path = new URL(url).pathname;
-      if (path === '/introductions/zint_abc/board') return Response.json({
+      if (path === '/oauth/device_authorization') return Response.json({
         device_code: 'device-secret', user_code: 'BCDF-GHJK', verification_uri: 'https://app.test',
-        verification_uri_complete: 'https://app.test?c', expires_in: 1, interval: 1, client_id: 'c' });
+        verification_uri_complete: 'https://app.test?c', expires_in: 1, interval: 1, client_id: 'c',
+        free_agent: { access_token: 'free-key' } });
       if (path === '/oauth/token') return Response.json({ error: 'authorization_pending' }, { status: 400 });
       throw new Error('unexpected call ' + path);
     };`,
