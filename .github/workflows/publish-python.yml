@@ -1,0 +1,79 @@
+# The `ziggs` Python client, generated from the API file the backend serves.
+#
+# Built from the backend's prod branch, so the client never describes an API
+# older (or newer) than the one running. The release that deploys the backend
+# runs this after the deploy; it can also be run by hand. A run publishes only
+# when the API file differs from the one the latest PyPI release carries.
+#
+# PyPI trusted publishing: no token. The PyPI project trusts this workflow
+# file in this repository, with the `pypi` environment.
+
+name: Publish Python client
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-python
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: The API file the backend serves
+        uses: actions/checkout@v5
+        with:
+          repository: ZiggsAI/backend
+          ref: prod
+          token: ${{ secrets.BACKEND_CHECKOUT_TOKEN }}
+          path: server
+          sparse-checkout: docs/openapi.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: astral-sh/setup-uv@v6
+      - name: Plan
+        id: plan
+        run: node python/client.mjs plan --api server/docs/openapi.json >> "$GITHUB_OUTPUT"
+      - name: Build
+        if: steps.plan.outputs.publish == 'true'
+        run: node python/client.mjs build --api server/docs/openapi.json --version "${{ steps.plan.outputs.version }}" --out build
+      - name: Install and import on the oldest and newest Python
+        if: steps.plan.outputs.publish == 'true'
+        run: |
+          for py in 3.9 3.13; do
+            uv venv -q -p "$py" "venv-$py"
+            uv pip install -q --python "venv-$py/bin/python" build/dist/*.whl
+            "venv-$py/bin/python" -I -c "import ziggs.api.inbox.inbox_get, ziggs.api.inbox.inbox_ack"
+          done
+      - name: Keep the built files
+        if: steps.plan.outputs.publish == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: build/dist/ziggs-*
+      - name: Summary
+        run: echo "ziggs ${{ steps.plan.outputs.version }}, publish=${{ steps.plan.outputs.publish }}" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
