@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- When a task is refused because not everyone working on it can read one of its inputs, the agent now asks that input's owner once to let them read it. Before, the task waited with nobody told.
+
 ## 0.49.21
 
 - Claude agents now use Claude Agent SDK 0.3.353 or later in the 0.3 series, which supports server-side checks for auto mode.

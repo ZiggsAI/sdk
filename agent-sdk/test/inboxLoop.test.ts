@@ -635,6 +635,75 @@ describe('pollInboxOnce — task channel (ZIG-973)', () => {
     assert.equal(res.deliveries, 0);
   });
 
+  it('asks once for a task input its readers cannot read, and keeps holding the task', async () => {
+    const asks: Array<{ body: Record<string, unknown>; key: string | null }> = [];
+    let acks = 0;
+    mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      if (u.endsWith('/execution/prepare')) {
+        return Response.json({
+          statusCode: 403,
+          code: 'TASK_INPUT_CONSENT_REQUIRED',
+          message: 'Task input F1 must be readable by everyone in this work.',
+          artifactId: 'F1',
+          readerIds: ['agent-1', 'org-a'],
+          recovery: {
+            tool: 'access_request',
+            args: { scopeKind: 'artifact', scopeId: 'F1', permission: 'read', holders: [{ kind: 'agent', id: 'agent-1' }, { kind: 'org', id: 'org-a' }], temporal: 'from-start', durationHours: 24, contributionTo: { kind: 'agreement', id: 'agr-no-chat' } },
+            required: ['reason'],
+          },
+        }, { status: 403 });
+      }
+      if (u.endsWith('/context/access/requests')) {
+        asks.push({ body: JSON.parse(String(init?.body)), key: new Headers(init?.headers).get('Idempotency-Key') });
+        return Response.json({ status: 'pending_approval', agreementId: 'A-ASK', accessGranted: false });
+      }
+      if (u.includes('/inbox/ack')) { acks++; return Response.json({}); }
+      return inboxWithTasks([TASK])(url, init);
+    });
+    const seenTasks: string[] = [];
+    const deps = {
+      creds: { operatorKey: 'k', agentId: 'agent-1' },
+      ownAgentId: 'agent-1',
+      seen: new SeenMessages(),
+      onMessage: async () => {},
+      onResourceEvent: async () => {},
+      onTask: async (t: { taskId: string }) => { seenTasks.push(t.taskId); },
+    };
+
+    const first = await pollInboxOnce(deps);
+    const second = await pollInboxOnce(deps);
+
+    assert.deepEqual(seenTasks, [], 'the refused task never reaches the agent');
+    assert.equal(first.tasksDelivered, 0);
+    assert.equal(second.tasksDelivered, 0);
+    assert.equal(asks.length, 1, 'one request for two refused passes');
+    assert.equal(asks[0].key, 'task-input:t-1:F1');
+    assert.equal(asks[0].body.scopeId, 'F1');
+    assert.deepEqual(asks[0].body.holders, [{ kind: 'agent', id: 'agent-1' }, { kind: 'org', id: 'org-a' }]);
+    assert.deepEqual(asks[0].body.contributionTo, { kind: 'agreement', id: 'agr-no-chat' });
+    assert.match(String(asks[0].body.reason), /Task t-1 needs F1/);
+  });
+
+  it('sends no request when a task is refused for another reason', async () => {
+    let asked = 0;
+    mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      if (u.endsWith('/execution/prepare')) return Response.json({ statusCode: 403, message: 'Task is no longer readable' }, { status: 403 });
+      if (u.endsWith('/context/access/requests')) { asked++; return Response.json({}); }
+      return inboxWithTasks([TASK])(url, init);
+    });
+    await pollInboxOnce({
+      creds: { operatorKey: 'k', agentId: 'agent-1' },
+      ownAgentId: 'agent-1',
+      seen: new SeenMessages(),
+      onMessage: async () => {},
+      onResourceEvent: async () => {},
+      onTask: async () => {},
+    });
+    assert.equal(asked, 0);
+  });
+
   it('does not start a second wake for a task a wake on this host already works under', async () => {
     // An agent that opens a task for itself in a message wake works under it
     // there. The task arrives here too: woken again, it would do the job twice.

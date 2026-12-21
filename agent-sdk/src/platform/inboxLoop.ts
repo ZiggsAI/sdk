@@ -1,6 +1,8 @@
 import { prepareWorkExecution } from '@ziggs-ai/api-client';
 import { deliveryHandlingId, withWorkExecution } from '@ziggs-ai/api-client';
 import {
+  ApiError,
+  ContextGrantsClient,
   MessageRecordsClient,
   InboxClient,
   planInboxAck,
@@ -30,6 +32,49 @@ import { isRateLimited } from '@ziggs-ai/api-client';
  * scopes into chat ids itself — that cost an extra grant/agreement lookup per
  * scope, per pass, purely to rediscover what the server already knew.
  */
+
+/**
+ * A task whose input not everyone in the work can read is refused before any
+ * turn starts, so the agent never sees the refusal or the access request it
+ * carries. Left alone, the task is held and retried forever while nobody who
+ * could fix it hears about it. The host sends that request once per task and
+ * input (the idempotency key makes a restart reuse it), keeps holding the
+ * ack, and the next retry after the owner's yes runs the task.
+ */
+/** Per loop: what this host already asked for, so a held task asks once. */
+const askedForInputs = new WeakMap<SeenMessages, Set<string>>();
+
+async function askForRefusedTaskInput(
+  err: unknown,
+  taskId: string,
+  deps: Pick<InboxLoopDeps, 'creds' | 'ownAgentId' | 'baseUrl'>,
+  asked: Set<string>,
+  label: string,
+): Promise<void> {
+  if (!(err instanceof ApiError) || err.code !== 'TASK_INPUT_CONSENT_REQUIRED') return;
+  let refusal: { artifactId?: unknown; recovery?: { tool?: unknown; args?: Record<string, unknown> } };
+  try { refusal = JSON.parse(err.body ?? '{}'); } catch { return; }
+  const args = refusal.recovery?.tool === 'access_request' ? refusal.recovery.args : undefined;
+  const artifactId = typeof refusal.artifactId === 'string' ? refusal.artifactId : undefined;
+  if (!args || !artifactId) return;
+  const key = `task-input:${taskId}:${artifactId}`;
+  if (asked.has(key)) return;
+  asked.add(key);
+  try {
+    const result = await new ContextGrantsClient(deps.creds.operatorKey, deps.ownAgentId, deps.baseUrl).requestAccess(
+      {
+        ...(args as unknown as Parameters<ContextGrantsClient['requestAccess']>[0]),
+        reason: `Task ${taskId} needs ${artifactId} as its input, and not everyone working on it can read it yet. Allowing this lets the task start.`,
+      },
+      { idempotencyKey: key },
+    );
+    warn(label, `task ${taskId}: asked the owner of input ${artifactId} to let its readers read it (${result.status})`);
+  } catch (askErr) {
+    // Asked again on a later pass, not every pass of this one.
+    asked.delete(key);
+    warn(label, `task ${taskId}: could not ask for input ${artifactId}: ${(askErr as Error)?.message ?? askErr}`);
+  }
+}
 
 export interface InboxLoopDeps {
   creds: Creds;
@@ -682,7 +727,15 @@ export async function pollInboxOnce(
       const handled = await attempt(
         `task ${task.taskId}`,
         async () => {
-          const executionContext = await prepareWorkExecution({ kind: 'task', id: task.taskId }, deps.creds.operatorKey, deps.ownAgentId, deps.baseUrl);
+          let executionContext;
+          try {
+            executionContext = await prepareWorkExecution({ kind: 'task', id: task.taskId }, deps.creds.operatorKey, deps.ownAgentId, deps.baseUrl);
+          } catch (err) {
+            let asked = askedForInputs.get(deps.seen);
+            if (!asked) askedForInputs.set(deps.seen, asked = new Set());
+            await askForRefusedTaskInput(err, task.taskId, deps, asked, label);
+            throw err;
+          }
           const bucket = bucketOfRows(receipts);
           return withWorkExecution(executionContext, () => deps.onTask!({ ...task, executionContext },
             receipts.map(receipt => ({
