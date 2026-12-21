@@ -8,6 +8,7 @@ import {
   compactInboxResult,
   compactTextResult,
   groupDeliveries,
+  summarizeSection,
   windowNote,
 } from '../src/inboxCompact.js';
 import { renderConnectText, sessionRules } from '../src/protocol/connectText.js';
@@ -99,18 +100,24 @@ describe('the compact inbox says the same thing in less (ZIG-2117)', () => {
     assert.ok(after < before * 0.6, `${after} is not well under ${before}`);
   });
 
-  it('keeps every delivery, with its acknowledgement token byte for byte', () => {
+  it('keeps forYou deliveries with acknowledgement tokens; non-actionable sections are counts', () => {
     const full = result();
     const compact = compactInboxResult(full, READER);
-    const rows = flatten(compact.deliveries);
+    const mine = flatten({ forYou: (compact.deliveries as Row).forYou });
+    const fullMine = rowsOf(full).filter((d) => d.assigneeId === SELF);
     assert.deepEqual(
-      rows.map((d) => d.eventId).sort(),
-      rowsOf(full).map((d) => d.eventId).sort(),
+      mine.map((d) => d.eventId).sort(),
+      fullMine.map((d) => d.eventId).sort(),
     );
-    const compacted = byEvent(rows);
-    for (const original of rowsOf(full))
+    const compacted = byEvent(mine);
+    for (const original of fullMine)
       assert.equal(compacted.get(original.eventId)!.ackTo, original.ackTo, String(original.eventId));
     assert.equal(compact.ackTo, full.ackTo);
+    const person = (compact.deliveries as Row).forYourPerson as Row;
+    assert.equal(person.count, 4);
+    assert.ok(Array.isArray(person.byKind) && person.byKind.length > 0);
+    const others = (compact.deliveries as Row).forOtherAssistants as Row;
+    assert.equal(others.count, 8);
     const ackStep = (r: Record<string, unknown>) =>
       (r.readPlan as Row[]).find((s) => s.tool === 'ziggs_inbox_ack')?.args;
     assert.deepEqual(ackStep(compact), ackStep(full));
@@ -121,14 +128,15 @@ describe('the compact inbox says the same thing in less (ZIG-2117)', () => {
     );
   });
 
-  it('drops only what can be read back from what stays', () => {
+  it('drops only what can be read back from what stays on forYou rows', () => {
     const full = result();
     const compact = compactInboxResult(full, READER);
     const kindOf = new Map(
       (full.sources as Row[]).map((s) => [s.partyId, s.partyKind]),
     );
-    const compacted = byEvent(flatten(compact.deliveries));
-    rowsOf(full).forEach((original) => {
+    const mine = rowsOf(full).filter((d) => d.assigneeId === SELF);
+    const compacted = byEvent(flatten({ forYou: (compact.deliveries as Row).forYou }));
+    mine.forEach((original) => {
       const row = compacted.get(original.eventId)!;
       const partyId = row.partyId ?? compact.deliveriesPartyId;
       const restored: Row = { partyKind: kindOf.get(partyId), partyId, ...row };
@@ -146,7 +154,7 @@ describe('the compact inbox says the same thing in less (ZIG-2117)', () => {
     });
     // ZIG-2170 — no list repeats the rows: each carries the flag, and the
     // result says once where to look.
-    assert.ok(flatten(compact.deliveries).some((d) => d.outOfReach === true));
+    assert.ok(flatten({ forYou: (compact.deliveries as Row).forYou }).some((d) => d.outOfReach === true));
     assert.equal('outOfReach' in compact, false);
     assert.equal(compact.outOfReachNote, full.outOfReachNote);
     // The long-poll half's "card is not here" hint goes when the card is here.
@@ -176,13 +184,43 @@ describe('the compact inbox says the same thing in less (ZIG-2117)', () => {
     );
     // Nothing for the assistant is said, not left out.
     assert.match(windowNote([{ needsHuman: true }], [SELF], 0), /: forYou 0 \(yours to handle\), forYourPerson 1 /);
-    // Each count is its section's size.
-    const grouped = compactInboxResult(result(), READER).deliveries as Record<string, Row[]>;
+    // forYou stays grouped; the rest are count summaries.
+    const grouped = compactInboxResult(result(), READER).deliveries as Record<string, Row | Row[]>;
     const size = (rows: Row[] = []) => rows.reduce((n, g) => n + Number(g.count), 0);
     assert.deepEqual(
-      [size(grouped.forYou), size(grouped.forYourPerson), size(grouped.forOtherAssistants)],
+      [
+        size(grouped.forYou as Row[]),
+        (grouped.forYourPerson as Row).count,
+        (grouped.forOtherAssistants as Row).count,
+      ],
       [11, 4, 8],
     );
+  });
+
+  it('summarizes a non-actionable section by kind', () => {
+    const summary = summarizeSection([
+      {
+        from: 'other',
+        count: 3,
+        threads: [
+          {
+            agreementId: 'a',
+            rows: [
+              { kind: 'artifact', eventId: '1' },
+              { kind: 'agreement', eventId: '2' },
+              { kind: 'artifact', eventId: '3' },
+            ],
+          },
+        ],
+      },
+    ]);
+    assert.deepEqual(summary, {
+      count: 3,
+      byKind: [
+        { kind: 'agreement', count: 1 },
+        { kind: 'artifact', count: 2 },
+      ],
+    });
   });
 });
 
@@ -352,12 +390,15 @@ describe('the connection door’s inbox read is compact too (ZIG-2117)', () => {
         const out = JSON.parse(raw) as Record<string, unknown>;
         assert.equal(raw.includes('\n'), false, `${name} is not one line`);
         assert.equal(out.deliveriesPartyId, envelope.deliveries[0].partyId, name);
-        const rows = flatten(out.deliveries);
-        assert.deepEqual(rows.map((d) => d.eventId).sort(), envelope.deliveries.map((d) => d.eventId).sort(), name);
-        const acks = byEvent(rows);
-        for (const d of envelope.deliveries) assert.equal(acks.get(d.eventId)!.ackTo, d.ackTo, name);
-        assert.ok(rows.every((d) => !('partyKind' in d)), name);
+        const mine = flatten({ forYou: (out.deliveries as Row).forYou });
+        const fullMine = envelope.deliveries.filter((d) => d.assigneeId === SELF);
+        assert.deepEqual(mine.map((d) => d.eventId).sort(), fullMine.map((d) => d.eventId).sort(), name);
+        const acks = byEvent(mine);
+        for (const d of fullMine) assert.equal(acks.get(d.eventId)!.ackTo, d.ackTo, name);
+        assert.ok(mine.every((d) => !('partyKind' in d)), name);
         assert.deepEqual(Object.keys(out.deliveries as Row), ['forYou', 'forYourPerson', 'forOtherAssistants'], name);
+        assert.equal(((out.deliveries as Row).forYourPerson as Row).count, 4, name);
+        assert.ok(Array.isArray(((out.deliveries as Row).forYourPerson as Row).byKind), name);
         assert.match(String(out.notice), /This window has 23 deliveries, grouped by who they are for, then by bucket, or by sender outside a bucket: forYou 11 /, name);
         assert.match(String(out.instruction), /^deliveries\.forYou is your work; deliveries\.forYourPerson is for your person to see\./, name);
         // The session-start read carries the rules a host that hides the
@@ -405,7 +446,13 @@ describe('the person behind a mailbox', () => {
   for (const partyKind of ['user', 'human']) {
     it(`finds the person from a mailbox named \`${partyKind}\``, () => {
       const out = compactInboxResult(withSource(partyKind), READER);
-      assert.match(JSON.stringify(out.deliveries), /"yourPerson":true/);
+      // Non-actionable sections are counts; the person still routes needsHuman
+      // into forYourPerson rather than context.
+      assert.deepEqual((out.deliveries as Row).forYourPerson, {
+        count: 1,
+        byKind: [{ kind: 'agreement', count: 1 }],
+      });
+      assert.equal('context' in (out.deliveries as Row), false);
     });
   }
 });

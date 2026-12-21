@@ -31,8 +31,9 @@
  * them and the chat, task or agreement they are about. A flat list mixed the
  * assistant's own work with mail it only passes along to its person and mail
  * for the person's other assistants, and the split lived in one sentence of
- * counts. Every row is still there, oldest first inside its bucket or thread;
- * see {@link groupDeliveries}.
+ * counts. `forYou` keeps every row; sections the assistant cannot act on
+ * (`forYourPerson`, `forOtherAssistants`, `context`) collapse to a count and
+ * one line per kind so a full mailbox still fits in one read.
  */
 
 type Json = Record<string, unknown>;
@@ -291,12 +292,54 @@ function readerOf(result: Json, reader?: InboxReader): InboxReader | null {
   return { agentIds, personId };
 }
 
+/** Sections the assistant cannot act on — counts only, not full rows. */
+const NON_ACTIONABLE: readonly InboxSection[] = [
+  'forYourPerson',
+  'forOtherAssistants',
+  'context',
+];
+
+/**
+ * Count rows under a grouped section and break them down by `kind`.
+ * Used so "for your person" mail does not blow past the model context.
+ */
+export function summarizeSection(groups: readonly Json[]): {
+  count: number;
+  byKind: { kind: string; count: number }[];
+} {
+  const kindCounts = new Map<string, number>();
+  let count = 0;
+  const take = (row: Json) => {
+    count += 1;
+    const kind = String(row.kind ?? 'unknown');
+    kindCounts.set(kind, (kindCounts.get(kind) ?? 0) + 1);
+  };
+  for (const group of groups) {
+    if (Array.isArray(group.rows)) {
+      for (const row of group.rows) if (isRecord(row)) take(row);
+      continue;
+    }
+    if (!Array.isArray(group.threads)) continue;
+    for (const thread of group.threads) {
+      if (!isRecord(thread) || !Array.isArray(thread.rows)) continue;
+      for (const row of thread.rows) if (isRecord(row)) take(row);
+    }
+  }
+  return {
+    count,
+    byKind: [...kindCounts.entries()]
+      .map(([kind, n]) => ({ kind, count: n }))
+      .sort((a, b) => a.kind.localeCompare(b.kind)),
+  };
+}
+
 /**
  * The compact inbox result. Takes the result exactly as it would otherwise be
  * returned and gives back the same information in fewer characters.
  *
  * With a reader, `deliveries` is written grouped ({@link groupDeliveries});
  * without one there is no telling whose a row is, so it stays one list.
+ * Non-actionable sections then collapse to `{ count, byKind }`.
  */
 export function compactInboxResult(result: Json, reader?: InboxReader): Json {
   const kindOfParty = new Map<string, unknown>();
@@ -311,13 +354,26 @@ export function compactInboxResult(result: Json, reader?: InboxReader): Json {
     const usual = usualPartyOf(result.deliveries);
     if (usual !== undefined) out.deliveriesPartyId = usual;
     const whose = readerOf(result, reader);
-    out.deliveries = whose
-      ? groupDeliveries(result.deliveries.filter(isRecord), whose, (d) =>
-          compactDelivery(d, kindOfParty, usual),
-        )
-      : result.deliveries.map((d) =>
-          isRecord(d) ? compactDelivery(d, kindOfParty, usual) : d,
-        );
+    if (whose) {
+      const grouped = groupDeliveries(
+        result.deliveries.filter(isRecord),
+        whose,
+        (d) => compactDelivery(d, kindOfParty, usual),
+      );
+      const summarized: Json = {};
+      for (const section of INBOX_SECTIONS) {
+        const groups = grouped[section];
+        if (!groups) continue;
+        summarized[section] = NON_ACTIONABLE.includes(section)
+          ? summarizeSection(groups)
+          : groups;
+      }
+      out.deliveries = summarized;
+    } else {
+      out.deliveries = result.deliveries.map((d) =>
+        isRecord(d) ? compactDelivery(d, kindOfParty, usual) : d,
+      );
+    }
   }
   if (isRecord(result.session))
     out.session = compactSession(result.session, result.connectionNotices);
