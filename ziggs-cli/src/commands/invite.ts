@@ -63,6 +63,12 @@ interface DeviceStart {
   expires_in: number;
   interval: number;
   client_id: string;
+  /** Present when the first call lets the agent in at once as a free agent. */
+  free_agent?: {
+    access_token: string;
+    refresh_token?: string;
+    agent_id?: string;
+  };
 }
 
 interface TokenOk {
@@ -114,14 +120,11 @@ async function boardIntroduction(
   token: string,
   clientName: string,
 ): Promise<DeviceStart> {
-  const res = await fetch(
-    `${apiBase}/introductions/${encodeURIComponent(token)}/board`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ client_name: clientName }),
-    },
-  );
+  const res = await fetch(`${apiBase}/oauth/device_authorization`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_name: clientName, introduction: token }),
+  });
   const text = await res.text().catch(() => '');
   if (!res.ok) {
     let message = text || `board failed: ${res.status}`;
@@ -332,6 +335,20 @@ export function registerInviteCommands(program: Command): void {
         }
 
         const started = await boardIntroduction(apiBase, token, String(opts.name));
+        // Free-agent answer: store the key now so this machine can work while
+        // waiting for Allow. The poll replaces it with the claimed key.
+        if (started.free_agent?.access_token) {
+          writeStoredKey(apiBase, {
+            operatorKey: started.free_agent.access_token,
+            ...(started.free_agent.refresh_token
+              ? { refreshToken: started.free_agent.refresh_token }
+              : {}),
+            clientId: started.client_id,
+            ...(started.free_agent.agent_id
+              ? { agentId: started.free_agent.agent_id }
+              : {}),
+          });
+        }
         const waiting = waitingJoinNotice(started);
         if (json) {
           print(waiting, true);
