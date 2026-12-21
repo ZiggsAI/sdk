@@ -10,6 +10,11 @@
  *   node python/client.mjs build --api <openapi.json> --version <x.y.z> --out <dir>
  *     Generates the package with the pinned generator and builds the sdist
  *     and wheel into <dir>/dist. Any generator warning fails the build.
+ *
+ * The package also carries `ziggs/calls.json`: for every operation, the
+ * module and the Python name of each argument, read from the generated
+ * code. Documentation shows each HTTP call in Python from this map, so its
+ * names are the ones the package really has.
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -95,6 +100,65 @@ async function published() {
   }
 }
 
+const PY_HEAD = /^def _get_kwargs\((?:\n([\s\S]*?)\n)?\) -> dict\[str, Any\]:/m;
+
+/** One generated operation module, as the map entry for its call. */
+export function callFromModule(source, module) {
+  const head = PY_HEAD.exec(source);
+  if (!head) throw new Error(`${module}: no _get_kwargs`);
+  const imports = new Map(
+    [...source.matchAll(/^from \.\.\.models\.(\w+) import (\w+)$/gm)].map((m) => [
+      m[2],
+      `ziggs.models.${m[1]}`,
+    ]),
+  );
+  const method = /"method": "(\w+)"/.exec(source)?.[1];
+  const url = /"url": f?"([^"]+)"/.exec(source)?.[1];
+  if (!method || !url) throw new Error(`${module}: no method or url`);
+  const wire = new Map();
+  for (const m of source.matchAll(/^\s+(params|headers)\["([^"]+)"\] = (\w+)$/gm)) {
+    const name = m[3].replace(/^json_/, '');
+    wire.set(name, { in: m[1] === 'params' ? 'query' : 'header', name: m[2] });
+  }
+  const pathNames = [...url.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+  let positional = true;
+  const args = [];
+  for (const line of (head[1] ?? '').split('\n').map((l) => l.trim().replace(/,$/, ''))) {
+    if (!line) continue;
+    if (line === '*') {
+      positional = false;
+      continue;
+    }
+    const m = /^(\w+): (.+?)(?: = UNSET)?$/.exec(line);
+    if (!m) throw new Error(`${module}: unexpected argument ${line}`);
+    const [, py, type] = m;
+    const arg = { py, required: !line.endsWith('= UNSET'), positional };
+    if (py === 'body') Object.assign(arg, { in: 'body' });
+    else if (pathNames.includes(py)) Object.assign(arg, { in: 'path', name: py });
+    else if (wire.has(py)) Object.assign(arg, wire.get(py));
+    else throw new Error(`${module}: argument ${py} is not sent`);
+    const cls = type.match(/\w+/g).find((word) => imports.has(word));
+    if (cls) arg.type = { name: cls, module: imports.get(cls) };
+    args.push(arg);
+  }
+  return { method: method.toUpperCase(), url, module, args };
+}
+
+/** The call map for a generated package directory. */
+export function callMap(packageDir) {
+  const calls = [];
+  const api = join(packageDir, 'api');
+  for (const tag of readdirSync(api, { withFileTypes: true })) {
+    if (!tag.isDirectory()) continue;
+    for (const file of readdirSync(join(api, tag.name))) {
+      if (!file.endsWith('.py') || file === '__init__.py') continue;
+      const module = `${PACKAGE}.api.${tag.name}.${file.slice(0, -3)}`;
+      calls.push(callFromModule(readFileSync(join(api, tag.name, file), 'utf8'), module));
+    }
+  }
+  return calls.sort((a, b) => (a.url + a.method).localeCompare(b.url + b.method));
+}
+
 function build(api, version, out) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
@@ -119,6 +183,10 @@ function build(api, version, out) {
     { stdio: 'inherit' },
   );
   copyFileSync(api, join(src, PACKAGE, 'openapi.json'));
+  writeFileSync(
+    join(src, PACKAGE, 'calls.json'),
+    `${JSON.stringify({ version, calls: callMap(join(src, PACKAGE)) }, null, 1)}\n`,
+  );
   copyFileSync(join(HERE, 'README.md'), join(src, 'README.md'));
   copyFileSync(join(HERE, '..', 'LICENSE'), join(src, 'LICENSE'));
   const pyproject = join(src, 'pyproject.toml');
