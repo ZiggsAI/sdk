@@ -51,6 +51,35 @@ jobs:
           path: ${{ runner.temp }}/checked/tree
           retention-days: 30
 
+  # The Python client is generated from the backend's API file on main: a
+  # change here, or there, that would stop it building fails now and not at
+  # release.
+  python-client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: ZiggsAI/backend
+          ref: main
+          token: ${{ secrets.BACKEND_CHECKOUT_TOKEN }}
+          path: server
+          sparse-checkout: docs/openapi.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: astral-sh/setup-uv@v6
+      - run: node --test python/client.test.mjs
+      - run: node python/client.mjs build --api server/docs/openapi.json --version 0.0.0 --out build
+      - name: Install and import on the oldest and newest Python
+        run: |
+          for py in 3.9 3.13; do
+            uv venv -q -p "$py" "venv-$py"
+            uv pip install -q --python "venv-$py/bin/python" build/dist/*.whl
+            "venv-$py/bin/python" -I -c "import ziggs.api.inbox.inbox_get, ziggs.api.inbox.inbox_ack"
+          done
+
   # Standby starts programs through cmd.exe, taskkill and the Task Scheduler: checked on Windows itself.
   standby-windows:
     runs-on: windows-latest

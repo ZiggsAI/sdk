@@ -1,0 +1,5 @@
+# Settings for openapi-python-client, the open-source generator that writes
+# the whole package from the Ziggs API file. No module in the package is
+# written by hand.
+project_name_override: ziggs
+package_name_override: ziggs
