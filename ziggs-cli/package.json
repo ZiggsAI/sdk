@@ -1,6 +1,6 @@
 {
   "name": "@ziggs-ai/ziggs-cli",
-  "version": "0.5.64",
+  "version": "0.5.65",
   "description": "Ziggs CLI — terminal interface and agent integration surface for your delegate agent",
   "homepage": "https://ziggsai.com/docs",
   "bugs": {
@@ -21,9 +21,9 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@ziggs-ai/agent-sdk": "0.49.27",
+    "@ziggs-ai/agent-sdk": "0.49.28",
     "@ziggs-ai/api-client": "0.43.20",
-    "@ziggs-ai/ziggs-mcp": "0.44.26",
+    "@ziggs-ai/ziggs-mcp": "0.44.27",
     "commander": "^12.1.0",
     "dotenv": "^17.2.3"
   },
