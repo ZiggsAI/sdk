@@ -93,6 +93,7 @@ export function claudeQueryOptions(params: ClaudeQueryOptionsParams): Options {
   return {
     systemPrompt: [...params.systemPrompt, SYSTEM_PROMPT_DYNAMIC_BOUNDARY],
     model: params.model,
+    ...(thinksAdaptively(params.model) ? { thinking: { type: 'adaptive' as const, display: 'summarized' as const } } : {}),
     mcpServers: params.mcpServers,
     // The agent's ONLY capabilities are its MCP tools — no built-in file/bash/web
     // tools, no project/user/plugin MCP config, no local settings / CLAUDE.md.
@@ -116,22 +117,34 @@ export function claudeQueryOptions(params: ClaudeQueryOptionsParams): Options {
 }
 
 /**
- * Concatenate the text blocks of a completed Claude assistant turn. Tool-use,
- * thinking, and other block kinds are skipped — only the model's user-facing
- * prose is returned (empty string for a pure tool-use turn). This is what a
- * Claude-brain wake records as a `thought` per turn, the same way
- * the FSM's `emitThought` surfaces the model's reasoning.
+ * Whether the model takes `thinking: {type: 'adaptive'}`. Claude 4.5 and older
+ * take only a fixed token budget, so for them the option is left out.
+ *
+ * Adaptive is already what the others run with. Setting it only asks for a
+ * readable summary: by default their thinking blocks come back empty. The
+ * thinking is billed the same either way.
  */
-export function extractAssistantText(message: SDKAssistantMessage): string {
+function thinksAdaptively(model: string): boolean {
+  return !/^claude-(3|(opus|sonnet|haiku)-4(-[0-5])?(-\d{8})?$)/.test(model);
+}
+
+/**
+ * What a Claude assistant message says about the work: its thinking summaries,
+ * then its prose. A Claude-brain wake records this as a `thought`, the same way
+ * the FSM's `emitThought` surfaces the model's reasoning. The text a current
+ * model writes between tool calls arrives as a thinking block, so a turn that
+ * only calls tools usually has one. Empty when the message has neither.
+ */
+export function extractAssistantThought(message: SDKAssistantMessage): string {
   const content = message.message?.content;
   if (!Array.isArray(content)) return '';
-  let out = '';
+  const thinking: string[] = [];
+  let text = '';
   for (const block of content) {
-    if (block && (block as { type?: string }).type === 'text') {
-      out += (block as { text?: string }).text ?? '';
-    }
+    if (block?.type === 'thinking') thinking.push(block.thinking ?? '');
+    else if (block?.type === 'text') text += block.text ?? '';
   }
-  return out;
+  return [...thinking, text].map((part) => part.trim()).filter(Boolean).join('\n\n');
 }
 
 /** The selected work, its readable conversation and the rest of the brain. */

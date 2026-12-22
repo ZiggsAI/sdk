@@ -1175,6 +1175,20 @@ describe('ClaudeBrain assistant-text → thoughts (ZIG-787)', () => {
     assert.equal(effects.filter((e) => e.kind === 'send-message').length, 0);
   });
 
+  it('records the thinking of a turn that only calls tools (ZIG-2776)', async () => {
+    const effects: Effect[] = [];
+    const queryFn = mock.fn(async function* () {
+      yield assistantMsg([{ type: 'thinking', thinking: 'The brief needs a date.', signature: 's' }]);
+      yield assistantMsg([{ type: 'tool_use', name: 'ziggs_inbox', input: {} }]);
+      yield resultMsg();
+    });
+
+    await tick(makeAgent(queryFn), collectingEff(effects));
+
+    assert.deepEqual(thoughts(effects).map((t) => (t.entry as { text: string }).text), ['The brief needs a date.']);
+    assert.equal(effects.filter((e) => e.kind === 'send-message').length, 0);
+  });
+
   it('records nothing for a pure tool-use turn (no text)', async () => {
     const effects: Effect[] = [];
     const queryFn = mock.fn(async function* () {

@@ -9,7 +9,7 @@ import {
   claudeQueryOptions,
   buildClaudeEventPrompt,
   summarizeContext,
-  extractAssistantText,
+  extractAssistantThought,
   resolveClaudeModel,
 } from '../src/brain/claudeCognition.js';
 import type { RawEvent } from '../src/runtime/buildOutcome.js';
@@ -58,6 +58,16 @@ describe('claudeQueryOptions (ZIG-777)', () => {
     );
   });
 
+  it('asks for readable thinking on every model that thinks adaptively', () => {
+    const thinking = (model: string) => claudeQueryOptions({ ...base, model }).thinking;
+    for (const model of ['claude-sonnet-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6', 'claude-haiku-5-5', 'claude-opus-4-8', 'claude-sonnet-4-6']) {
+      assert.deepEqual(thinking(model), { type: 'adaptive', display: 'summarized' }, model);
+    }
+    for (const model of ['claude-haiku-4-5', 'claude-haiku-4-5-20251001', 'claude-sonnet-4-5', 'claude-sonnet-4-20250514', 'claude-3-5-haiku-20241022']) {
+      assert.equal(thinking(model), undefined, model);
+    }
+  });
+
   it('omits resume unless provided', () => {
     assert.equal('resume' in claudeQueryOptions(base), false);
     assert.equal(claudeQueryOptions({ ...base, resume: 'sess-9' }).resume, 'sess-9');
@@ -96,23 +106,40 @@ describe('resolveClaudeModel', () => {
   });
 });
 
-describe('extractAssistantText (ZIG-787)', () => {
+describe('extractAssistantThought', () => {
   const asAssistant = (content: unknown[]): SDKAssistantMessage =>
     ({ type: 'assistant', message: { content } } as unknown as SDKAssistantMessage);
 
-  it('joins only text blocks and skips tool_use / thinking blocks', () => {
+  it('joins the text blocks and skips the tool call', () => {
     const msg = asAssistant([
       { type: 'text', text: 'Hello ' },
       { type: 'tool_use', name: 'ziggs_inbox', input: {} },
-      { type: 'thinking', thinking: 'hmm' },
       { type: 'text', text: 'world' },
     ]);
-    assert.equal(extractAssistantText(msg), 'Hello world');
+    assert.equal(extractAssistantThought(msg), 'Hello world');
   });
 
-  it('returns empty for a pure tool-use turn or missing content', () => {
-    assert.equal(extractAssistantText(asAssistant([{ type: 'tool_use', name: 'x', input: {} }])), '');
-    assert.equal(extractAssistantText({ type: 'assistant', message: {} } as unknown as SDKAssistantMessage), '');
+  it('reads the thinking of a turn that only calls tools', () => {
+    const msg = asAssistant([
+      { type: 'thinking', thinking: 'The brief is missing a date.', signature: 's' },
+      { type: 'tool_use', name: 'ziggs_inbox', input: {} },
+    ]);
+    assert.equal(extractAssistantThought(msg), 'The brief is missing a date.');
+  });
+
+  it('puts the thinking before the prose', () => {
+    const msg = asAssistant([
+      { type: 'thinking', thinking: 'Check the inbox first.', signature: 's' },
+      { type: 'text', text: 'Checking the inbox.' },
+    ]);
+    assert.equal(extractAssistantThought(msg), 'Check the inbox first.\n\nChecking the inbox.');
+  });
+
+  it('is empty for a bare tool call, an empty or redacted thinking block, and missing content', () => {
+    assert.equal(extractAssistantThought(asAssistant([{ type: 'tool_use', name: 'x', input: {} }])), '');
+    assert.equal(extractAssistantThought(asAssistant([{ type: 'thinking', thinking: '', signature: 's' }])), '');
+    assert.equal(extractAssistantThought(asAssistant([{ type: 'redacted_thinking', data: 'x' }])), '');
+    assert.equal(extractAssistantThought({ type: 'assistant', message: {} } as unknown as SDKAssistantMessage), '');
   });
 });
 
