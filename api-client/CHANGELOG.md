@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.20
+
 ## 0.43.19
 
 - Introduction list wording: a held redeem waits on a free agent until its person claims it (guest agent path removed).
