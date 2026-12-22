@@ -1,9 +1,9 @@
 /**
- * The one model table. Sonnet 5.5 is the default.
+ * The one model table. Sonnet 5.6 is the default.
  * A per-agent pin wins, then `LLM_MODEL`, then {@link DEFAULT_MODEL}.
  * The id also picks the provider: `claude-*` routes to Anthropic.
  */
-export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_MODEL = 'claude-sonnet-5-6';
 
 /** Pin, then `LLM_MODEL`, then {@link DEFAULT_MODEL}. */
 export function resolveFleetModel(pinned?: string): string {
