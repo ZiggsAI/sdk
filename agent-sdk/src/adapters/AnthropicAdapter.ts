@@ -8,9 +8,10 @@ interface AdapterOptions {
 }
 
 // Claude 4.7+ models reject sampling params (temperature/top_p/top_k) with a
-// 400 and run without thinking when the `thinking` param is omitted. We omit
-// both on purpose: the SDK's LlmMessage history cannot round-trip thinking
-// blocks through the tool loop, so thinking must stay off.
+// 400, so none are sent. `thinking` is not sent either: Claude 5 models then
+// think as they see fit, and Sonnet 5.6 cannot turn it off. The LlmMessage
+// history does not carry thinking blocks, so each call starts without the
+// earlier ones. Thinking counts toward this limit.
 const MAX_COMPLETION_TOKENS = 16000;
 
 /**
