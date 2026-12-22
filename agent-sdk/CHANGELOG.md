@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude agents now save the model's thinking summaries as thoughts, so a turn that only calls tools shows why. Models that take only a fixed thinking budget (Claude 4.5 and older) are unchanged.
+
 ## 0.49.25
 
 ## 0.49.24

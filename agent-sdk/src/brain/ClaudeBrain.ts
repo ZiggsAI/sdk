@@ -19,7 +19,7 @@ import {
   claudeQueryOptions,
   buildClaudeEventPrompt,
   summarizeContext,
-  extractAssistantText,
+  extractAssistantThought,
 } from './claudeCognition.js';
 import { assertHostedAgentZiggsTools } from './hostedAgentConnection.js';
 import { runtimeLog } from '../shared/runtimeLog.js';
@@ -639,12 +639,13 @@ export class ClaudeBrain implements Brain {
           sessionId = message.session_id;
         }
 
-        // Surface the model's own prose so a hired Claude agent is as legible as
-        // an FSM agent. Each completed assistant turn's text is recorded
+        // Surface the model's thinking and prose so a hired Claude agent is as
+        // legible as an FSM agent. What each assistant message says is recorded
         // as a `thought` — the SAME agent-private channel the FSM uses for its
         // reasoning (runTurn `emitThought` → record-event → recordThought), so it
         // shows in the hired-agent view without cluttering the counterparty chat.
-        // Pure tool-use turns carry no text and record nothing.
+        // A message with only a tool call records nothing here; the call itself is
+        // recorded as an operation.
         //
         // Fire-and-forget on purpose: this runs inside `for await (query())`, so
         // awaiting an artifacts round-trip per turn would couple model-stream
@@ -653,7 +654,7 @@ export class ClaudeBrain implements Brain {
         // thought ordering is not load-bearing, so we let it run in the background
         // and swallow failures with a warn.
         if (message.type === 'assistant') {
-          const text = extractAssistantText(message).trim();
+          const text = extractAssistantThought(message);
           if (text) {
             // Ordinal drawn synchronously so the fire-and-forget below can't
             // reorder key assignment against other writes of this wake.
