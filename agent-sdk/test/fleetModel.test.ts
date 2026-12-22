@@ -19,9 +19,9 @@ describe('resolveFleetModel', () => {
 
   it('defaults every unpinned agent to Sonnet 5.5', () => {
     delete process.env.LLM_MODEL;
-    assert.equal(DEFAULT_MODEL, 'claude-sonnet-5-5');
-    assert.equal(resolveFleetModel(), 'claude-sonnet-5-5');
-    assert.equal(defineAgent(parked).model, 'claude-sonnet-5-5');
+    assert.equal(DEFAULT_MODEL, 'claude-sonnet-5-6');
+    assert.equal(resolveFleetModel(), 'claude-sonnet-5-6');
+    assert.equal(defineAgent(parked).model, 'claude-sonnet-5-6');
   });
 
   it('moves every unpinned agent when LLM_MODEL changes', () => {

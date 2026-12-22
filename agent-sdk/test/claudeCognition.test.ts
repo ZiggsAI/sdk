@@ -101,8 +101,8 @@ describe('resolveClaudeModel', () => {
     assert.equal(resolveClaudeModel('gpt-5.4', 'claude-haiku-4-5'), 'claude-haiku-4-5');
   });
   it('never returns a non-claude model — defaults to a safe claude id', () => {
-    assert.equal(resolveClaudeModel('gpt-5.4', 'gpt-4o'), 'claude-sonnet-5-5');
-    assert.equal(resolveClaudeModel(undefined, undefined), 'claude-sonnet-5-5');
+    assert.equal(resolveClaudeModel('gpt-5.4', 'gpt-4o'), 'claude-sonnet-5-6');
+    assert.equal(resolveClaudeModel(undefined, undefined), 'claude-sonnet-5-6');
   });
 });
 

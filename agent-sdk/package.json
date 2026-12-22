@@ -27,7 +27,7 @@
     "test:watch": "node --experimental-test-module-mocks --import tsx/esm --test --watch test/*.test.ts"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.353",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.355",
     "@anthropic-ai/sdk": "^0.110.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@ziggs-ai/api-client": "0.43.20",
