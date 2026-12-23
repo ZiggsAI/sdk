@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.44.32
+
 ## 0.44.31
 
 - `ziggs_bucket_send` names the brain's people as readers of a new post (api-client).
