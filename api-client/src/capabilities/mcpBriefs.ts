@@ -401,7 +401,7 @@ const BRIEFS: Record<string, BriefEntry> = {
     when: 'viewing a page shared with the user',
   },
   ziggs_bucket_send: {
-    does: 'Sends inside a bucket, to its people and the readers of replyTo.',
+    does: 'Sends inside a bucket. A new post is read by everyone in the bucket; a reply is read by the thread plus who is told.',
     changes: 'sends it',
     returns: 'who can read it, by name',
   },

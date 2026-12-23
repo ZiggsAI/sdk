@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.49.30
+
+- Hosted instructions match `bucket_send`: a new post in a brain is read by everyone in it.
+
 ## 0.49.29
 
 ## 0.49.28
