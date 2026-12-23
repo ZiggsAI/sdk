@@ -39,10 +39,48 @@ import { isRateLimited } from '@ziggs-ai/api-client';
  * carries. Left alone, the task is held and retried forever while nobody who
  * could fix it hears about it. The host sends that request once per task and
  * input (the idempotency key makes a restart reuse it), keeps holding the
- * ack, and the next retry after the owner's yes runs the task.
+ * task, and the next retry after the owner's yes runs it.
  */
 /** Per loop: what this host already asked for, so a held task asks once. */
 const askedForInputs = new WeakMap<SeenMessages, Set<string>>();
+
+/**
+ * A person has to answer before a refused input opens, so retries start slow
+ * and stop at five minutes apart. The first wait is longer than one held read:
+ * the read already open when the refusal lands does not delay the retry.
+ */
+const INPUT_RETRY_BASE_MS = 120_000;
+const INPUT_RETRY_MAX_MS = 300_000;
+
+interface InputHold {
+  /** The task version that was refused. */
+  updatedAt: string;
+  /** The newest delivery known when it was refused. */
+  bellAt: string;
+  delayMs: number;
+  retryAt: number;
+}
+
+/** Per loop: tasks refused for an input their readers cannot read, by task id. */
+const heldForInputs = new WeakMap<SeenMessages, Map<string, InputHold>>();
+
+function inputHolds(seen: SeenMessages): Map<string, InputHold> {
+  let holds = heldForInputs.get(seen);
+  if (!holds) heldForInputs.set(seen, holds = new Map());
+  return holds;
+}
+
+/**
+ * Whether a refused task should still wait. It is tried again when its time is
+ * up, when the task changed, or when newer mail arrived: that mail may be the
+ * owner's answer.
+ */
+function stillHeld(hold: InputHold, updatedAt: string, bellAt: string): boolean {
+  return Date.now() < hold.retryAt && updatedAt === hold.updatedAt && bellAt <= hold.bellAt;
+}
+
+const isInputRefusal = (err: unknown): err is ApiError =>
+  err instanceof ApiError && err.code === 'TASK_INPUT_CONSENT_REQUIRED';
 
 async function askForRefusedTaskInput(
   err: unknown,
@@ -51,7 +89,7 @@ async function askForRefusedTaskInput(
   asked: Set<string>,
   label: string,
 ): Promise<void> {
-  if (!(err instanceof ApiError) || err.code !== 'TASK_INPUT_CONSENT_REQUIRED') return;
+  if (!isInputRefusal(err)) return;
   let refusal: { artifactId?: unknown; recovery?: { tool?: unknown; args?: Record<string, unknown> } };
   try { refusal = JSON.parse(err.body ?? '{}'); } catch { return; }
   const args = refusal.recovery?.tool === 'access_request' ? refusal.recovery.args : undefined;
@@ -175,7 +213,8 @@ export interface InboxPassResult {
    * Assigned task receipts whose task is not this agent's move yet: handed to
    * someone else, or a run of it is in progress. Left pending, not failed: the
    * receipt becomes ready when the task comes back, and its wake carries it
-   * then. Until something new arrives the loop holds its read instead of
+   * then. Also tasks refused for an input their readers cannot read, until
+   * their next try. Until something new arrives the loop holds its read instead of
    * reading the same rows again.
    */
   waiting: number;
@@ -710,7 +749,18 @@ export async function pollInboxOnce(
       if ((task.updatedAt ?? '') >= (existing.task.updatedAt ?? '')) existing.task = task;
     }
   }
+  const holds = inputHolds(deps.seen);
+  // A held read that ends with no news lists nothing; only an immediate read
+  // says a task is gone.
+  if (waitSeconds <= 0) for (const id of holds.keys()) if (!taskActions.has(id)) holds.delete(id);
   for (const { task, receipts } of taskActions.values()) {
+    const updatedAt = task.updatedAt ?? '';
+    const hold = holds.get(task.taskId);
+    const bellAt = envelope.bellAt ?? hold?.bellAt ?? '';
+    const held = hold !== undefined && stillHeld(hold, updatedAt, bellAt);
+    // Its wait is over, whatever happens to it below: a hold left past its
+    // time would make the loop read again at once, forever.
+    if (hold && !held) holds.delete(task.taskId);
     if (task.executionBlocked) continue;
     // One wake per task at a time. While it runs, the task and its receipts
     // stay listed; they are taken up again once it has finished.
@@ -725,8 +775,10 @@ export async function pollInboxOnce(
       continue;
     }
     if (!deps.onTask) continue; // Unsupported work stays pending; delivery is not completion.
+    if (held) { waiting++; continue; }
     if (!(await roomForWake())) continue;
     startWake(runKey, async () => {
+      let refusedInput = false;
       const handled = await attempt(
         `task ${task.taskId}`,
         async () => {
@@ -737,7 +789,15 @@ export async function pollInboxOnce(
             let asked = askedForInputs.get(deps.seen);
             if (!asked) askedForInputs.set(deps.seen, asked = new Set());
             await askForRefusedTaskInput(err, task.taskId, deps, asked, label);
-            throw err;
+            if (!isInputRefusal(err)) throw err;
+            // Waiting for a person, not failing: the task stays pending, and
+            // the rest of this agent's mail is not slowed down for it.
+            const delayMs = hold && hold.updatedAt === updatedAt
+              ? Math.min(hold.delayMs * 2, INPUT_RETRY_MAX_MS) : INPUT_RETRY_BASE_MS;
+            holds.set(task.taskId, { updatedAt, bellAt, delayMs, retryAt: Date.now() + delayMs });
+            refusedInput = true;
+            warn(label, `task ${task.taskId} is waiting for its input: ${err.message} — trying again in ${delayMs / 1000}s, or when new mail arrives`);
+            return;
           }
           const bucket = bucketOfRows(receipts);
           return withWorkExecution(executionContext, () => deps.onTask!({ ...task, executionContext },
@@ -749,6 +809,7 @@ export async function pollInboxOnce(
           ));
         },
       );
+      if (refusedInput) { waiting++; return true; }
       if (handled) {
         deps.seen.mark(key);
         receiptKeys.forEach(id => deps.seen.mark(id));
@@ -1022,14 +1083,18 @@ export function runInboxLoop(
     while (running) {
       try {
         lastAttemptAt = Date.now();
-        const now = first || immediate;
+        // A held read answers only to new mail, so it must not outlast a
+        // refused task's wait, and the retry itself is an immediate read.
+        const holds = inputHolds(deps.seen);
+        const retryInMs = Math.min(...[...holds.values()].map(hold => hold.retryAt - Date.now()));
+        const now = first || immediate || retryInMs <= 0;
         immediate = false;
         held = now ? null : new AbortController();
-        const pass = await pollInboxOnce(deps, now ? 0 : waitSeconds, {
+        const pass = await pollInboxOnce(deps, now ? 0 : Math.min(waitSeconds, Math.ceil(retryInMs / 1000)), {
           signal: shutdown.signal,
           dispatch,
           ...(held ? { waitSignal: held.signal } : {}),
-          ...(!now && seen && (dispatch.size > 0 || waitingRows) && !heldPasses ? { seen } : {}),
+          ...(!now && seen && (dispatch.size > 0 || waitingRows || holds.size > 0) && !heldPasses ? { seen } : {}),
         });
         held = null;
         if (pass.bellAt) seen = pass.bellAt;
