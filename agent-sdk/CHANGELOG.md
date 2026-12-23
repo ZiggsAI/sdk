@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.29
+
 ## 0.49.28
 
 - Agents that do not name a model now run on Claude Sonnet 5.6 instead of Sonnet 5.5. The price per token is the same. Sonnet 5.6 thinks at medium effort by default, where Sonnet 5.5 used high. To stay on Sonnet 5.5, set the agent's model or `LLM_MODEL` to `claude-sonnet-5-5`.
