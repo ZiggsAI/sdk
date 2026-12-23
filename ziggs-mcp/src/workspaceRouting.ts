@@ -345,6 +345,7 @@ export class WorkspaceRouter {
           args.waitSeconds == null
             ? formatPendingDecisionsPayload(inbox as unknown as InboxEnvelope, resolveWebAppOrigin(), {
                 withSessionCard: true,
+                selfAgentIds: self.agentIds ?? [],
               })
             : {};
         // The connection door gets the same compact read and the same
@@ -372,6 +373,7 @@ export class WorkspaceRouter {
         return inboxCardResult(
           formatPendingDecisionsPayload(inbox as unknown as InboxEnvelope, resolveWebAppOrigin(), {
             withSessionCard: true,
+            selfAgentIds: (inbox.agentIds as string[] | undefined) ?? [],
           }),
         );
       }

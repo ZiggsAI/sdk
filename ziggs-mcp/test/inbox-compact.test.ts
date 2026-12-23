@@ -174,7 +174,7 @@ describe('the compact inbox says the same thing in less (ZIG-2117)', () => {
     const note = windowNote(envelope.deliveries, [SELF], 6);
     assert.equal(
       note,
-      'Those counts are decisions and tasks, not messages. This window has 23 deliveries, grouped by who they are for, then by bucket, or by sender outside a bucket: forYou 11 (yours to handle), forYourPerson 4 (pass these along to your person), forOtherAssistants 8 (your person’s other assistants). 6 of them are out of reach.',
+      'pendingCount and activeWorkCount are decisions and tasks; hasActionable also counts assigned ready deliveries. This window has 23 deliveries, grouped by who they are for, then by bucket, or by sender outside a bucket: forYou 11 (yours to handle), forYourPerson 4 (pass these along to your person), forOtherAssistants 8 (your person’s other assistants). 6 of them are out of reach.',
     );
     assert.equal(windowNote([], [SELF], 0), '');
     // Every row is accounted for: one nobody is asked to handle is context.

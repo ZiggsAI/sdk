@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.44.30
+
+- `hasActionable` / `actionCount` count assigned ready deliveries, not only decisions and tasks, so a host that reads only the flags still wakes for forYou mail.
+
 ## 0.44.29
 
 ## 0.44.28

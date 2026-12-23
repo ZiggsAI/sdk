@@ -642,6 +642,27 @@ export function buildSessionChatCard(
   return lines.join('\n').trim();
 }
 
+/**
+ * Deliveries this assistant must handle: assigned to it, action ready, and
+ * not blocked or out of reach. Hosts that only read `hasActionable` need these
+ * counted — decisions and tasks alone left assigned mail invisible.
+ */
+export function countAssignedReadyDeliveries(
+  deliveries: readonly InboxDeliveryRef[] | undefined,
+  selfAgentIds?: readonly string[],
+): number {
+  const mine =
+    selfAgentIds && selfAgentIds.length > 0
+      ? (id: string) => selfAgentIds.includes(id)
+      : (id: string) => id.length > 0;
+  return (deliveries ?? []).filter((d) => {
+    if (d.actionState !== 'ready') return false;
+    if (d.outOfReach || d.executionBlocked) return false;
+    const assignee = typeof d.assigneeId === 'string' ? d.assigneeId : '';
+    return mine(assignee);
+  }).length;
+}
+
 /** Structured session payload for MCP tools ( + active work). */
 export function formatPendingDecisionsPayload(
   inbox: InboxEnvelope,
@@ -661,6 +682,12 @@ export function formatPendingDecisionsPayload(
      * re-ship the card on every tick.
      */
     withSessionCard?: boolean;
+    /**
+     * This connection's assistant ids. Assigned ready deliveries count only
+     * when the row's assignee is one of these (forYou). Omit in tests that
+     * pass a single assigned row with no other assistants in the window.
+     */
+    selfAgentIds?: readonly string[];
   },
 ): Record<string, unknown> {
   const withSessionCard = opts?.withSessionCard !== false;
@@ -684,7 +711,11 @@ export function formatPendingDecisionsPayload(
     truncatedConnectionRequests +
     truncatedPlanAcks;
   const activeWorkCount = activeWork.length;
-  const actionCount = pendingCount + activeWorkCount;
+  const assignedReadyCount = countAssignedReadyDeliveries(
+    inbox.deliveries,
+    opts?.selfAgentIds,
+  );
+  const actionCount = pendingCount + activeWorkCount + assignedReadyCount;
   const listUrl = agreementsListAppUrl(webOrigin);
 
   const cardOpts = {
@@ -738,8 +769,11 @@ export function formatPendingDecisionsPayload(
         : 'No pending decisions or active tasks.',
     );
   } else {
+    const decisionTaskLine = `${count(pendingCount, 'pending decision', 'pending decisions')} (${count(proposalCount + truncatedProposals, 'proposal', 'proposals')}, ${count(linkCount + truncatedConnectionRequests, 'link request', 'link requests')}${planAckCount + truncatedPlanAcks > 0 ? `, ${count(planAckCount + truncatedPlanAcks, 'plan to acknowledge', 'plans to acknowledge')}` : ''}) and ${count(activeWorkCount, 'active task', 'active tasks')}`;
     parts.push(
-      `${count(pendingCount, 'pending decision', 'pending decisions')} (${count(proposalCount + truncatedProposals, 'proposal', 'proposals')}, ${count(linkCount + truncatedConnectionRequests, 'link request', 'link requests')}${planAckCount + truncatedPlanAcks > 0 ? `, ${count(planAckCount + truncatedPlanAcks, 'plan to acknowledge', 'plans to acknowledge')}` : ''}) and ${count(activeWorkCount, 'active task', 'active tasks')}.`,
+      assignedReadyCount > 0
+        ? `${decisionTaskLine}, ${count(assignedReadyCount, 'assigned ready delivery', 'assigned ready deliveries')}.`
+        : `${decisionTaskLine}.`,
     );
   }
   if (decidedNote) parts.push(decidedNote);
@@ -757,6 +791,8 @@ export function formatPendingDecisionsPayload(
     hasPending: pendingCount > 0,
     activeWorkCount,
     hasActiveWork: activeWorkCount > 0,
+    assignedReadyCount,
+    hasAssignedReady: assignedReadyCount > 0,
     actionCount,
     hasActionable: actionCount > 0,
     summary: {
@@ -764,6 +800,7 @@ export function formatPendingDecisionsPayload(
       linkRequests: linkCount + truncatedConnectionRequests,
       planAcks: planAckCount + truncatedPlanAcks,
       activeTasks: activeWorkCount,
+      assignedReady: assignedReadyCount,
       listed: decisions.length,
       truncated:
         truncatedProposals + truncatedConnectionRequests + truncatedPlanAcks,

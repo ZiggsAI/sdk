@@ -570,15 +570,19 @@ export function formatInboxToolResult(
   // it by the tool, so a long-poll tick never re-ships the card.
   // omit `activeTasks` so counts come from inbox.tasksAwaitingMe —
   // callers that still pass an array (or []) keep the listTasks-derived path.
+  const selfAgentIds =
+    self.agentIds ?? (self.agentId ? [self.agentId] : undefined);
   const pending = formatPendingDecisionsPayload(inbox, origin, {
     ...(activeTasks !== undefined ? { activeTasks, activeTasksError } : {}),
     withSessionCard: false,
+    ...(selfAgentIds ? { selfAgentIds } : {}),
   });
   const pendingTail =
     pending.hasActionable === true
       ? {
           pendingCount: pending.pendingCount,
           activeWorkCount: pending.activeWorkCount,
+          assignedReadyCount: pending.assignedReadyCount,
           actionCount: pending.actionCount,
           ...(pending.sessionCardHint
             ? { sessionCardHint: pending.sessionCardHint }

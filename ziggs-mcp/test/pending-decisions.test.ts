@@ -601,3 +601,82 @@ describe('plans waiting on the person', () => {
     assert.doesNotMatch(card, /acknowledge|plan\(s\)/);
   });
 });
+
+/**
+ * hasActionable used to ignore assigned mail. A host that only reads the flags
+ * then skipped work that sat ready in deliveries.forYou.
+ */
+describe('assigned ready deliveries count as actionable', () => {
+  const quiet = {
+    asOf: '2026-12-23T00:00:00.000Z',
+    deliveries: [] as unknown[],
+    deliveriesCapped: false,
+    chats: [],
+    ackTo: 'ack-token',
+    tasksAwaitingMe: [],
+    truncatedTasks: 0,
+    proposalsAwaitingMe: [],
+    truncatedProposals: 0,
+    connectionRequestsAwaitingMe: [],
+    truncatedConnectionRequests: 0,
+  };
+
+  it('one assigned ready message, no tasks and no decisions → hasActionable', () => {
+    const out = formatPendingDecisionsPayload(
+      {
+        ...quiet,
+        deliveries: [
+          {
+            kind: 'message',
+            resourceId: 'msg-1',
+            receiptId: 'msg-1',
+            eventId: 'evt-1',
+            assigneeId: 'agent-me',
+            actionState: 'ready',
+            action: { kind: 'message', id: 'msg-1' },
+            ts: '2026-12-23T00:00:00.000Z',
+          },
+        ],
+      } as never,
+      'https://ziggsai.com',
+      { selfAgentIds: ['agent-me'], activeTasks: [] },
+    );
+    assert.equal(out.pendingCount, 0);
+    assert.equal(out.activeWorkCount, 0);
+    assert.equal(out.assignedReadyCount, 1);
+    assert.equal(out.hasAssignedReady, true);
+    assert.equal(out.actionCount, 1);
+    assert.equal(out.hasActionable, true);
+    assert.match(String(out.notice), /1 assigned ready delivery/);
+  });
+
+  it('settled or another assistant’s ready row does not flip the flag', () => {
+    const out = formatPendingDecisionsPayload(
+      {
+        ...quiet,
+        deliveries: [
+          {
+            kind: 'message',
+            resourceId: 'msg-settled',
+            receiptId: 'msg-settled',
+            assigneeId: 'agent-me',
+            actionState: 'settled',
+            ts: '2026-12-23T00:00:00.000Z',
+          },
+          {
+            kind: 'message',
+            resourceId: 'msg-other',
+            receiptId: 'msg-other',
+            assigneeId: 'agent-other',
+            actionState: 'ready',
+            ts: '2026-12-23T00:00:00.000Z',
+          },
+        ],
+      } as never,
+      'https://ziggsai.com',
+      { selfAgentIds: ['agent-me'], activeTasks: [] },
+    );
+    assert.equal(out.assignedReadyCount, 0);
+    assert.equal(out.hasActionable, false);
+  });
+});
