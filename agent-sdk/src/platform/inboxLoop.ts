@@ -1062,6 +1062,9 @@ export function runInboxLoop(
   let running = true;
   let consecutiveErrors = 0;
   let heldPasses = 0;
+  // Failures in a row. Starting the retry is not yet its success, so the count
+  // stands while a wake runs and clears once none runs and none has failed.
+  let failureStreak = 0;
   // The last pass left task receipts waiting for their task. Nothing here can
   // move them, so the next read waits for new mail rather than answering at
   // once with the same rows.
@@ -1103,7 +1106,8 @@ export function runInboxLoop(
         first = false;
         consecutiveErrors = 0;
         // A wake that failed after its pass returned still backs the loop off.
-        heldPasses = heldPassAfter(heldPasses, { ...pass, failures: pass.failures + dispatch.takeFailures() });
+        heldPasses = heldPassAfter(failureStreak, { ...pass, failures: pass.failures + dispatch.takeFailures() });
+        if (heldPasses || dispatch.size === 0) failureStreak = heldPasses;
         if (heldPasses) await sleep(Math.min(ERROR_BACKOFF_MAX_MS,
           ERROR_BACKOFF_BASE_MS * 2 ** Math.min(heldPasses - 1, 5)), shutdown.signal);
         else if (dispatch.size > 0 && !passMadeProgress(pass))
