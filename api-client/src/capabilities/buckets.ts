@@ -343,8 +343,8 @@ export const bucketSendCapability: CapabilityDefinition = {
       const operationId = typeof named === 'string' && named.trim() ? named.trim() : `bucket-send-${globalThis.crypto.randomUUID()}`;
       const id = bucketId(args);
       const buckets = client(env);
-      // A new post names the brain's people as readers (ZIG-2782). A reply
-      // leaves audience out so the server keeps the thread's readers + told.
+      // A new post names the brain's people as readers. A reply leaves
+      // audience out so the server keeps the thread's readers + told.
       let audience: { kind: 'explicit'; principalIds: string[] } | undefined;
       if (typeof replyTo !== 'string') {
         const { bucket } = await buckets.contents(id);
