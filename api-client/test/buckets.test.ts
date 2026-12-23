@@ -189,7 +189,7 @@ describe('bucket tools', () => {
     await assert.rejects(bucketJoinCapability.handler({ bucketId: 'bkt_1' }, env), /from is required/);
   });
 
-  it('a reply leaves audience out; a new post names the bucket people as readers (ZIG-2782)', async () => {
+  it('a reply leaves audience out; a new post names the bucket people as readers ', async () => {
     const calls: Call[] = [];
     mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
       calls.push({
