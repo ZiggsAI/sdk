@@ -26,6 +26,20 @@ describe('sessionOrientation (ZIG-1876 / AX-05)', () => {
     assert.equal(out.inboxHandling.ackDriver, 'agent');
   });
 
+  it('MCP with closedStart says the assistant can come back while closed', () => {
+    const out = sessionOrientation({
+      agentId: 'a',
+      ownerUserId: 'usr_1',
+      surface: 'mcp',
+      closedStart: true,
+    });
+    assert.equal(out.continuation.kind, 'manual');
+    assert.equal(out.continuation.canScheduleWake, true);
+    assert.match(out.continuation.summary, /Standby is on/);
+    assert.match(out.continuation.summary, /task is given/);
+    assert.match(out.continuation.summary, /task it gave ends/);
+  });
+
   it('E18: hosted SDK reports scheduled continuation and host-driven ack', () => {
     const out = sessionOrientation({
       agentId: 'a',

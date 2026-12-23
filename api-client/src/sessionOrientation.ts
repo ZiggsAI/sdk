@@ -43,11 +43,31 @@ export interface SessionOrientationInput {
   ownerUserId: string | null;
   /** MCP assistants ack themselves. The hosted SDK host acks; the brain does not. */
   surface: 'mcp' | 'sdk';
+  /**
+   * Standby stamped a real closed start (`closedStart` on GET /agents/:id).
+   * When true, an MCP session may promise a later check: the assistant can be
+   * started while closed when a task is given to it or a task it gave ends.
+   */
+  closedStart?: boolean;
 }
 
 const PEEK = {
   tool: 'ziggs_inbox_peek',
   http: { method: 'GET' as const, path: '/inbox/peek' as const },
+};
+
+const MCP_NO_WAKE: SessionContinuation = {
+  kind: 'manual',
+  canScheduleWake: false,
+  summary:
+    'This MCP session has no wake_at. Unattended inbox checks require a host with monitoring enabled.',
+};
+
+const MCP_CLOSED_START: SessionContinuation = {
+  kind: 'manual',
+  canScheduleWake: true,
+  summary:
+    'Standby is on. This assistant can be started while closed when a task is given to it, or when a task it gave ends. Promise a later check only with that host wake or a schedule.',
 };
 
 /**
@@ -64,12 +84,9 @@ export function sessionOrientation(
       kind: 'user',
     },
     continuation: mcp
-      ? {
-          kind: 'manual',
-          canScheduleWake: false,
-          summary:
-            'This MCP session has no wake_at. Unattended inbox checks require a host with monitoring enabled.',
-        }
+      ? input.closedStart
+        ? MCP_CLOSED_START
+        : MCP_NO_WAKE
       : {
           kind: 'scheduled',
           canScheduleWake: true,

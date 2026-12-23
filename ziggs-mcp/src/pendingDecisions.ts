@@ -48,6 +48,11 @@ export interface ActiveWorkItem {
   planTotal: number;
   appUrl: string | null;
   sayWork: string;
+  /**
+   * Who opened the task. `you` when this viewer did; otherwise the creator id
+   * when the server sent one; null when unknown.
+   */
+  givenBy: 'you' | string | null;
 }
 
 /**
@@ -371,6 +376,15 @@ export function filterTasksForDelegate(
   });
 }
 
+function givenByFromTask(t: {
+  createdBy?: string | null;
+  taskCreatorIsYou?: boolean;
+}): ActiveWorkItem['givenBy'] {
+  if (t.taskCreatorIsYou === true) return 'you';
+  const id = typeof t.createdBy === 'string' ? t.createdBy.trim() : '';
+  return id || null;
+}
+
 export function buildActiveWorkItems(
   tasks: Task[],
   webOrigin: string,
@@ -384,12 +398,15 @@ export function buildActiveWorkItems(
       return {
         taskId: t.taskId,
         agreementId,
-        title: displayTitle(t.description?.trim() || '(untitled task)'),
+        title: displayTitle(
+          t.title?.trim() || t.description?.trim() || '(untitled task)',
+        ),
         state: t.state,
         planDone: done,
         planTotal: total,
         appUrl: agreementId ? agreementAppUrl(webOrigin, agreementId) : null,
         sayWork: `work on ${t.taskId}`,
+        givenBy: givenByFromTask(t),
       };
     });
 }
@@ -409,6 +426,8 @@ export function buildActiveWorkItemsFromInbox(
     .slice(0, ACTIVE_TASK_LIMIT)
     .map((t) => {
       const agreementId = t.agreementId?.trim() || null;
+      const createdBy =
+        typeof t.createdBy === 'string' ? t.createdBy.trim() : '';
       return {
         taskId: t.taskId,
         agreementId,
@@ -418,6 +437,7 @@ export function buildActiveWorkItemsFromInbox(
         planTotal: 0,
         appUrl: agreementId ? agreementAppUrl(webOrigin, agreementId) : null,
         sayWork: `work on ${t.taskId}`,
+        givenBy: createdBy || null,
       };
     });
 }
@@ -499,6 +519,12 @@ function buildDecisionSection(
   return lines;
 }
 
+function givenByLabel(givenBy: ActiveWorkItem['givenBy']): string {
+  if (givenBy === 'you') return 'you';
+  if (givenBy) return `\`${givenBy}\``;
+  return 'someone';
+}
+
 function buildWorkSection(work: ActiveWorkItem[], startIndex = 1): string[] {
   if (!work.length) return [];
 
@@ -518,17 +544,31 @@ function buildWorkSection(work: ActiveWorkItem[], startIndex = 1): string[] {
     if (item.planTotal > 0) meta.push(`Plan **${item.planDone}/${item.planTotal}**`);
     lines.push(meta.join(' · '));
     lines.push('');
-    lines.push(
-      '_Assigned work under an active agreement — implement, test, and report back via artifact or chat. Approve the agreement first if it is still pending._',
-    );
-    if (item.appUrl) {
+    if (item.agreementId) {
+      lines.push(
+        '_Assigned work under an active agreement — implement, test, and report back via artifact or chat. Approve the agreement first if it is still pending._',
+      );
+      if (item.appUrl) {
+        lines.push('');
+        lines.push(`[Open agreement in Ziggs →](${item.appUrl})`);
+      }
       lines.push('');
-      lines.push(`[Open agreement in Ziggs →](${item.appUrl})`);
+      lines.push('| You say in chat | What the agent runs |');
+      lines.push('|:----------------|:--------------------|');
+      lines.push(
+        `| \`${item.sayWork}\` | read task/agreement context → implement → \`ziggs_artifact_record\` |`,
+      );
+    } else {
+      lines.push(
+        `_Task given by ${givenByLabel(item.givenBy)} — do the work and report back in chat. There is no agreement to approve and no artifact to record unless they asked for one._`,
+      );
+      lines.push('');
+      lines.push('| You say in chat | What the agent runs |');
+      lines.push('|:----------------|:--------------------|');
+      lines.push(
+        `| \`${item.sayWork}\` | read the task → do it → report back in chat |`,
+      );
     }
-    lines.push('');
-    lines.push('| You say in chat | What the agent runs |');
-    lines.push('|:----------------|:--------------------|');
-    lines.push(`| \`${item.sayWork}\` | read task/agreement context → implement → \`ziggs_artifact_record\` |`);
     lines.push('');
   }
 

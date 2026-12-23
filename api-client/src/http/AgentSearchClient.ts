@@ -45,6 +45,13 @@ export interface AgentProfile {
   };
   category?: string;
   version?: string;
+  /** Open now, can be started, or only while its person has it open. */
+  whenClosed?: 'open' | 'startable' | 'person';
+  /**
+   * True when a closed start actually ran (standby stamped). Present even
+   * while the assistant is open now.
+   */
+  closedStart?: true;
 }
 
 export class AgentSearchClient {

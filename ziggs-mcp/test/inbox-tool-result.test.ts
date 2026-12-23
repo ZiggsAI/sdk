@@ -314,7 +314,7 @@ describe('buildReadPlan (ZIG-634)', () => {
     );
     const ack = plan.filter((c) => c.tool === 'ziggs_inbox_ack').at(-1);
     assert.ok(ack);
-    assert.equal(ack!.args.ack, '2026-06-17T01:00:00.000Z');
+    assert.equal(ack!.args.ackTo, '2026-06-17T01:00:00.000Z');
     assert.deepEqual(ack!.args.handledDeliveryIds, ['m-1', 'a-1']);
   });
 
@@ -917,12 +917,12 @@ describe('buildReadPlan — checkpoint ack (ZIG-1841)', () => {
     assert.equal(plan[0]!.tool, 'ziggs_message_read');
     assert.equal(plan[0]!.args.messageId, 'msg-a');
     assert.equal(plan[1]!.tool, 'ziggs_inbox_ack');
-    assert.equal(plan[1]!.args.ack, 'tok-T2');
+    assert.equal(plan[1]!.args.ackTo, 'tok-T2');
     assert.deepEqual(plan[1]!.args.handledDeliveryIds, ['msg-a']);
     // and the final ack still closes the window
     const last = plan[plan.length - 1]!;
     assert.equal(last.tool, 'ziggs_inbox_ack');
-    assert.equal(last.args.ack, 'tok-T2');
+    assert.equal(last.args.ackTo, 'tok-T2');
   });
 
   it('costs exactly one extra step, never one per read', () => {
@@ -1216,8 +1216,8 @@ describe('the ack asserts only assigned rows', () => {
     const { plan } = buildReadPlan(inbox as never, undefined, { agentId: ME });
     const acks = plan.filter((c) => c.tool === 'ziggs_inbox_ack');
     assert.equal(acks.length, 2);
-    assert.deepEqual(acks[0]!.args, { ack: 'tok-3', handledDeliveryIds: ['m-1'] });
-    assert.deepEqual(acks[1]!.args, { ack: 'tok-3', handledDeliveryIds: ['m-1', 'm-2', 'm-3'] });
+    assert.deepEqual(acks[0]!.args, { ackTo: 'tok-3', handledDeliveryIds: ['m-1'] });
+    assert.deepEqual(acks[1]!.args, { ackTo: 'tok-3', handledDeliveryIds: ['m-1', 'm-2', 'm-3'] });
   });
 
   it('a window with nothing assigned says so instead of listing nothing', () => {

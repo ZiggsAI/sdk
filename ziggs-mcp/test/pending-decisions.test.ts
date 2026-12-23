@@ -278,6 +278,35 @@ describe('pendingDecisions (ZIG-625)', () => {
     assert.match(String(out.sessionChatCard), /task-request-1/);
     assert.match(String(out.sessionChatCard), /Plan \*\*1\/3\*\*/);
     assert.match(String(out.sessionChatCard), /work on task-request-1/);
+    assert.match(String(out.sessionChatCard), /under an active agreement/);
+  });
+
+  it('a task with no agreement names who gave it and does not mention agreement or artifact', () => {
+    const out = formatPendingDecisionsPayload(inbox as any, 'https://ziggsai.com', {
+      activeTasks: [
+        {
+          taskId: 'task-teammate',
+          description: 'Draft the weekly note',
+          state: 'active',
+          createdBy: 'user-teammate',
+          taskCreatorIsYou: false,
+        },
+        {
+          taskId: 'task-self',
+          description: 'Remind myself later',
+          state: 'active',
+          createdBy: 'agent-me',
+          taskCreatorIsYou: true,
+        },
+      ] as any,
+    });
+    const card = String(out.sessionChatCard);
+    assert.match(card, /Task given by `user-teammate`/);
+    assert.match(card, /Task given by you/);
+    assert.doesNotMatch(card, /under an active agreement/);
+    assert.doesNotMatch(card, /ziggs_artifact_record/);
+    assert.doesNotMatch(card, /Open agreement/);
+    assert.match(card, /report back in chat/);
   });
 
   // Who may answer is not an inbox fact. The inbox lists slots; a slot is not

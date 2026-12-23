@@ -217,7 +217,7 @@ describe('one directory contract for ChatGPT, Claude and Cursor', () => {
     try {
       for (const [name, args] of [
         ['ziggs_inbox', { waitSeconds: 0 }], ['ziggs_inbox_claim', {}],
-        ['ziggs_inbox_ack', { ack: 'ack', handledDeliveryIds: [] }], ['ziggs_workspace_sync', {}],
+        ['ziggs_inbox_ack', { ackTo: 'ack', handledDeliveryIds: [] }], ['ziggs_workspace_sync', {}],
       ] as const) assert.notEqual((await client.callTool({ name, arguments: args })).isError, true, name);
       assert.deepEqual(calls.filter((c) => !c.path.endsWith('/connection-notices')), [
         { path: '/oauth/inbox/snapshot', method: 'GET' },
