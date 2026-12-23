@@ -36,6 +36,17 @@ function record(answer: unknown = {}): Call[] {
       headers: (init?.headers as Record<string, string>) ?? {},
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
     });
+    // bucket_send reads contents to name the brain's people as readers.
+    if (String(url).includes('/contents') && (init?.method ?? 'GET') === 'GET') {
+      return new Response(
+        JSON.stringify({
+          bucket: { bucketId: 'bkt_1', name: 'Q3', audience: ['agent-a', 'ben'], revision: 1 },
+          threads: [],
+          other: [],
+        }),
+        { status: 200 },
+      );
+    }
     return new Response(JSON.stringify(answer), { status: 200 });
   });
   return calls;
@@ -307,8 +318,9 @@ describe('bucket tools', () => {
       { ...env, serviceAgreementId: 'agr_wake' },
     );
     await bucketSendCapability.handler({ bucketId: 'bkt_1', text: 'Hi' }, env);
+    const sends = calls.filter((c) => String(c.url).includes('/send'));
     assert.deepEqual(
-      calls.map((c) => (c.body as Record<string, unknown>)['mandate']),
+      sends.map((c) => (c.body as Record<string, unknown>)['mandate']),
       [{ agreementId: 'agr_wake' }, { agreementId: 'agr_named', taskId: 't_1' }, undefined],
     );
   });
