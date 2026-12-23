@@ -405,10 +405,9 @@ export function compactTextResult(data: Json, reader?: InboxReader) {
 /**
  * What the session notice's counts cover, said beside them.
  *
- * The notice counts decisions and active tasks; it never counted messages.
- * Read alone, "No pending decisions or active tasks" sounded like an empty
- * inbox while assigned messages waited in `deliveries`. This adds what the
- * window holds, without changing what counts as pending or actionable.
+ * pendingCount / activeWorkCount stay decisions and tasks. hasActionable also
+ * counts assigned ready deliveries. This note names the window so a zero
+ * decision/task line is not read as an empty mailbox.
  */
 export function windowNote(deliveries: unknown, selfAgentIds: readonly string[]): string {
   const rows = Array.isArray(deliveries) ? deliveries.filter(isRecord) : [];
@@ -428,5 +427,5 @@ export function windowNote(deliveries: unknown, selfAgentIds: readonly string[])
   );
   const reach = outOfReach ? ` ${outOfReach} of them ${outOfReach === 1 ? 'is' : 'are'} out of reach.` : '';
   const total = `${rows.length} ${rows.length === 1 ? 'delivery' : 'deliveries'}`;
-  return `Those counts are decisions and tasks, not messages. This window has ${total}, grouped by who they are for, then by bucket, or by sender outside a bucket: ${parts.join(', ')}.${reach}`;
+  return `pendingCount and activeWorkCount are decisions and tasks; hasActionable also counts assigned ready deliveries. This window has ${total}, grouped by who they are for, then by bucket, or by sender outside a bucket: ${parts.join(', ')}.${reach}`;
 }

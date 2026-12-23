@@ -200,6 +200,7 @@ function buildSessionActions(
     activeTasks,
     activeTasksError,
     withSessionCard: true,
+    selfAgentIds: [...delegateSelfIds(creds, cfg)],
   });
   if (waitingSettled.status === 'fulfilled') {
     return { ...pending, waitingState: waitingSettled.value };
