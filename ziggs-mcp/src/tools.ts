@@ -36,6 +36,7 @@ import {
   fetchMyOrgs,
   fetchSessionAccess,
   CallerContextClient,
+  AgentSearchClient,
   type CallerContextView,
   isMcpOAuthDelegateSession,
   GRANTS_CAPABILITIES,
@@ -248,6 +249,22 @@ function callersOrientationPack(callers: CallerContextView): Record<string, unkn
 }
 
 /**
+ * Whether standby stamped a real closed start for this assistant. Best-effort:
+ * a failed profile read leaves the session as "no wake".
+ */
+async function loadClosedStart(creds: Creds): Promise<boolean> {
+  try {
+    const agent = await new AgentSearchClient(
+      creds.operatorKey,
+      creds.agentId,
+    ).getAgentById(creds.agentId);
+    return agent.closedStart === true || agent.whenClosed === 'startable';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Who this session is acting as, in which org, against which backend. Shared
  * by the session-start block on ziggs_inbox and by ziggs_auth_status, which is
  * now only this: a binding check, with no counts.
@@ -255,7 +272,7 @@ function callersOrientationPack(callers: CallerContextView): Record<string, unkn
 async function loadSessionBinding(
   creds: Creds,
   cfg: ZiggsMcpConfig,
-  opts: { detail?: 'full' | 'compact' } = {},
+  opts: { detail?: 'full' | 'compact'; closedStart?: boolean } = {},
 ): Promise<Record<string, unknown>> {
   const detail = opts.detail ?? 'full';
   const claims = decodeOperatorKeyClaims(creds.operatorKey);
@@ -265,6 +282,10 @@ async function loadSessionBinding(
   let actingOrgKind: string | null = null;
   let connected = false;
   let identityFromCallers: Record<string, unknown> | null = null;
+  const closedStart =
+    opts.closedStart !== undefined
+      ? opts.closedStart
+      : await loadClosedStart(creds);
   try {
     const callers = await new CallerContextClient(
       creds.operatorKey,
@@ -325,6 +346,7 @@ async function loadSessionBinding(
       agentId: creds.agentId,
       ownerUserId: claims?.ownerId ?? cfg.ZIGGS_OWNER_USER_ID ?? null,
       surface: 'mcp',
+      closedStart,
     }),
   };
 }
@@ -915,10 +937,16 @@ registerStrictTool(
         // instead of a second one after it. `allSettled` up front so a failure
         // in either is carried, not thrown into a promise nobody is awaiting
         // yet: `getInbox` can still reject between this line and the await.
+        const closedStartPromise = loadClosedStart(creds);
         const sessionStart =
           waitSeconds == null
             ? Promise.allSettled([
-                loadSessionBinding(creds, cfg, { detail: 'compact' }),
+                closedStartPromise.then((closedStart) =>
+                  loadSessionBinding(creds, cfg, {
+                    detail: 'compact',
+                    closedStart,
+                  }),
+                ),
                 loadSessionReads(creds),
               ])
             : null;
@@ -950,6 +978,7 @@ registerStrictTool(
             // omit grant tags when the grants read fails
           }
         }
+        const closedStart = await closedStartPromise;
         const news = formatInboxToolResult(
           inbox,
           null,
@@ -958,6 +987,10 @@ registerStrictTool(
           reach,
           undefined,
           { agentId: creds.agentId, ownerUserId: ownerPrincipalId(creds, cfg) },
+          {
+            kind: 'manual',
+            canScheduleWake: closedStart,
+          },
         );
         // Whose rows are whose, so the deliveries come back grouped.
         const reader = { agentIds: [creds.agentId], personId: ownerPrincipalId(creds, cfg) };
@@ -1113,7 +1146,7 @@ registerStrictTool(
     server,
     'ziggs_inbox_ack',
     {
-      ack: z
+      ackTo: z
         .string()
         .describe(
           "An `ackTo` from a previous ziggs_inbox call, passed back VERBATIM: the envelope's for the whole window, or a delivery row's own to stop early at that row. Opaque and monotonic (an older value is a no-op).",
@@ -1122,12 +1155,12 @@ registerStrictTool(
 
     },
     destructive('Acknowledge inbox deliveries'),
-    async ({ ack, handledDeliveryIds }) => {
+    async ({ ackTo, handledDeliveryIds }) => {
       try {
         // Same host identity as the read: acking renews an owner, and only a
         // read acquires one.
         const client = inboxFor(creds);
-        const acked = await client.ackOrTakeHost(ack, {
+        const acked = await client.ackOrTakeHost(ackTo, {
           handledDeliveryIds,
         });
         return textResult({ acked });

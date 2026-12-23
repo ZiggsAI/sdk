@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.44.28
+
+- `ziggs_inbox_ack` takes `ackTo` (same name as the inbox result and connect text).
+- A session card for a task with no agreement names who gave it and does not mention an agreement or an artifact.
+- Inbox session continuation uses the assistant's closed-start stamp: standby on says it can come back while closed; standby off keeps today's no-wake line.
+
 ## 0.44.27
 
 ## 0.44.26

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.43.21
+
+- `sessionOrientation` takes `closedStart`: when standby stamped a real start, MCP continuation says the assistant can come back while closed (task given, or a task it gave ends).
+- Agent profile reads carry `whenClosed` and `closedStart`. Task and inbox task refs carry `createdBy` / `taskCreatorIsYou` so a card can say who gave the work.
+
 ## 0.43.20
 
 ## 0.43.19

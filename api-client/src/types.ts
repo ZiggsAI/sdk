@@ -117,6 +117,10 @@ export interface Task {
   payerId?: string;
   /** Explicit delegation target — id of the agent/user this task is assigned to, or null when unassigned. */
   assigneeId?: string | null;
+  /** Who opened the task (agent or user id). Null only on legacy rows. */
+  createdBy?: string | null;
+  /** Whether this viewer opened the task itself (not the governing agreement). */
+  taskCreatorIsYou?: boolean;
   agreementId?: string;
   /** Compact reference to the governing agreement. Read endpoints
    * never inline the full agreement — fetch it via getAgreement when the
@@ -475,6 +479,8 @@ export interface InboxTaskRef {
   title: string;
   state: string;
   updatedAt: string | null;
+  /** Who opened the task (agent or user id). Null only on legacy rows. */
+  createdBy?: string | null;
 }
 
 /**

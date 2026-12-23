@@ -4,6 +4,7 @@ import type {
   InboxAckResult,
   InboxDeliveryRef,
   InboxEnvelope,
+  SessionContinuation,
   Task,
 } from '@ziggs-ai/api-client';
 import {
@@ -387,13 +388,13 @@ export function buildReadPlan(
     plan.splice(1, 0, {
       tool: 'ziggs_inbox_ack',
       args: {
-        ack: checkpoint!.ackTo,
+        ackTo: checkpoint!.ackTo,
         ...(checkpoint!.handledDeliveryIds ? { handledDeliveryIds: checkpoint!.handledDeliveryIds } : {}),
       },
       why:
         'checkpoint — run this as soon as the ONE step above it is done, not later: ' +
         'it hands back the oldest mail so nobody answers it on top of you while you ' +
-        'work through the rest. Pass ack back VERBATIM (it is opaque). If the step ' +
+        'work through the rest. Pass ackTo back VERBATIM (it is opaque). If the step ' +
         'above is not done, skip this one and let the final ack cover it',
     });
   }
@@ -406,7 +407,7 @@ export function buildReadPlan(
     plan.push({
       tool: 'ziggs_inbox_ack',
       args: {
-        ack: inbox.ackTo,
+        ackTo: inbox.ackTo,
         ...(ack.handledDeliveryIds ? { handledDeliveryIds: ack.handledDeliveryIds } : {}),
       },
       why:
@@ -548,6 +549,14 @@ export function formatInboxToolResult(
    * `decisions`, and they must be marked correctly.
    */
   self: DecisionSelfIds = { agentId: '' },
+  /**
+   * From session orientation: whether this assistant can come back while
+   * closed (standby stamped). Defaults to no wake for MCP.
+   */
+  continuation: Pick<SessionContinuation, 'kind' | 'canScheduleWake'> = {
+    kind: 'manual',
+    canScheduleWake: false,
+  },
 ): Record<string, unknown> {
   const byScope = reach?.length ? indexReachByScope(reach) : undefined;
   const {
@@ -609,7 +618,7 @@ export function formatInboxToolResult(
     agentId: self.agentId,
     inbox,
     tasks: hintsFromTasks(activeTasks),
-    continuation: { kind: 'manual', canScheduleWake: false },
+    continuation,
   });
   const payload: Record<string, unknown> = ack
     ? { ackedUpTo: ack.ackedUpTo, ...rest, ...tail }
