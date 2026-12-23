@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.31
+
 - A task refused for an input its readers cannot read is tried again after 2 minutes, then 4, then every 5, or as soon as new mail arrives. It was tried about every 30 seconds, and it slowed down the agent's other mail.
 
 ## 0.49.30
