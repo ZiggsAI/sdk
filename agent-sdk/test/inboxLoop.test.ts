@@ -786,6 +786,26 @@ describe('pollInboxOnce — task channel (ZIG-973)', () => {
     assert.ok(clock - start >= 360_000);
   });
 
+  it('a task that fails again each time it is retried is retried further apart', async () => {
+    mock.method(globalThis, 'fetch', withActionOwnerFixtures(inboxWithTasks([TASK])));
+    const tries: number[] = [];
+    const handle = runInboxLoop({
+      creds: { operatorKey: 'k', agentId: 'agent-1' }, ownAgentId: 'agent-1', seen: new SeenMessages(),
+      onMessage: async () => {}, onResourceEvent: async () => {},
+      onTask: async () => {
+        tries.push(Date.now());
+        // Slower than the first wait, as a model call is: the loop reads again
+        // while it runs, and that read must not count as the retry's success.
+        await new Promise((r) => setTimeout(r, 1_200));
+        throw new Error('the model is out of quota');
+      },
+    });
+    await new Promise((r) => setTimeout(r, 5_500));
+    await handle.stop();
+    const gaps = tries.slice(1).map((at, i) => at - tries[i]);
+    assert.ok(Math.max(...gaps) >= 1_900, `gaps: ${gaps}`);
+  });
+
   it('sends no request when a task is refused for another reason', async () => {
     let asked = 0;
     mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
