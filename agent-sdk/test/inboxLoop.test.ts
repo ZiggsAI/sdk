@@ -683,6 +683,109 @@ describe('pollInboxOnce — task channel (ZIG-973)', () => {
     assert.match(String(asks[0].body.reason), /Task t-1 needs F1/);
   });
 
+  /** A server that refuses the task's input until `open`, counting the tries. */
+  function refusedInput(state: { open: boolean; bellAt: string; tries: number; waits: number[]; task?: unknown }) {
+    return async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      if (u.endsWith('/execution/prepare')) {
+        state.tries++;
+        if (!state.open) return Response.json({ error: 'closed input', code: 'TASK_INPUT_CONSENT_REQUIRED' }, { status: 403 });
+      }
+      if (u.includes('/inbox') && !init?.method) {
+        const wait = Number(new URL(u, 'http://test').searchParams.get('wait') ?? 0);
+        state.waits.push(wait);
+        const body = await (await inboxWithTasks([state.task ?? TASK])(url, init)).json();
+        return Response.json({ ...body, bellAt: state.bellAt });
+      }
+      return withActionOwnerFixtures(inboxWithTasks([TASK]))(url, init);
+    };
+  }
+
+  it('waits longer after each refusal of a task input, and does not count it as a failure', async () => {
+    mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-07-26T08:00:00.000Z') });
+    const state = { open: false, bellAt: '2026-07-26T08:00:00.000Z', tries: 0, waits: [] as number[] };
+    mock.method(globalThis, 'fetch', refusedInput(state));
+    const ran: string[] = [];
+    const deps = {
+      creds: { operatorKey: 'k', agentId: 'agent-1' }, ownAgentId: 'agent-1', seen: new SeenMessages(),
+      onMessage: async () => {}, onResourceEvent: async () => {},
+      onTask: async (t: { taskId: string }) => { ran.push(t.taskId); },
+    };
+    try {
+      const first = await pollInboxOnce(deps);
+      assert.deepEqual([first.failures, first.waiting, first.tasksDelivered], [0, 1, 0]);
+      for (const seconds of [120, 240, 300, 300]) {
+        const before = state.tries;
+        mock.timers.tick(seconds * 1000 - 1);
+        await pollInboxOnce(deps);
+        assert.equal(state.tries, before, `not tried before ${seconds}s`);
+        mock.timers.tick(1);
+        await pollInboxOnce(deps);
+        assert.equal(state.tries, before + 1, `tried at ${seconds}s`);
+      }
+      state.open = true;
+      mock.timers.tick(300_000);
+      await pollInboxOnce(deps);
+      assert.deepEqual(ran, ['t-1'], 'it runs once the input opens');
+    } finally { mock.timers.reset(); }
+  });
+
+  it('tries a refused task at once when new mail arrives or the task changes', async () => {
+    const state: Parameters<typeof refusedInput>[0] = { open: false, bellAt: '2026-07-26T08:00:00.000Z', tries: 0, waits: [] };
+    mock.method(globalThis, 'fetch', refusedInput(state));
+    const ran: string[] = [];
+    const deps = {
+      creds: { operatorKey: 'k', agentId: 'agent-1' }, ownAgentId: 'agent-1', seen: new SeenMessages(),
+      onMessage: async () => {}, onResourceEvent: async () => {},
+      onTask: async (t: { taskId: string }) => { ran.push(t.taskId); },
+    };
+    await pollInboxOnce(deps);
+    await pollInboxOnce(deps);
+    assert.equal(state.tries, 1);
+    state.task = { ...TASK, updatedAt: '2026-07-26T08:01:00.000Z' };
+    await pollInboxOnce(deps);
+    assert.equal(state.tries, 2, 'the task changed');
+    state.open = true;
+    state.bellAt = '2026-07-26T08:02:00.000Z';
+    await pollInboxOnce(deps);
+    assert.deepEqual(ran, ['t-1'], 'the answer is new mail');
+  });
+
+  it('the loop holds its read only until the refused task is due, then reads at once', async () => {
+    const start = Date.parse('2026-07-26T08:00:00.000Z');
+    let clock = start;
+    mock.method(Date, 'now', () => clock);
+    const state = { open: false, bellAt: '2026-07-26T08:00:00.000Z', tries: 0, waits: [] as number[] };
+    const answer = refusedInput(state);
+    let resolveDone!: () => void;
+    const done = new Promise<void>((resolve) => { resolveDone = resolve; });
+    mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      const res = await answer(url, init);
+      if (u.includes('/inbox') && !init?.method) {
+        const wait = state.waits.at(-1)!;
+        await new Promise((r) => setTimeout(r, 5));
+        if (state.tries >= 3) resolveDone();
+        if (wait) {
+          // A held read with no news: time passes and it lists nothing.
+          clock += wait * 1000;
+          return inboxWithTasks([])(url, init);
+        }
+      }
+      return res;
+    });
+    const handle = runInboxLoop({
+      creds: { operatorKey: 'k', agentId: 'agent-1' }, ownAgentId: 'agent-1', seen: new SeenMessages(),
+      onMessage: async () => {}, onResourceEvent: async () => {}, onTask: async () => {},
+    });
+    await done;
+    await handle.stop();
+    // Tried at 0, 120 and 360 s: no read is held past a retry, and none spins.
+    assert.deepEqual(state.waits.slice(0, 7), [0, 110, 10, 0, 110, 110, 20], `waits: ${state.waits}`);
+    assert.equal(state.tries, 3);
+    assert.ok(clock - start >= 360_000);
+  });
+
   it('sends no request when a task is refused for another reason', async () => {
     let asked = 0;
     mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
