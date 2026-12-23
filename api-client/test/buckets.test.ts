@@ -36,6 +36,17 @@ function record(answer: unknown = {}): Call[] {
       headers: (init?.headers as Record<string, string>) ?? {},
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
     });
+    // bucket_send reads contents to name the brain's people as readers.
+    if (String(url).includes('/contents') && (init?.method ?? 'GET') === 'GET') {
+      return new Response(
+        JSON.stringify({
+          bucket: { bucketId: 'bkt_1', name: 'Q3', audience: ['agent-a', 'ben'], revision: 1 },
+          threads: [],
+          other: [],
+        }),
+        { status: 200 },
+      );
+    }
     return new Response(JSON.stringify(answer), { status: 200 });
   });
   return calls;
@@ -178,8 +189,27 @@ describe('bucket tools', () => {
     await assert.rejects(bucketJoinCapability.handler({ bucketId: 'bkt_1' }, env), /from is required/);
   });
 
-  it('sends inside a bucket under the selected run, with no audience', async () => {
-    const calls = record({ outcome: 'created', message: { messageId: 'msg_1' } });
+  it('a reply leaves audience out; a new post names the bucket people as readers ', async () => {
+    const calls: Call[] = [];
+    mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+      calls.push({
+        url: String(url),
+        method: init?.method ?? 'GET',
+        headers: (init?.headers as Record<string, string>) ?? {},
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      });
+      if (String(url).includes('/buckets/bkt_1/contents')) {
+        return new Response(
+          JSON.stringify({
+            bucket: { bucketId: 'bkt_1', name: 'Q3', audience: ['agent-a', 'ben', 'cara'], revision: 1 },
+            threads: [],
+            other: [],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ outcome: 'created', message: { messageId: 'msg_1' } }), { status: 200 });
+    });
     await withAssistantRequest({ executionContextId: 'xec_1' }, () =>
       bucketSendCapability.handler(
         { bucketId: 'bkt_1', text: 'Numbers are in', recipients: ['ben'], intent: 'request', replyTo: 'msg_0', operationId: 'op-1' },
@@ -195,11 +225,15 @@ describe('bucket tools', () => {
       intent: 'request',
       relationships: { replyToMessageId: 'msg_0' },
     });
+    assert.ok(!('audience' in (calls[0]?.body as object)));
     await bucketSendCapability.handler({ bucketId: 'bkt_1', text: 'FYI' }, env);
-    const fyi = calls[1]?.body as Record<string, unknown>;
+    assert.match(calls[1]?.url ?? '', /\/buckets\/bkt_1\/contents/);
+    assert.equal(calls[1]?.method, 'GET');
+    const fyi = calls[2]?.body as Record<string, unknown>;
+    assert.match(calls[2]?.url ?? '', /\/buckets\/bkt_1\/send$/);
     assert.match(String(fyi['operationId']), /^bucket-send-/);
     assert.equal(fyi['intent'], 'fyi');
-    assert.ok(!('audience' in fyi));
+    assert.deepEqual(fyi['audience'], { kind: 'explicit', principalIds: ['agent-a', 'ben', 'cara'] });
     await assert.rejects(bucketSendCapability.handler({ bucketId: 'bkt_1', text: ' ' }, env), /text is required/);
   });
 
@@ -284,8 +318,9 @@ describe('bucket tools', () => {
       { ...env, serviceAgreementId: 'agr_wake' },
     );
     await bucketSendCapability.handler({ bucketId: 'bkt_1', text: 'Hi' }, env);
+    const sends = calls.filter((c) => String(c.url).includes('/send'));
     assert.deepEqual(
-      calls.map((c) => (c.body as Record<string, unknown>)['mandate']),
+      sends.map((c) => (c.body as Record<string, unknown>)['mandate']),
       [{ agreementId: 'agr_wake' }, { agreementId: 'agr_named', taskId: 't_1' }, undefined],
     );
   });

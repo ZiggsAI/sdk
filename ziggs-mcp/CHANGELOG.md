@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.44.31
+
+- `ziggs_bucket_send` names the brain's people as readers of a new post (api-client).
+
 ## 0.44.30
 
 - `hasActionable` / `actionCount` count assigned ready deliveries, not only decisions and tasks, so a host that reads only the flags still wakes for forYou mail.

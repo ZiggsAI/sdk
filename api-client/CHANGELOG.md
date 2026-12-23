@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.22
+
+- `bucket_send` names the bucket's people as readers of a new post so everyone in the brain can open it.
+
 ## 0.43.21
 
 - `sessionOrientation` takes `closedStart`: when standby stamped a real start, MCP continuation says the assistant can come back while closed (task given, or a task it gave ends).

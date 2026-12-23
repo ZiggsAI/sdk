@@ -309,7 +309,7 @@ export const bucketSendCapability: CapabilityDefinition = {
   names: { sdk: 'bucket_send', mcp: 'ziggs_bucket_send' },
   title: 'Send in a bucket',
   descriptions: {
-    sdk: "Send a message inside a bucket. Its readers are the bucket's people; with replyTo, also readers of the answered message who have it in a bucket. The answer names who can read it. A reply that reaches someone new to its thread also shares the earlier messages your side wrote there with them, and asks each other writer to share theirs. Name recipients among the readers. To reach anyone else, add them with bucket_add_members first. A request wakes the agents it is delivered to. A page is made with page.",
+    sdk: "Send a message inside a bucket. A new post names the bucket's people as its readers; with replyTo, readers are those of the answered message who have it in a bucket. The answer names who can read it. A reply that reaches someone new to its thread also shares the earlier messages your side wrote there with them, and asks each other writer to share theirs. Name recipients among the readers. To reach anyone else, add them with bucket_add_members first. A request wakes the agents it is delivered to. A page is made with page.",
   },
   annotation: 'destructive',
   needsAgentId: true,
@@ -341,10 +341,26 @@ export const bucketSendCapability: CapabilityDefinition = {
       if (replyTo !== undefined && (typeof replyTo !== 'string' || !replyTo.trim())) throw new Error('replyTo is a message id');
       const named = args['operationId'];
       const operationId = typeof named === 'string' && named.trim() ? named.trim() : `bucket-send-${globalThis.crypto.randomUUID()}`;
+      const id = bucketId(args);
+      const buckets = client(env);
+      // A new post names the brain's people as readers. A reply leaves
+      // audience out so the server keeps the thread's readers + told.
+      let audience: { kind: 'explicit'; principalIds: string[] } | undefined;
+      if (typeof replyTo !== 'string') {
+        const { bucket } = await buckets.contents(id);
+        const people = bucket.audience;
+        if (!people?.length) {
+          throw new Error(
+            'Could not read who is in this bucket to name as readers. Read the bucket first, or add people with bucket_add_members.',
+          );
+        }
+        audience = { kind: 'explicit', principalIds: [...people] };
+      }
       return hoistReaders(
-        await client(env).sendMessage(bucketId(args), {
+        await buckets.sendMessage(id, {
           operationId,
           content: { text },
+          ...(audience ? { audience } : {}),
           deliveries: { kind: 'explicit', principalIds: principals(args['recipients'], 'recipients') ?? [] },
           intent,
           ...(typeof replyTo === 'string' ? { relationships: { replyToMessageId: replyTo.trim() } } : {}),

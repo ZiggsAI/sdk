@@ -36,11 +36,13 @@ export type {
 };
 
 /**
- * A message sent inside a bucket: its readers are the bucket's people, and for
- * a reply that names the message it answers, those who read that message and
- * have it in a bucket of theirs. Work goes in only with its other side here.
+ * A message sent inside a bucket. A new post names the bucket's people as
+ * readers (`audience`). A reply may omit audience so the server fills the
+ * thread's readers plus who is told. Work goes in only with its other side here.
  */
-export type BucketMessage = Omit<MessageCommand, 'audience'>;
+export type BucketMessage = Omit<MessageCommand, 'audience'> & {
+  audience?: MessageCommand['audience'];
+};
 
 /**
  * Someone to put in a bucket. A person in more than one workspace with you is
