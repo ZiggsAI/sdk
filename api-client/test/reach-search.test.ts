@@ -15,9 +15,11 @@ function searchResponse(extra: Record<string, unknown> = {}) {
     JSON.stringify({
       items: [
         {
-          id: 'thr_1',
+          id: 'msg_match',
           kind: 'thread',
-          title: 'Price list for Dana',
+          title: 'Monday works for West Market',
+          updated: '2026-12-22T12:00:00.000Z',
+          readWith: { call: 'message_read', id: 'msg_match' },
           actions: [{ id: 'open', label: 'Open' }],
           body: 'the whole message must not leak',
         },
@@ -50,7 +52,13 @@ describe('reach_search', () => {
     assert.match(calledUrl, /limit=10/);
     assert.equal(out.how, 'meaning');
     assert.deepEqual(out.items, [
-      { id: 'thr_1', kind: 'thread', title: 'Price list for Dana' },
+      {
+        id: 'msg_match',
+        kind: 'thread',
+        title: 'Monday works for West Market',
+        updated: '2026-12-22T12:00:00.000Z',
+        readWith: { call: 'message_read', id: 'msg_match' },
+      },
     ]);
     assert.equal('actions' in (out.items[0] as object), false);
     assert.equal('body' in (out.items[0] as object), false);
@@ -72,7 +80,11 @@ describe('reach_search', () => {
       how: string;
     };
     assert.equal(out.how, 'meaning');
-    assert.equal(out.items[0]?.id, 'thr_1');
+    assert.equal(out.items[0]?.id, 'msg_match');
+    assert.equal(
+      (out.items[0] as { readWith?: { call: string } }).readWith?.call,
+      'message_read',
+    );
   });
 
   it('refuses a blank query without calling the server', async () => {

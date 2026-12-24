@@ -217,7 +217,7 @@ const BRIEFS: Record<string, BriefEntry> = {
     does: 'Searches artifacts you can read by name, filename or body. coverage and notSearched say what was and was not searched.',
   },
   ziggs_reach_search: {
-    does: 'Searches readable threads, files and tasks by meaning or words. Each hit has a title and an id accepted by ziggs_open. how is meaning, words or unavailable.',
+    does: 'Searches readable threads, files and tasks by meaning or words. Thread hits: matching message (message_read). Task/file hits: open. how is meaning, words or unavailable.',
     when: 'finding something already seen, in your own words',
   },
   ziggs_message_send: {

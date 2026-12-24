@@ -209,6 +209,25 @@ describe('summarizeContext / buildClaudeEventPrompt (ZIG-777)', () => {
     });
   }
 
+  it('keeps each history message task link and taskStory', () => {
+    const out = summarizeContext({
+      history: [
+        {
+          messageId: 'm1',
+          sender: { id: 'a' },
+          timestamp: 1,
+          text: 'cleared',
+          taskStory: 'linked',
+          relationships: { taskIds: ['T1'] },
+        },
+      ],
+      agreements: [],
+      users: [],
+    });
+    assert.match(out, /"taskId":\["T1"\]/);
+    assert.match(out, /"taskStory":"linked"/);
+  });
+
   it('summarizes a context snapshot (and empties on null)', () => {
     assert.equal(summarizeContext(null), '');
     assert.equal(

@@ -4,11 +4,18 @@ import { buildOperatorHeaders } from './operatorHeaders.js';
 
 export type ReachSearchHow = 'meaning' | 'words' | 'unavailable';
 
-/** Title and id to open. Never the whole message, task or file. */
+/** Short hit. Thread hits name message_read; task/file hits use open. */
 export interface ReachSearchHit {
   id: string;
   kind: string;
   title: string | null;
+  /** When the matching row was written (ISO). */
+  updated?: string | null;
+  /**
+   * When open does not take this id: the call that reads the match
+   * (thread hits are the matching message).
+   */
+  readWith?: { call: 'message_read'; id: string };
 }
 
 export interface ReachSearchResult {
@@ -18,23 +25,40 @@ export interface ReachSearchResult {
   how: ReachSearchHow;
 }
 
-function hit(row: Partial<ReachSearchHit> | null | undefined): ReachSearchHit | null {
+function hit(row: Partial<ReachSearchHit> & Record<string, unknown> | null | undefined): ReachSearchHit | null {
   if (!row || typeof row.id !== 'string' || !row.id) return null;
-  return {
+  const out: ReachSearchHit = {
     id: row.id,
     kind: typeof row.kind === 'string' ? row.kind : '',
     title: typeof row.title === 'string' ? row.title : null,
   };
+  if (typeof row.updated === 'string') out.updated = row.updated;
+  else if (row.updated === null) out.updated = null;
+  const readWith = row.readWith;
+  if (
+    readWith &&
+    typeof readWith === 'object' &&
+    (readWith as { call?: string }).call === 'message_read' &&
+    typeof (readWith as { id?: string }).id === 'string'
+  ) {
+    out.readWith = {
+      call: 'message_read',
+      id: (readWith as { id: string }).id,
+    };
+  }
+  return out;
 }
 
 function hits(rows: unknown): ReachSearchHit[] {
   if (!Array.isArray(rows)) return [];
-  return rows.map((row) => hit(row as Partial<ReachSearchHit>)).filter((row): row is ReachSearchHit => !!row);
+  return rows
+    .map((row) => hit(row as Partial<ReachSearchHit> & Record<string, unknown>))
+    .filter((row): row is ReachSearchHit => !!row);
 }
 
 /**
  * GET /reach/search — threads, tasks and files the caller may read, best first.
- * Grants filter the search; this client only keeps the short hit (id, kind, title).
+ * Grants filter the search; this client keeps the short hit only.
  */
 export class ReachSearchClient {
   private readonly operatorKey: string;
