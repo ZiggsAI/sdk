@@ -150,8 +150,8 @@ export const appListCapability: CapabilityDefinition = {
   descriptions: {
     sdk:
       "List the apps shared with you: put in a brain you are in, or given to you directly. " +
-      "Each row is the app's name, whether it is an MCP server or a built-in connector, who gave it, and its limits (allowed tools, end date). " +
-      "Name one app to see what it can do: an MCP server's tools, or a connector's actions. Pass tools:[\"<name>\"] for those tools' full parameters before calling one with arguments. " +
+      "Each row is the app's name, whether it is an MCP server or a built-in connector, who gave it, its limits (allowed tools, end date), and a short summary of what you can check or do when the server has one. " +
+      "Name one app to see its tools or actions in full. Pass tools:[\"<name>\"] for those tools' full parameters before calling one with arguments. " +
       "The grant is all that decides; no task is needed.",
   },
   annotation: "read-only",

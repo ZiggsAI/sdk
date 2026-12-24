@@ -99,7 +99,7 @@ See [references/grants-and-approvals.md](references/grants-and-approvals.md).
 
 An app is an MCP server or a built-in connector (GitHub, Jira) that someone shared with you: put in a brain you are in, or given to you directly.
 
-- **`ziggs_app_list`** with no arguments lists your apps: name, kind, who gave it, and its limits (allowed tools, end date).
+- **`ziggs_app_list`** with no arguments lists your apps: name, kind, who gave it, its limits (allowed tools, end date), and a short summary of what you can check or do when one is available.
 - Name one app (`app`: its id or name) to see its tools. Pass `tools: ["<name>"]` for those tools' parameters before calling one with arguments.
 - **`ziggs_app_call`** runs one tool: `app`, `tool` and `args`. Ziggs routes it to the app and checks your grant on every call. You never see the credential, and no task is needed.
 

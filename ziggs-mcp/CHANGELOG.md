@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.44.36
+
+- `ziggs_app_list` skill text: each app may include a short summary of what you can check or do.
+
 ## 0.44.35
 
 - The `nextCheckAt` description no longer says every later write is refused: only a run started for the task stops writing after it.
