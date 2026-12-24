@@ -176,6 +176,11 @@ export interface Task {
    */
   dueAt?: string | null;
   /**
+   * When the holder looks at this task again. Until then nobody starts it,
+   * and it is not stuck. Null when no check is arranged.
+   */
+  nextCheckAt?: string | null;
+  /**
    * How often the holder may remind, and how many times at most.
    * `everyMinutes` is a floor, not a schedule: remind later, never sooner.
    * The budget is per person asked, after the first ask.

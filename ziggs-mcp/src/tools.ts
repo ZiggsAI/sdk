@@ -1360,6 +1360,12 @@ registerStrictTool(
         .describe(
           'Deadline, ISO 8601 (e.g. 2026-09-12T17:00:00Z). Whoever holds this task posts what it has and where it is stuck at the deadline, to the task’s authorized recipients, and then stops. A deadline already past is refused.',
         ),
+      nextCheckAt: z
+        .string()
+        .optional()
+        .describe(
+          'Start later, ISO 8601: nobody starts the task before this time, then its holder gets it once. Not after dueAt.',
+        ),
       checkBack: z
         .object({
           everyMinutes: z
@@ -1399,6 +1405,7 @@ registerStrictTool(
       planReviewTiming,
       requireMidWorkPlanAck,
       dueAt,
+      nextCheckAt,
       checkBack,
       sources,
       fromMessageId,
@@ -1423,6 +1430,7 @@ registerStrictTool(
             planReviewTiming,
             requireMidWorkPlanAck,
             dueAt,
+            nextCheckAt,
             checkBack,
           },
           creds,
@@ -1566,7 +1574,7 @@ registerStrictTool(
           }),
         )
         .optional()
-        .describe('The steps that changed. Do not resend the rest of the plan. Omit it only when this call is nothing but a waitingOn.'),
+        .describe('The steps that changed. Do not resend the rest of the plan. Omit it only for a bare waitingOn or nextCheckAt.'),
       waitingOn: z
         .object({
           kind: z.enum(['user', 'agent']).describe('Whether the answer has to come from a person or an agent.'),
@@ -1577,14 +1585,21 @@ registerStrictTool(
         .describe(
           'Who this task now waits on, because you just asked them. Send it with the progress you post when you ask, or on its own, with no steps, for an ask that produced no other progress. Your person sees the task as waiting on them instead of as running. It stays until a later write sends waitingOn again (a new person, or null). Progress that does not mention it leaves it. A terminal state clears it. Send null to clear it yourself.',
         ),
+      nextCheckAt: z
+        .string()
+        .nullable()
+        .optional()
+        .describe(
+          'When you look at this task again, ISO 8601, for work kept open on purpose. Until then nobody starts it and it is not stuck, so you may stop without a result; then you get it again (standby starts you if closed). Send it last: after it this session cannot write on the task. Not after dueAt. null: workable now.',
+        ),
     },
     destructive('Update named task plan steps'),
-    async ({ taskId, steps, waitingOn }) => {
+    async ({ taskId, steps, waitingOn, nextCheckAt }) => {
       try {
         const named = (steps ?? []) as PlanStepPatch[];
-        if (named.length === 0 && waitingOn === undefined) {
+        if (named.length === 0 && waitingOn === undefined && nextCheckAt === undefined) {
           throw new Error(
-            'Name the steps that changed, or pass waitingOn on its own when the ask produced no other progress.',
+            'Name the steps that changed, or pass waitingOn or nextCheckAt on its own.',
           );
         }
         const confirm = await updateTaskPlanSteps(
@@ -1592,6 +1607,7 @@ registerStrictTool(
           named,
           creds,
           waitingOn as { kind: 'user' | 'agent'; id: string } | null | undefined,
+          nextCheckAt,
         );
         return textResult(confirm);
       } catch (e) {

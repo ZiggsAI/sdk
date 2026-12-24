@@ -44,8 +44,13 @@ export function endedTask(event: unknown): string | undefined {
 /** Which task, and nothing else. The assistant reads the task itself. */
 export function startPrompt(taskId: string, kind: Cause['kind'] = 'task'): string {
   return kind === 'task'
-    ? `Ziggs task ${taskId} is assigned to you. Read it with your Ziggs tools, do it, and record its result on the task. If you cannot do it, record it as failed and say why. Nobody is watching this session.`
+    ? `Ziggs task ${taskId} is assigned to you. Read it with your Ziggs tools, do it, and record its result on the task. If you cannot do it, record it as failed and say why. If the work goes on later, such as a check before a deadline, post your progress with nextCheckAt set to when you look again, and stop: you are started again then. Nobody is watching this session.`
     : `Ziggs task ${taskId}, which you gave, has ended. Read it and its result with your Ziggs tools, and carry on with what you gave it for. If it was part of a task assigned to you, record that task's result. Nobody is watching this session.`;
+}
+
+/** The assistant arranged to look at this task again later. */
+export function waitsForCheck(task: { nextCheckAt?: string | null }, now = Date.now()): boolean {
+  return !!task.nextCheckAt && new Date(task.nextCheckAt).getTime() > now;
 }
 
 /** Read outside the run: once the task is closed, the run that closed it may not read it. */
@@ -56,6 +61,9 @@ async function recordFailure(input: TickInput, taskId: string, problem: string, 
   // It may have recorded the result and failed afterwards. Then the result stands.
   const now = await look(() => getTask(taskId, creds));
   if (now.state !== 'active' || now.assigneeId !== creds.agentId) return false;
+  // It arranged to look again later: ending this run is what it meant to do.
+  // The server starts it again at that time.
+  if (waitsForCheck(now)) return false;
   // It gave part of the work away and waits: the end of that part starts it again.
   if ((await look(() => getSubtasks(taskId, creds))).some(part => part.state === 'active')) return false;
   const saved = await input.eff({

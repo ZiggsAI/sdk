@@ -229,6 +229,12 @@ export interface CreateTaskData {
    */
   dueAt?: string;
   /**
+   * Make the task already waiting: nobody starts it before this time, ISO
+   * 8601. At the time it is handed to its holder once. Must be in the future
+   * and not after `dueAt`.
+   */
+  nextCheckAt?: string;
+  /**
    * Reminder cadence and budget for work somebody has to be chased about
    * Both halves are required together: a cadence with no budget is
    * an open-ended wake loop, and one reminder is one wake, so the server
@@ -608,13 +614,19 @@ export async function updateTaskPlanSteps(
   patches: PlanStepPatch[],
   creds: Creds,
   waitingOn?: TaskWaitingOn | null,
+  /**
+   * When the holder looks at the task again (ISO 8601), or null to make it
+   * workable now. Applied after the steps: from then on nobody starts the task
+   * until the time, and this session can no longer write on it.
+   */
+  nextCheckAt?: string | null,
 ): Promise<TaskWriteConfirm> {
   if (!taskId) throw new Error('updateTaskPlanSteps: taskId is required');
   const named = Array.isArray(patches) ? patches : [];
   // A bare waiting-on write is the ask that produced no other progress, and
   // the route takes it on its own. Without this the only way to say "I asked
-  // Dana" was to invent a plan step to tick.
-  if (named.length === 0 && !waitingOn) {
+  // Dana" was to invent a plan step to tick. A bare next check is the same.
+  if (named.length === 0 && !waitingOn && nextCheckAt === undefined) {
     throw new Error('updateTaskPlanSteps: patches must name at least one step');
   }
   for (const patch of named) {
@@ -629,6 +641,7 @@ export async function updateTaskPlanSteps(
     body: JSON.stringify({
       ...(named.length > 0 ? { patches: named } : {}),
       ...(waitingOn !== undefined ? { waitingOn } : {}),
+      ...(nextCheckAt !== undefined ? { nextCheckAt } : {}),
     }),
   });
 

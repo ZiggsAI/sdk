@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { applySettings, fillArgs, parseEntry, readEntry, refuseUnheld, shippedEntries } from '../src/standby/entry.js';
 import { findProgram } from '../src/standby/findProgram.js';
 import { serveRunConnection, writeRunConnection } from '../src/standby/runConnection.js';
-import { endedTask, recordedOrLogged, startPrompt, tasksToStart } from '../src/standby/runStandby.js';
+import { endedTask, recordedOrLogged, startPrompt, tasksToStart, waitsForCheck } from '../src/standby/runStandby.js';
 import { reportClosedStart } from '../src/standby/closedStart.js';
 import { getBackendUrl } from '@ziggs-ai/api-client';
 import { writeStoredKey } from '../src/keyStore.js';
@@ -42,6 +42,7 @@ test('only an active task assigned to this assistant starts it; a message never 
   assert.deepEqual(tasksToStart({ type: 'message', taskId: 't1' }, 'me'), []);
   assert.match(startPrompt('t1'), /t1/);
   assert.match(startPrompt('t1'), /Read it with your Ziggs tools, do it, and record its result/);
+  assert.match(startPrompt('t1'), /nextCheckAt set to when you look again/);
 });
 
 test('the assistant runs in the folder, with the variables its entry sets and without those it removes, and its exit code comes back', async () => {
@@ -419,4 +420,12 @@ test('on a Mac it says where to allow it, since macOS lists it as Node.js Founda
   const manager = launchd(async () => ({ ok: true, output: '' }), () => 501);
   assert.match(await manager.caveat!() ?? '', /Node\.js Foundation/);
   assert.match(manager.notRunning ?? '', /Allow in the Background.*ziggs standby on/);
+});
+
+test('a task waiting for a check its assistant arranged is not a failure to record', () => {
+  const now = Date.parse('2026-12-24T00:00:00Z');
+  assert.equal(waitsForCheck({ nextCheckAt: '2026-12-26T12:00:00Z' }, now), true);
+  assert.equal(waitsForCheck({ nextCheckAt: '2026-12-23T12:00:00Z' }, now), false);
+  assert.equal(waitsForCheck({ nextCheckAt: null }, now), false);
+  assert.equal(waitsForCheck({}, now), false);
 });
