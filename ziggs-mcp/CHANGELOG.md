@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.44.37
+
 ## 0.44.36
 
 - `ziggs_app_list` skill text: each app may include a short summary of what you can check or do.
