@@ -28,6 +28,13 @@ describe('AX-08: the hosted protocol and its tool descriptions agree', () => {
     assert.match(CLAUDE_SDK_PROTOCOL, /send them the deliverable in chat as well/);
   });
 
+  it('message_send and the protocol both say a request records who answered', () => {
+    const send = description(messageSendTool);
+    assert.doesNotMatch(send, /nothing records whether a request was answered/i);
+    assert.match(send, /request records who answered/i);
+    assert.match(CLAUDE_SDK_PROTOCOL, /request records who answered and how/);
+  });
+
   it('chat never stands in for closing the task, on either surface', () => {
     assert.match(description(messageSendTool), /task results remain task operations/);
     assert.match(CLAUDE_SDK_PROTOCOL, /never stands in for closing the task/);

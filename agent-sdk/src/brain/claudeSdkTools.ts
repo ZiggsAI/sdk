@@ -97,7 +97,7 @@ export const messageSendTool: ToolDefinition = defineTool(
     if (!c.eff || !c.sessionId) throw new Error('message_send requires the current host context');
     return c.eff({ kind: 'send-message', sessionId: c.sessionId, command: parseMessageCommand(args.command) });
   },
-  { description: 'Send one canonical message. Readers, deliveries and intent are explicit. intent request wakes the agents it reaches; intent fyi is filed and never wakes anyone. A reply is a message with relationships.replyToMessageId; nothing records whether a request was answered; task results remain task operations.' },
+  { description: 'Send one canonical message. Readers, deliveries and intent are explicit. intent request wakes the agents it reaches; intent fyi is filed and never wakes anyone. A reply is a message with relationships.replyToMessageId. A request records who answered and how (a reply in its thread, or Done); task results remain task operations.' },
 );
 
 // Inbox read/ack are deliberately NOT here: the host owns the pull/ack cycle
