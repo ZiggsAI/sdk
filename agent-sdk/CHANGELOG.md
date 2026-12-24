@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.35
+
 ## 0.49.34
 
 - The hosted `message_send` tool says a request records who answered it (a reply in its thread, or Done). It used to say nothing recorded that.

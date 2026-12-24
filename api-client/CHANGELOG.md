@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.24
+
 ## 0.43.23
 
 - `updateTaskPlanSteps` takes `nextCheckAt`, `CreateTaskData` has `nextCheckAt`, and `Task` carries it.

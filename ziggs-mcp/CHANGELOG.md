@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.44.35
+
 - The `nextCheckAt` description no longer says every later write is refused: only a run started for the task stops writing after it.
 
 ## 0.44.34
