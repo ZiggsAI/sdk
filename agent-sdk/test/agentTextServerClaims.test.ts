@@ -13,7 +13,7 @@ import { reachSearchCapability } from '../../api-client/src/capabilities/context
 /**
  * Lab steps for agent-facing claims that must match the server.
  * Each step fails when the text and the behaviour part ways again.
- * (Roeto Share / Add to brain is pinned in agentplus roeto-assistant tests.)
+ * (Roeto Share / Add to brain is pinned on the hosted Roeto assistant tests.)
  */
 describe('agent text matches the server', () => {
   const here = dirname(fileURLToPath(import.meta.url));
