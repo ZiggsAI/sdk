@@ -262,7 +262,7 @@ const BRIEFS: Record<string, BriefEntry> = {
 
   // Tasks
   ziggs_task_create: {
-    does: 'Gives someone a task: person, teammate, agent, or agreement party. fromMessageId links a request delivered to you. dueAt and checkBack chase deadlines.',
+    does: 'Gives someone a task: person, teammate, agent, or agreement party. fromMessageId links a request delivered to you. dueAt and checkBack chase deadlines. nextCheckAt starts it later.',
     changes: 'creates the tasks and notifies their assignees',
   },
   ziggs_task_get: {
@@ -276,7 +276,7 @@ const BRIEFS: Record<string, BriefEntry> = {
     changes: 'the assignee; the previous one loses write on the task',
   },
   ziggs_task_update_steps: {
-    does: 'Updates the status of named plan steps. waitingOn shows who you are waiting on; it stays until a later write sends it again or null.',
+    does: 'Updates the status of named plan steps. waitingOn shows who you are waiting on; it stays until a later write sends it again or null. nextCheckAt: your next look.',
     changes: 'only the steps named',
   },
   ziggs_task_replace_plan: {

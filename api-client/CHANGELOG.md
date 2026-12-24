@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `updateTaskPlanSteps` takes `nextCheckAt`, `CreateTaskData` has `nextCheckAt`, and `Task` carries it.
+
 ## 0.43.22
 
 - `bucket_send` names the bucket's people as readers of a new post so everyone in the brain can open it.

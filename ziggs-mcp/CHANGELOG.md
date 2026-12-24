@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `ziggs_task_create` and `ziggs_task_update_steps` take `nextCheckAt`: the holder arranges when it looks at a task again, and nobody starts the task before then.
+
 ## 0.44.33
 
 ## 0.44.32
