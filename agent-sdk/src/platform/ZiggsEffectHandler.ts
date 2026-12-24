@@ -146,7 +146,7 @@ async function buildSnapshot(
         timestamp: Date.parse(m.timestamp),
         sender: { id: m.sender.isSelf ? agentId : m.sender.ref, type: m.sender.kind },
         receiver: { id: m.recipients[0]?.ref },
-        // ZIG-2783 — keep the task link the model needs.
+        // Keep the task link the model needs.
         ...(mandateTask ? { taskId: mandateTask } : {}),
         ...(taskIds?.length ? { taskIds } : {}),
         ...(typeof m.taskStory === 'string' ? { taskStory: m.taskStory } : {}),

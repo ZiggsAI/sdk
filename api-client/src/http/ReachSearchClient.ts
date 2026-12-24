@@ -13,7 +13,7 @@ export interface ReachSearchHit {
   updated?: string | null;
   /**
    * When open does not take this id: the call that reads the match
-   * (ZIG-2784 — thread hits are the matching message).
+   * (thread hits are the matching message).
    */
   readWith?: { call: 'message_read'; id: string };
 }

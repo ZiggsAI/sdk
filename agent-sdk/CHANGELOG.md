@@ -4,7 +4,7 @@
 
 ## 0.49.33
 
-- Context summary keeps each message's task link and taskStory role (ZIG-2783).
+- Context summary keeps each message's task link and taskStory role.
 
 ## 0.49.32
 

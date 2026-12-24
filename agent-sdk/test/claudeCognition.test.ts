@@ -209,7 +209,7 @@ describe('summarizeContext / buildClaudeEventPrompt (ZIG-777)', () => {
     });
   }
 
-  it('keeps each history message task link and taskStory (ZIG-2783)', () => {
+  it('keeps each history message task link and taskStory', () => {
     const out = summarizeContext({
       history: [
         {
