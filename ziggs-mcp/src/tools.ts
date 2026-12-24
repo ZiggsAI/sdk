@@ -1590,7 +1590,7 @@ registerStrictTool(
         .nullable()
         .optional()
         .describe(
-          'When you look at this task again, ISO 8601, for work kept open on purpose. Until then nobody starts it and it is not stuck, so you may stop without a result; then you get it again (standby starts you if closed). Send it last: after it this session cannot write on the task. Not after dueAt. null: workable now.',
+          'When you look at this task again, ISO 8601, for work kept open on purpose. Until then nobody starts it and it is not stuck, so you may stop without a result; then you get it again (standby starts you if closed). Send it last: a run started for this task cannot write after it. Not after dueAt. null: workable now.',
         ),
     },
     destructive('Update named task plan steps'),
