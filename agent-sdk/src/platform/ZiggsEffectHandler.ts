@@ -136,7 +136,22 @@ async function buildSnapshot(
       throw Object.assign(new Error('Trigger belongs to different work'), { status: 403 });
     if (trigger && opts.workScope?.taskId && trigger.mandate?.taskId !== opts.workScope.taskId)
       throw Object.assign(new Error('Trigger belongs to different task work'), { status: 403 });
-    const present = (m: MessageRecord): HistoryEntry => ({ messageId: m.messageId, text: m.content.text, entryType: 'message', timestamp: Date.parse(m.timestamp), sender: { id: m.sender.isSelf ? agentId : m.sender.ref, type: m.sender.kind }, receiver: { id: m.recipients[0]?.ref } });
+    const present = (m: MessageRecord & { taskStory?: string }): HistoryEntry => {
+      const taskIds = m.relationships?.taskIds;
+      const mandateTask = m.mandate?.taskId;
+      return {
+        messageId: m.messageId,
+        text: m.content.text,
+        entryType: 'message',
+        timestamp: Date.parse(m.timestamp),
+        sender: { id: m.sender.isSelf ? agentId : m.sender.ref, type: m.sender.kind },
+        receiver: { id: m.recipients[0]?.ref },
+        // ZIG-2783 — keep the task link the model needs.
+        ...(mandateTask ? { taskId: mandateTask } : {}),
+        ...(taskIds?.length ? { taskIds } : {}),
+        ...(typeof m.taskStory === 'string' ? { taskStory: m.taskStory } : {}),
+      };
+    };
     const required = trigger ? [present(trigger)] : [];
     const context = { ...snap, messageRecord: trigger, messageMandate: agreementId ? { agreementId, ...(opts.workScope?.taskId ? { taskId: opts.workScope.taskId } : {}) } : trigger?.mandate ?? undefined };
     if (trigger && opts.includeHistory !== false) {
