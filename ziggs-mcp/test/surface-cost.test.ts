@@ -87,6 +87,7 @@ const RETURNED_FIELDS = new Set([
   'shareUrl',
   'whenClosed',
   'workBrief',
+  'readWith',
 ]);
 
 describe('descriptions agree with the tools and with each other (ZIG-2111 / ZIG-2113)', () => {
