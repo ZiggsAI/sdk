@@ -2,11 +2,10 @@
 
 ## Unreleased
 
-- `updateTaskPlanSteps` takes `nextCheckAt`, `CreateTaskData` has `nextCheckAt`, and `Task` carries it.
-- Session orientation says what starts a closed assistant (`startsWhileClosedOn`) and that the server holds task checks (`serverHoldsTaskChecks`). `canScheduleWake` is true only when one of those starts it at a set time, and the standby summary names `nextCheckAt` as the way to promise a check.
-
 ## 0.43.23
 
+- `updateTaskPlanSteps` takes `nextCheckAt`, `CreateTaskData` has `nextCheckAt`, and `Task` carries it.
+- Session orientation says what starts a closed assistant (`startsWhileClosedOn`) and that the server holds task checks (`serverHoldsTaskChecks`). `canScheduleWake` is true only when one of those starts it at a set time, and the standby summary names `nextCheckAt` as the way to promise a check.
 - Reach search thread hits keep the matching message id, time, and `readWith.message_read`.
 
 ## 0.43.22
