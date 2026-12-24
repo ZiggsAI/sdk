@@ -14,9 +14,35 @@ export interface RepresentedPerson {
   kind: 'user';
 }
 
+/**
+ * What starts this assistant while it is closed:
+ * - `task_given`: a task is given to it.
+ * - `task_you_gave_ended`: a task it gave has ended.
+ * - `task_check`: the time it set as `nextCheckAt` on its own task.
+ * - `wake_at`: a timer its own host keeps.
+ */
+export type ClosedStartTrigger =
+  | 'task_given'
+  | 'task_you_gave_ended'
+  | 'task_check'
+  | 'wake_at';
+
 export interface SessionContinuation {
   kind: ContinuationKind;
+  /**
+   * Whether this assistant can promise to come back at a chosen time, by a
+   * mechanism that really starts it: true exactly when `startsWhileClosedOn`
+   * names `task_check` or `wake_at`.
+   */
   canScheduleWake: boolean;
+  /** What starts it while closed. Empty: only a person opening it. */
+  startsWhileClosedOn: ClosedStartTrigger[];
+  /**
+   * The server holds a task until the `nextCheckAt` its holder set, then hands
+   * it out. Always true: it is the server that keeps that clock. Whether that
+   * hand-out also starts a closed assistant is `startsWhileClosedOn`.
+   */
+  serverHoldsTaskChecks: true;
   summary: string;
 }
 
@@ -59,15 +85,19 @@ const PEEK = {
 const MCP_NO_WAKE: SessionContinuation = {
   kind: 'manual',
   canScheduleWake: false,
+  startsWhileClosedOn: [],
+  serverHoldsTaskChecks: true,
   summary:
-    'This MCP session has no wake_at. Unattended inbox checks require a host with monitoring enabled.',
+    'This MCP session has no wake_at and standby is off: nothing starts this assistant while it is closed. A nextCheckAt on a task still holds the task until that time, but you only see it the next time you are opened. Do not promise a check at a set time.',
 };
 
 const MCP_CLOSED_START: SessionContinuation = {
   kind: 'manual',
   canScheduleWake: true,
+  startsWhileClosedOn: ['task_given', 'task_you_gave_ended', 'task_check'],
+  serverHoldsTaskChecks: true,
   summary:
-    'Standby is on. This assistant can be started while closed when a task is given to it, or when a task it gave ends. Promise a later check only with that host wake or a schedule.',
+    'Standby is on. This assistant is started while closed when a task is given to it, when a task it gave ends, or at the nextCheckAt it set on its own task. That is the only way to promise a check at a set time: set nextCheckAt on the task. If standby is off at that time, the task waits until it is on.',
 };
 
 /**
@@ -90,6 +120,13 @@ export function sessionOrientation(
       : {
           kind: 'scheduled',
           canScheduleWake: true,
+          startsWhileClosedOn: [
+            'task_given',
+            'task_you_gave_ended',
+            'task_check',
+            'wake_at',
+          ],
+          serverHoldsTaskChecks: true,
           summary:
             'The hosted runtime can arm wake_at. The brain does not ack; the host owns the inbox loop.',
         },
