@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.25
+
+- `ConnectionApp` carries `summary`: what this caller can check or do on the app, when the server has a safe local line. `app_list` says so.
+
 ## 0.43.24
 
 ## 0.43.23

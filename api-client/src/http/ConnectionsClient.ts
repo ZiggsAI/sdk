@@ -77,6 +77,11 @@ export interface ConnectionApp {
   allowed: string[] | null;
   resources: string[] | null;
   endsAt: string | null;
+  /**
+   * What this caller can check or do, from the grant and local metadata.
+   * Null when the server has no safe summary (listing never contacts the app).
+   */
+  summary?: string | null;
 }
 
 /** A provider the backend can connect, with its actions (GET /connections/providers). */
