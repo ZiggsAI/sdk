@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.49.33
+
+- Context summary keeps each message's task link and taskStory role (ZIG-2783).
+
 ## 0.49.32
 
 - A task that keeps failing (for example while the model's usage limit is reached) is now retried further and further apart, up to 30 seconds. It was retried about every 2 seconds without end.

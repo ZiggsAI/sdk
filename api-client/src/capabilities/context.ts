@@ -652,7 +652,7 @@ export const reachSearchCapability: CapabilityDefinition = {
   title: 'Find threads, files and tasks by meaning',
   descriptions: {
     sdk:
-      'Search threads, files and tasks you can already read, by meaning and by words. Grants decide what can come back; the search only finds and orders. Each hit is a title and the id to open it, never the whole message or file. how is meaning, words, or unavailable. Exact-word file search stays on artifact_find.',
+      'Search threads, files and tasks you can already read, by meaning and by words. Grants decide what can come back; the search only finds and orders. A thread hit is the matching message (id, title, updated, readWith.message_read). A task or file hit is opened with open. Never the whole message or file. how is meaning, words, or unavailable. Exact-word file search stays on artifact_find.',
   },
   annotation: 'read-only',
   params: {

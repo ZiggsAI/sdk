@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.23
+
+- Reach search thread hits keep the matching message id, time, and `readWith.message_read` (ZIG-2784).
+
 ## 0.43.22
 
 - `bucket_send` names the bucket's people as readers of a new post so everyone in the brain can open it.
