@@ -25,6 +25,13 @@ export const INBOX_HOSTS_HEADER = 'X-Ziggs-Inbox-Hosts';
 /** With shared hosts: how many more threads this host can start now. */
 export const INBOX_CAPACITY_HEADER = 'X-Ziggs-Inbox-Capacity';
 
+/** Why a host cannot run its agent's work now. */
+export interface AgentHoldReport {
+  reason: 'usage_limit' | 'billing' | 'key_rejected';
+  /** ISO time of the next try. */
+  retryAt: string;
+}
+
 export class InboxClient {
   private readonly operatorKey: string;
   private readonly agentId?: string;
@@ -258,6 +265,19 @@ export class InboxClient {
       await this.getInbox();
       return await this.ack(upTo, opts);
     }
+  }
+
+  /**
+   * Say that this host cannot run the agent's work because its model provider
+   * refuses the key, and when it tries again; `null` when it can work again.
+   */
+  async reportHold(hold: AgentHoldReport | null): Promise<void> {
+    const res = await fetch(`${this.baseUrl}/inbox/host/hold`, {
+      method: hold ? 'PUT' : 'DELETE',
+      headers: this.headers(),
+      ...(hold ? { body: JSON.stringify(hold) } : {}),
+    });
+    if (!res.ok) throw pollSurfaceError('InboxClient.reportHold', res, await res.text().catch(() => ''));
   }
 
   /**
