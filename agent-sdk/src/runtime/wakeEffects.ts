@@ -54,6 +54,11 @@ export class WakeEffects {
   sentMessage = false;
   taskWrite = false;
   readonly planVersions = new Set<string>();
+  /**
+   * Tasks this wake left waiting on somebody, with the version its last own
+   * write gave them. Saying who it waits on is a finished turn, not a stalled one.
+   */
+  readonly waitingVersions = new Map<string, string>();
   readonly sentMessageKeys = new Set<string>();
   /** Confirmed task writes: work this wake actually performed. */
   private taskWrites: WorkScope[] = [];
@@ -100,6 +105,12 @@ export class WakeEffects {
     if ((name === 'task_replace_plan' || name === 'task_update_plan_step') && id(result.taskId)
       && result.taskId === record(effect.args).taskId && id(result.updatedAt)) {
       this.planVersions.add(JSON.stringify([result.taskId, result.updatedAt]));
+      const taskId = String(result.taskId);
+      const { waitingOn } = record(effect.args);
+      // A later write that does not mention the wait leaves it in place.
+      if (waitingOn === null) this.waitingVersions.delete(taskId);
+      else if (waitingOn !== undefined || this.waitingVersions.has(taskId))
+        this.waitingVersions.set(taskId, String(result.updatedAt));
     }
     // A confirmed task write identifies work actually performed. A broad
     // task_list, arbitrary agreement_get or ids in message prose do not.
