@@ -422,3 +422,29 @@ const directExecution = { contextId: 'direct-execution', actorId: 'agent-test', 
 
 const agreementExecution = { contextId: 'hire-execution', actorId: 'agent-test', principalId: 'customer', agreementId: 'hire',
   taskId: null, position: 'provider', audienceIds: ['customer'], audienceRevision: 'rev' };
+
+test('an agent is not woken by its own word that it waits, and any newer version still wakes it', async t => {
+  let calls = 0;
+  let write: Record<string, unknown> = { taskId: 'task-a', waitingOn: { kind: 'user', id: 'person' } };
+  const h = hostFor(t, async ({ eff }) => {
+    if (++calls === 1 || calls === 3) await eff(tool('task_update_plan_step', 'room-a', write));
+    return completedTick();
+  });
+  let version = 'v2';
+  h.host.registerTool(defineTool('task_update_plan_step', { taskId: 'string', waitingOn: { type: 'object', optional: true } } as never,
+    async () => ({ ok: true, taskId: 'task-a', updatedAt: version })));
+  await h.process({ type: 'message' });
+  const snapshot = (updatedAt: string, waitingOn: unknown) => ({ type: 'task_result', source: 'active-task-snapshot',
+    result: { taskId: 'task-a', assigneeId: 'agent-test', state: 'active', updatedAt, waitingOn } });
+  const waiting = { kind: 'user', id: 'person' };
+  await h.process(snapshot('v2', waiting), 'another-lane');
+  assert.equal(calls, 1, 'its own mark costs no model turn, on whatever lane the task arrives');
+  assert.equal(h.outcomes[1].reason, 'own_plan_snapshot');
+  await h.process(snapshot('v3', waiting));
+  assert.equal(calls, 2, 'a check handed out while it waits is a newer version');
+  version = 'v4';
+  write = { taskId: 'task-a', waitingOn: null };
+  await h.process({ type: 'message' });
+  await h.process(snapshot('v4', null));
+  assert.equal(calls, 4, 'work it said it no longer waits on is not left alone');
+});

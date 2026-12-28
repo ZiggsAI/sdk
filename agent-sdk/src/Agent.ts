@@ -568,6 +568,8 @@ export class Agent {
   private readonly wakeDestination = new AsyncLocalStorage<WakeDestination | undefined>();
   private readonly outboundMessages = new SeenMessages();
   private readonly confirmedPlanVersions = new SeenMessages();
+  /** Task versions this agent itself left waiting on somebody, whatever lane it did it on. */
+  private readonly ownWaitingVersions = new SeenMessages();
 
   /** Live connection providers, per execution: what a grant lists depends on the party the wake acts for. */
   private readonly grantProviderCache = new Map<
@@ -1592,8 +1594,13 @@ export class Agent {
     const incoming = event as { type?: string; events?: unknown[] } | null;
     const events = incoming?.type === 'batch' && Array.isArray(incoming.events) ? incoming.events : [event];
     const remaining = events.filter((item) => {
-      const e = item as { type?: string; source?: string; messageId?: string; result?: { taskId?: string; state?: string; updatedAt?: string; assigneeId?: string } } | null;
+      const e = item as { type?: string; source?: string; messageId?: string; result?: { taskId?: string; state?: string; updatedAt?: string; assigneeId?: string; waitingOn?: unknown } } | null;
       const task = e?.type === 'task_result' ? e.result : undefined;
+      // The inbox lists an open task again under every new version. This one is
+      // the agent's own word that it waits: the answer, a handed-out check or
+      // any other change gives the task a newer version and wakes it as usual.
+      if (e?.source === 'active-task-snapshot' && task?.waitingOn && task.assigneeId === this.options.agentId
+        && this.ownWaitingVersions.has(JSON.stringify([task.taskId, task.updatedAt]))) return false;
       if (this.stateTimers.peek(laneKey)?.kind === 'wake-at'
         && e?.source === 'active-task-snapshot' && (task?.state === 'active' || task?.state === 'in-progress')
         && task?.assigneeId === this.options.agentId && task.taskId && task.updatedAt && this.confirmedPlanVersions.has(
@@ -1941,6 +1948,7 @@ export class Agent {
       // that exact version while this lane has an explicit future wake: a
       // successful but unfinished turn still needs the task poll to recover
       // when it did not schedule its own continuation.
+      for (const version of marks.waitingVersions) this.ownWaitingVersions.mark(JSON.stringify(version));
       if (this.stateTimers.peek(laneKey)?.kind === 'wake-at') {
         for (const version of marks.planVersions) this.confirmedPlanVersions.mark(JSON.stringify([laneKey, version]));
       }
