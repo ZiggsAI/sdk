@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.37
+
 - When the model provider refuses a key (usage limit reached, balance spent, key revoked), agents using that key stop calling the model. One call is tried after 5 minutes, then 10, 20 and every 30, and the waiting work runs once one is answered. The host tells Ziggs, so a task it holds can say why. Before, every agent kept trying about twice a minute per task.
 - An agent that marks its task as waiting on somebody is no longer woken by that mark. The task came back with the next mail as if it were new, and the agent spent two or three model calls finding only its own update. The answer, a planned check or any other change to the task still wakes it.
 

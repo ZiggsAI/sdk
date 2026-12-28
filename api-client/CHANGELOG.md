@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.27
+
 - `InboxClient.reportHold` tells Ziggs that a host cannot run its agent's work because the model provider refuses its key, and when it tries again.
 
 ## 0.43.26
