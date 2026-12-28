@@ -18,6 +18,7 @@ import type { LaneBucket } from './laneKey.js';
 import type { TaskInputRef } from '../types.js';
 import { runtimeLog } from '../shared/runtimeLog.js';
 import { isRateLimited } from '@ziggs-ai/api-client';
+import { isModelKeyHeld, type ModelKeyHold } from '../runtime/modelKeyHold.js';
 
 /**
  * Per-agent inbox long-poll loop (delivery law, phase 4). This is the ONLY way
@@ -147,6 +148,12 @@ export interface InboxLoopDeps {
   onRequest?: (request: InboxRequestRef) => Promise<void>;
   /** Host-only control observation for blocked task assignments; never a model wake. */
   onTaskControlCheck?: (taskId: string) => Promise<void>;
+  /**
+   * The hold on this agent's model key, when its provider refuses it. While it
+   * lasts no wake is started: the work stays pending, the inbox is still read
+   * so the agent stays its host, and the server is told why nothing runs.
+   */
+  modelHold?: () => ModelKeyHold | null;
   label?: string;
   /**
    * How many assigned wakes run at once. Defaults to
@@ -351,6 +358,33 @@ function inboxClient(deps: InboxLoopDeps): InboxClient {
   );
 }
 
+/** The hold on the agent's model key while no call may be tried. */
+function modelHeld(deps: Pick<InboxLoopDeps, 'modelHold'>): ModelKeyHold | null {
+  const hold = deps.modelHold?.() ?? null;
+  return hold && Date.now() < hold.retryAt ? hold : null;
+}
+
+/**
+ * Tell the server when this agent's model key starts or stops being refused,
+ * so a task it holds can say why nothing happens. `told` is the last thing
+ * said; a failed or unsupported report is tried again on a later pass.
+ */
+async function reportModelHold(deps: InboxLoopDeps, told: number | null | undefined): Promise<number | null | undefined> {
+  if (!deps.modelHold) return told;
+  const hold = deps.modelHold();
+  const now = hold?.retryAt ?? null;
+  if (now === told) return told;
+  try {
+    await inboxClient(deps).reportHold(hold
+      ? { reason: hold.reason, retryAt: new Date(hold.retryAt).toISOString() }
+      : null);
+    return now;
+  } catch (err) {
+    warn(deps.label ?? 'inboxLoop', `could not report the model key hold: ${(err as Error)?.message ?? err}`);
+    return told;
+  }
+}
+
 async function releaseInboxHostBestEffort(deps: InboxLoopDeps): Promise<void> {
   try {
     await inboxClient(deps).releaseHost();
@@ -509,6 +543,7 @@ export async function pollInboxOnce(
   let runningHere = 0;
   /** Whether another wake may start now. A detached pass leaves the row for later. */
   const roomForWake = async (): Promise<boolean> => {
+    if (modelHeld(deps)) { deferred++; return false; }
     if (!dispatch.full) return true;
     if (detached) { deferred++; return false; }
     while (dispatch.full) await dispatch.settledOr();
@@ -539,6 +574,13 @@ export async function pollInboxOnce(
         && (err as { settled?: boolean }).settled === true) {
         warn(label, `${what} settled without a turn: this agent cannot read that agreement`);
         return true;
+      }
+      if (isModelKeyHeld(err)) {
+        // Not this delivery's failure: it waits for the key, like the rest.
+        waiting++;
+        forget?.();
+        warn(label, `${what} waits for the model key: ${err.message}`);
+        return false;
       }
       failures++;
       forget?.();
@@ -978,6 +1020,11 @@ export interface InboxLoopHandle {
  * some defaults ship with. Lower it if your deployment sits behind a shorter one.
  */
 const DEFAULT_WAIT_SECONDS = 110;
+/**
+ * The gap between reads while the model key is held. Short enough to keep the
+ * inbox host lease and the agent's online mark.
+ */
+const MODEL_HOLD_READ_MS = 60_000;
 /** The shortest gap between two reads that found nothing new. */
 const IDLE_REREAD_MS = 1_000;
 const ERROR_BACKOFF_BASE_MS = 1_000;
@@ -1072,6 +1119,11 @@ export function runInboxLoop(
   let lastPassAt: number | null = null;
   let lastAttemptAt: number | null = null;
 
+  /**
+   * The model key hold the server was last told about, by its retry time.
+   * Unset until the first report, which also clears one left by an earlier process.
+   */
+  let toldHold: number | null | undefined;
   let first = true;
   // Set by rereadNow: the next read is immediate and waits for nothing.
   let immediate = false;
@@ -1108,6 +1160,15 @@ export function runInboxLoop(
         // A wake that failed after its pass returned still backs the loop off.
         heldPasses = heldPassAfter(failureStreak, { ...pass, failures: pass.failures + dispatch.takeFailures() });
         if (heldPasses || dispatch.size === 0) failureStreak = heldPasses;
+        toldHold = await reportModelHold(deps, toldHold);
+        const keyHold = modelHeld(deps);
+        if (keyHold) {
+          // Rows are listed again on every read until they run, so wait here.
+          // The next read is immediate: the held rows ring no new bell.
+          immediate = true;
+          await sleep(Math.min(MODEL_HOLD_READ_MS, keyHold.retryAt - Date.now()), shutdown.signal);
+          continue;
+        }
         if (heldPasses) await sleep(Math.min(ERROR_BACKOFF_MAX_MS,
           ERROR_BACKOFF_BASE_MS * 2 ** Math.min(heldPasses - 1, 5)), shutdown.signal);
         else if (dispatch.size > 0 && !passMadeProgress(pass))

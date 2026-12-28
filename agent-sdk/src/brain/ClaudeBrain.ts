@@ -22,6 +22,7 @@ import {
   extractAssistantThought,
 } from './claudeCognition.js';
 import { assertHostedAgentZiggsTools } from './hostedAgentConnection.js';
+import { beginModelCall, modelCallAnswered, modelCallRefused, modelRefusalReason } from '../runtime/modelKeyHold.js';
 import { runtimeLog } from '../shared/runtimeLog.js';
 import { WakeEffects } from '../runtime/wakeEffects.js';
 import { wakeWasAsked } from '../runtime/wakeOutcome.js';
@@ -653,7 +654,9 @@ export class ClaudeBrain implements Brain {
         // the whole wake, not just fail a breadcrumb. Recording is best-effort and
         // thought ordering is not load-bearing, so we let it run in the background
         // and swallow failures with a warn.
-        if (message.type === 'assistant') {
+        const providerError = message.type === 'assistant' && Boolean((message as { error?: unknown }).error);
+        if (message.type === 'assistant' && !providerError) {
+          modelCallAnswered(this.anthropicKey);
           const text = extractAssistantThought(message);
           if (text) {
             // Ordinal drawn synchronously so the fire-and-forget below can't
@@ -674,6 +677,11 @@ export class ClaudeBrain implements Brain {
             'ClaudeBrain',
             `query ended without success subtype=${message.subtype} session=${identity.sessionId}`,
           );
+        }
+        // A refused key can end as a finished turn whose text is the refusal.
+        if (message.type === 'result' && message.is_error) {
+          const said = 'result' in message ? message.result : message.errors?.join(' ');
+          if (modelRefusalReason(said)) throw new Error(said);
         }
         // Runaway guard: abort before an unbounded loop drains the
         // key. Breaking the for-await calls the generator's return(),
@@ -777,6 +785,7 @@ export class ClaudeBrain implements Brain {
       );
     };
 
+    beginModelCall(this.anthropicKey);
     try {
       await consumeQuery(resumeId);
       // Asked something, worked, and ended the turn with the answer written as
@@ -800,6 +809,11 @@ export class ClaudeBrain implements Brain {
       if (signal?.aborted && signal.reason?.code === 'TASK_CONTROL') {
         nextCtx.claudeSessionId = this.statelessPerWake || onBucketLane ? undefined : sessionId;
         return { ctx: nextCtx, state: state ?? DEFAULT_STATE, parked: true, stateTimeoutUnhandled: false, metrics };
+      }
+      const refused = modelCallRefused(this.anthropicKey, err);
+      if (refused) {
+        runtimeLog.warn('ClaudeBrain', `model key refused session=${identity.sessionId} agent=${this.agentId}: ${(err as Error).message}. ${refused.message}`);
+        throw refused;
       }
       // Turn exhaustion arrives as a thrown error result, not a break, so it
       // needs its own note before the throw propagates.

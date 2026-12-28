@@ -86,6 +86,7 @@ import { resolveBackendUrl } from './shared/backendUrl.js';
 import { laneUnderAgreement } from '@ziggs-ai/api-client';
 import { TaskService } from './platform/tasks/TaskService.js';
 import { AgreementService } from './platform/agreements/AgreementService.js';
+import { isModelKeyHeld, modelKeyHold } from './runtime/modelKeyHold.js';
 import { INBOX_STOP_TIMEOUT_MS, runInboxLoop, sharedInboxHost, type InboxLoopHandle } from './platform/inboxLoop.js';
 import { runTaskLoop } from './platform/taskLoop.js';
 import { SeenMessages } from './platform/SeenMessages.js';
@@ -838,7 +839,7 @@ export class Agent {
           );
         }
       }
-      this.retryOwnWake(ev, laneKey);
+      this.retryOwnWake(ev, laneKey, err);
     }
   }
 
@@ -1965,8 +1966,12 @@ export class Agent {
       const ev = event as Record<string, unknown> | undefined;
       const senderType = String(ev?.senderType ?? '').toUpperCase();
       const senderId = ev?.senderId as string | undefined;
-      if (senderId && senderType === 'USER' && (err as { code?: string })?.code !== 'REQUIRED_CONTEXT_UNAVAILABLE') {
-        responseCommand(this.eff, session.sessionId, 'Something went wrong. Please try again.', { recipientId: senderId }).then(command => this.eff({ kind: 'send-message', sessionId: session.sessionId, command })).catch(() => {});
+      if (senderId && senderType === 'USER' && (err as { code?: string })?.code !== 'REQUIRED_CONTEXT_UNAVAILABLE'
+        // Said once, when the hold starts: the message itself is kept and answered later.
+        && (!isModelKeyHeld(err) || err.first)) {
+        responseCommand(this.eff, session.sessionId, isModelKeyHeld(err)
+          ? 'I cannot work right now: my AI provider is not accepting requests. I kept your message and will answer it when the provider accepts requests again.'
+          : 'Something went wrong. Please try again.', { recipientId: senderId }).then(command => this.eff({ kind: 'send-message', sessionId: session.sessionId, command })).catch(() => {});
       }
       // and then say so. Everything above is recovery for the lane —
       // it does not mean the event was handled, and the caller is about to
@@ -2182,6 +2187,9 @@ export class Agent {
         seen: this.seenMessages,
         label,
         concurrency: this.options.inboxConcurrency,
+        ...(isClaudeCognition(this.options.cognition)
+          ? { modelHold: () => modelKeyHold(this.options.anthropicKey) }
+          : {}),
         sharedHost: this.sharedInbox,
         onLeadership: (leader) => this.setLeadership(leader),
         onMessage: (text, metadata) => {
@@ -2293,13 +2301,16 @@ export class Agent {
    * alone. After the last retry the wake stays saved, so a restart still
    * arms it.
    */
-  private retryOwnWake(ev: WakeAtEvent, laneKey: string): void {
+  private retryOwnWake(ev: WakeAtEvent, laneKey: string, cause?: unknown): void {
     const armed = this.stateTimers.peek(laneKey);
     if (armed?.kind === 'wake-at' && armed.wakeId !== ev.wakeId) {
       this.wakeRetries.delete(ev.wakeId);
       return;
     }
-    const attempt = (this.wakeRetries.get(ev.wakeId) ?? 0) + 1;
+    // A refused model key is not this wake failing: wait for the key, and do
+    // not spend one of its retries.
+    const heldUntil = isModelKeyHeld(cause) ? cause.retryAt : undefined;
+    const attempt = (this.wakeRetries.get(ev.wakeId) ?? 0) + (heldUntil === undefined ? 1 : 0);
     if (attempt > WAKE_RETRY_LIMIT) {
       this.wakeRetries.delete(ev.wakeId);
       runtimeLog.warn(
@@ -2309,7 +2320,9 @@ export class Agent {
       return;
     }
     this.wakeRetries.set(ev.wakeId, attempt);
-    const delayMs = WAKE_RETRY_BASE_MS * 2 ** (attempt - 1);
+    const delayMs = heldUntil === undefined
+      ? WAKE_RETRY_BASE_MS * 2 ** (attempt - 1)
+      : Math.max(WAKE_RETRY_BASE_MS, heldUntil - Date.now());
     const scope = uniqueWorkScope([{ agreementId: ev.agreementId, taskId: ev.taskId }]);
     try {
       this.stateTimers.armWakeAt(laneKey, Date.now() + delayMs, ev.reason, scope, ev.wakeId);
