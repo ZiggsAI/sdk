@@ -175,13 +175,14 @@ export const appListCapability: CapabilityDefinition = {
       }
       const app = await appNamed(env, args["app"]);
       if (app.kind === "connector") {
-        const provider = (await client(env).listProviders()).find(
-          (p) => p.provider === app.provider,
-        );
-        const actions = provider?.actions ?? [];
+        // Held-app list already carries grant-filtered action names (ZIG-2831).
+        // Do not open GET /connections/providers inside selected work.
+        const actions =
+          app.actions ??
+          (app.allowed?.length ? app.allowed : []);
         return {
           ...app,
-          actions: app.allowed ? actions.filter((a) => app.allowed!.includes(a)) : actions,
+          actions,
           note: `Call one with ${env.surface === "mcp" ? "ziggs_app_call" : "app_call"}: {app, tool: "<action>", args: {...}}.`,
         };
       }
