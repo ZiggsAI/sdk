@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.44.44
+
 - `ziggs_app_list` with `tools` says what the named actions of a built-in app take, and keeps the hints an MCP app declares about its tools.
 
 ## 0.44.43

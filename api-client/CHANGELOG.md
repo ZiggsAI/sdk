@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.32
+
 - `app_list` with `tools` says what the named actions of a built-in app take, as it already did for MCP apps: their inputs, which are required, what they mean, and what each action does where that is known. `ConnectionsClient.describeAppActions` reads it, and works inside selected work.
 - `app_list` keeps the hints an MCP app declares about its tools (`readOnlyHint`, `destructiveHint`, `idempotentHint`). A hint the app did not declare stays absent.
 
