@@ -48,6 +48,7 @@ export {
   throwApiError,
 } from './shared/apiError.js';
 export { ApiError } from './types.js';
+export { sendAppCallOnce, ToolOutcomeUnknownError } from './appCallOutcome.js';
 export type {
   Creds,
   Task,
