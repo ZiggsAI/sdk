@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.49.41
+
 - `app_call` on an MCP app reports a lost reply as unknown, as `createMcpAgent` does.
 
 ## 0.49.40

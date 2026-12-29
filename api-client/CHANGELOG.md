@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.30
+
 - `app_call` tells the agent that a call may have happened when no clear answer came back, instead of a bare connection error. It is not sent again. `sendAppCallOnce` and `ToolOutcomeUnknownError` hold the rule for every surface.
 
 ## 0.43.29
