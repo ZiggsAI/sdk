@@ -84,7 +84,7 @@ export interface ConnectionApp {
   summary?: string | null;
   /**
    * Connector action names this grant may call (local definitions). Null for MCP.
-   * Prefer this over GET /connections/providers inside a run (ZIG-2831).
+   * Prefer this over GET /connections/providers inside a run.
    */
   actions?: string[] | null;
 }

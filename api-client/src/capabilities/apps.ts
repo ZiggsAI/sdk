@@ -175,7 +175,7 @@ export const appListCapability: CapabilityDefinition = {
       }
       const app = await appNamed(env, args["app"]);
       if (app.kind === "connector") {
-        // Held-app list already carries grant-filtered action names (ZIG-2831).
+        // Held-app list already carries grant-filtered action names.
         // Do not open GET /connections/providers inside selected work.
         const actions =
           app.actions ??

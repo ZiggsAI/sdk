@@ -4,7 +4,7 @@
 
 ## 0.43.29
 
-- `ConnectionApp` carries `actions` for connectors: grant-filtered action names from the held-app list. `app_list` uses them instead of `GET /connections/providers`, so naming a connector inside selected work no longer hits `EXECUTION_ROUTE_UNSUPPORTED` (ZIG-2831).
+- `ConnectionApp` carries `actions` for connectors: grant-filtered action names from the held-app list. `app_list` uses them instead of `GET /connections/providers`, so naming a connector inside selected work no longer hits `EXECUTION_ROUTE_UNSUPPORTED`.
 
 ## 0.43.28
 

@@ -102,6 +102,6 @@ test('a connector named in app_list names the call tool of the surface it is rea
   assert.equal(
     urls.filter((u) => u.includes('/connections/providers')).length,
     0,
-    'app_list must not open the provider catalog (ZIG-2831)',
+    'app_list must not open the provider catalog',
   );
 });
