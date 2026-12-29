@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.49.42
+
+- Pins `@ziggs-ai/api-client` 0.43.31 so list-only `app_list` notes stay in sync.
+
 ## 0.49.41
 
 - `app_call` on an MCP app reports a lost reply as unknown, as `createMcpAgent` does.
