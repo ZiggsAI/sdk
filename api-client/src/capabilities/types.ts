@@ -58,6 +58,11 @@ export interface CapabilityEnv {
    * the client it already has, and the gateway checks the grant on every call.
    */
   mcpGateway?: McpGatewayDoor;
+  /**
+   * Whether this connection registered the app-call tool. Directory (signed-in)
+   * MCP surfaces list apps only; omit or true means the call tool is present.
+   */
+  appCallAvailable?: boolean;
 }
 
 /** One app's MCP server, reached through the Ziggs gateway under a grant. */

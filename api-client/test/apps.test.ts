@@ -105,3 +105,24 @@ test('a connector named in app_list names the call tool of the surface it is rea
     'app_list must not open the provider catalog',
   );
 });
+
+test('a list-only connection does not recommend a call tool it does not have', async (t) => {
+  stub(t, {
+    '/connections/apps': {
+      apps: [
+        app('con_r', 'roeto', 'connector', 'Dana', {
+          actions: ['clients.search'],
+        }),
+      ],
+    },
+  });
+  const listOnly = {
+    ...env('mcp'),
+    appCallAvailable: false,
+  };
+  const out = (await appListCapability.handler({ app: 'roeto' }, listOnly)) as {
+    note: string;
+  };
+  assert.match(out.note, /only inspect/i);
+  assert.doesNotMatch(out.note, /ziggs_app_call|app_call/);
+});
