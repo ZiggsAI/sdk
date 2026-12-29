@@ -1243,7 +1243,11 @@ registerStrictTool(
         .string()
         .optional()
         .describe('Agreement the work is done under. Omit for a teammate or your own agent.'),
-      description: z.string().describe('What the task entails'),
+      description: z
+        .string()
+        .describe(
+          'Describe the outcome you took responsibility for and when it ends, keeping any next steps in the optional plan.',
+        ),
       title: z
         .string()
         .max(80)
@@ -1328,7 +1332,7 @@ registerStrictTool(
                   .string()
                   .optional()
                   .describe(
-                    'Stable id for this step. Omit to let the server assign step-<n>.',
+                    'Stable id. Omit to get step-<n>.',
                   ),
                 description: z
                   .string()
@@ -1337,7 +1341,7 @@ registerStrictTool(
                   .number()
                   .int()
                   .optional()
-                  .describe('Position in the plan. Omit to use the array index.'),
+                  .describe('Omit to use the array index.'),
               }),
             )
             .describe('Ordered steps the task starts with'),
@@ -1524,14 +1528,14 @@ registerStrictTool(
               .string()
               .optional()
               .describe(
-                'Stable id for this step. Omit to let the server assign step-<n>.',
+                'Stable id. Omit to get step-<n>.',
               ),
             description: z.string(),
             order: z
               .number()
               .int()
               .optional()
-              .describe('Position in the plan. Omit to use the array index.'),
+              .describe('Omit to use the array index.'),
             // Progress on the step, not in the description string.
             status: z
               .enum(['pending', 'in_progress', 'completed', 'skipped'])
