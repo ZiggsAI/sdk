@@ -175,6 +175,8 @@ export const appListCapability: CapabilityDefinition = {
         return { apps: await client(env).listApps() };
       }
       const app = await appNamed(env, args["app"]);
+      const canCall = env.appCallAvailable !== false;
+      const callName = env.surface === "mcp" ? "ziggs_app_call" : "app_call";
       if (app.kind === "connector") {
         // Held-app list already carries grant-filtered action names.
         // Do not open GET /connections/providers inside selected work.
@@ -184,7 +186,9 @@ export const appListCapability: CapabilityDefinition = {
         return {
           ...app,
           actions,
-          note: `Call one with ${env.surface === "mcp" ? "ziggs_app_call" : "app_call"}: {app, tool: "<action>", args: {...}}.`,
+          note: canCall
+            ? `Call one with ${callName}: {app, tool: "<action>", args: {...}}.`
+            : "This connection can only inspect apps. It has no tool to run an action here; list what you need and ask a worker that can call the app, or connect with a key that includes the call tool.",
         };
       }
       const wanted = (args["tools"] as unknown[] | undefined)?.filter(
@@ -207,7 +211,9 @@ export const appListCapability: CapabilityDefinition = {
         ...(wanted?.length
           ? {}
           : {
-              note: 'Names and descriptions only. Pass tools:["<tool>"] for its parameters before calling it with arguments: a parameter the server does not declare is usually ignored, and the empty result reads as real emptiness.',
+              note: canCall
+                ? 'Names and descriptions only. Pass tools:["<tool>"] for its parameters before calling it with arguments: a parameter the server does not declare is usually ignored, and the empty result reads as real emptiness.'
+                : "Names and descriptions only. This connection can only inspect apps; it has no tool to call one. Pass tools:[\"<tool>\"] for parameters when you need the schema, and ask a worker that can run the app if work must happen.",
             }),
       };
     } catch (e) {
@@ -350,15 +356,22 @@ export const appRequestCapability: CapabilityDefinition = {
         typeof result["message"] === "string"
           ? (result["message"] as string)
           : "An app request card is open.";
+      const canCall = env.appCallAvailable !== false;
+      const listName = env.surface === "mcp" ? "ziggs_app_list" : "app_list";
+      const callName = env.surface === "mcp" ? "ziggs_app_call" : "app_call";
       return {
         ok: true,
         ...result,
         note:
           env.surface === "mcp"
             ? `${sent} Tell that person now (pull-only MCP has no push). ` +
-              "Once approved, the app shows in ziggs_app_list and ziggs_app_call runs its tools."
+              (canCall
+                ? `Once approved, the app shows in ${listName} and ${callName} runs its tools.`
+                : `Once approved, the app shows in ${listName}. This connection can only inspect it; a worker with the call tool runs its tools.`)
             : `${sent} Tell that person; only they can approve it. ` +
-              "Once approved, the app shows in app_list and app_call runs its tools.",
+              (canCall
+                ? `Once approved, the app shows in ${listName} and ${callName} runs its tools.`
+                : `Once approved, the app shows in ${listName}. This connection can only inspect it; a worker with the call tool runs its tools.`),
       };
     } catch (e) {
       rethrowWithContext(e, "App request failed");
