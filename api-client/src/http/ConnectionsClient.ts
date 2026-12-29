@@ -1,4 +1,5 @@
 import { decodeOperatorKeyClaims } from '../shared/operatorKey.js';
+import { sendAppCallOnce, ToolOutcomeUnknownError } from "../appCallOutcome.js";
 import { getBackendUrl } from "../utils/urlUtils.js";
 import { throwApiError } from "../shared/apiError.js";
 import { buildOperatorHeaders } from "./operatorHeaders.js";
@@ -161,11 +162,16 @@ export class ConnectionsClient {
         "proxy: agentId is required — connection broker calls must impersonate the grant holder agent",
       );
     }
-    const text = await this._requestRaw(
-      "POST",
-      `/connections/${encodeURIComponent(connectionId)}/proxy`,
-      { grantId, action, payload: payload ?? {} },
-    );
+    const text = await sendAppCallOnce(action, async () => {
+      const answer = await this._requestRaw(
+        "POST",
+        `/connections/${encodeURIComponent(connectionId)}/proxy`,
+        { grantId, action, payload: payload ?? {} },
+      );
+      // The proxy always answers with a body: an empty one was cut off.
+      if (!answer) throw new ToolOutcomeUnknownError(action);
+      return answer;
+    });
     assertNoLeakedConnectionSecret(text);
     let parsed: unknown = text;
     try {

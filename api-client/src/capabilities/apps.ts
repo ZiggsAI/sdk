@@ -1,3 +1,4 @@
+import { ToolOutcomeUnknownError } from "../appCallOutcome.js";
 import {
   ConnectionsClient,
   type ConnectionApp,
@@ -275,6 +276,8 @@ export const appCallCapability: CapabilityDefinition = {
         ...(bounded.truncated ? { truncated: bounded.truncated } : {}),
       };
     } catch (e) {
+      // Not a failure: the agent must not read it as one and send it again.
+      if (e instanceof ToolOutcomeUnknownError) throw e;
       rethrowWithContext(e, "App call failed");
     }
   },

@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { McpGatewayDoor } from '@ziggs-ai/api-client';
+import { callMcpToolOnce } from '../../../mcp/callMcpToolOnce.js';
 import { credsFromToolContext } from '../../../tools/toolCreds.js';
 
 export {
@@ -77,7 +78,7 @@ export function mcpGatewayDoor(ctx: Ctx, toolName: string): McpGatewayDoor {
       ),
     callTool: (connectionId, grantId, name, args) =>
       withClient(ctx, toolName, connectionId, grantId, (c) =>
-        c.callTool({ name, arguments: args }),
+        callMcpToolOnce(c, name, args),
       ),
   };
 }

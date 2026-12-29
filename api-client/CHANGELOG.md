@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `app_call` tells the agent that a call may have happened when no clear answer came back, instead of a bare connection error. It is not sent again. `sendAppCallOnce` and `ToolOutcomeUnknownError` hold the rule for every surface.
+
 ## 0.43.29
 
 - `ConnectionApp` carries `actions` for connectors: grant-filtered action names from the held-app list. `app_list` uses them instead of `GET /connections/providers`, so naming a connector inside selected work no longer hits `EXECUTION_ROUTE_UNSUPPORTED`.

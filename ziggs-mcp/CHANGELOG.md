@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `ziggs_app_call` reports a lost reply as `APP_CALL_UNKNOWN`: the change may have happened, and it was not sent again.
+
 ## 0.44.41
 
 ## 0.44.40
