@@ -82,6 +82,11 @@ export interface ConnectionApp {
    * Null when the server has no safe summary (listing never contacts the app).
    */
   summary?: string | null;
+  /**
+   * Connector action names this grant may call (local definitions). Null for MCP.
+   * Prefer this over GET /connections/providers inside a run.
+   */
+  actions?: string[] | null;
 }
 
 /** A provider the backend can connect, with its actions (GET /connections/providers). */

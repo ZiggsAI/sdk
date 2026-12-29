@@ -11,8 +11,8 @@ import { callJson, callText, callZiggsTool, surfaceTools } from './support/surfa
 /**
  * ziggs_app_list: the apps shared with the caller, MCP server or built-in
  * connector alike, from GET /connections/apps. Naming one app shows what it
- * can do: a connector's actions from GET /connections/providers, an MCP
- * server's tools through the gateway. Never a credential.
+ * can do: a connector's actions from the held-app list, an MCP server's tools
+ * through the gateway. Never a credential.
  */
 async function connectedClient(
   cfg: Partial<ZiggsMcpConfig> = { directConnection: true },
@@ -109,11 +109,12 @@ describe('ziggs_app_list', () => {
 
   it('names a connector by name and shows the actions its grant allows', async () => {
     const calls = backend({
-      '/connections/apps': json({ apps: [app({ allowed: ['repo:read', 'issue:create'] })] }),
-      '/connections/providers': json({
-        providers: [
-          { provider: 'jira', actions: ['issue:read'] },
-          { provider: 'github', actions: ['repo:read', 'repo:write', 'issue:create'] },
+      '/connections/apps': json({
+        apps: [
+          app({
+            allowed: ['repo:read', 'issue:create'],
+            actions: ['repo:read', 'issue:create'],
+          }),
         ],
       }),
     });
@@ -123,7 +124,7 @@ describe('ziggs_app_list', () => {
     );
     assert.deepEqual(
       calls.map((c) => new URL(c.url).pathname),
-      ['/connections/apps', '/connections/providers'],
+      ['/connections/apps'],
     );
     assert.equal(out.app, 'conn-gh');
     assert.equal(out.grantId, 'grant-gh');
