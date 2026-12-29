@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `app_list` with `tools` says what the named actions of a built-in app take, as it already did for MCP apps: their inputs, which are required, what they mean, and what each action does where that is known. `ConnectionsClient.describeAppActions` reads it, and works inside selected work.
+- `app_list` keeps the hints an MCP app declares about its tools (`readOnlyHint`, `destructiveHint`, `idempotentHint`). A hint the app did not declare stays absent.
+
 ## 0.43.31
 
 - `app_list` on a list-only connection says this connection can only inspect apps and does not name a call tool it does not have.

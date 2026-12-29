@@ -144,6 +144,11 @@ export function boundMcpResult(
   };
 }
 
+const INSPECT_ONLY =
+  "This connection can only inspect apps. It has no tool to run an action here; list what you need and ask a worker that can call the app, or connect with a key that includes the call tool.";
+
+const INPUTS_FIRST = 'Pass tools:["<action>"] for what an action takes before giving it arguments.';
+
 export const appListCapability: CapabilityDefinition = {
   key: "app_list",
   names: { sdk: "app_list", mcp: "ziggs_app_list" },
@@ -177,6 +182,21 @@ export const appListCapability: CapabilityDefinition = {
       const app = await appNamed(env, args["app"]);
       const canCall = env.appCallAvailable !== false;
       const callName = env.surface === "mcp" ? "ziggs_app_call" : "app_call";
+      const wanted = (args["tools"] as unknown[] | undefined)?.filter(
+        (n): n is string => typeof n === "string" && n.length > 0,
+      );
+      if (app.kind === "connector" && wanted?.length) {
+        const { actions: tools, notFound } = await client(env).describeAppActions(app.app, wanted);
+        const { actions: _names, ...row } = app;
+        const bounded = boundMcpResult({ tools }, MAX_MCP_TOOLS_LIST_CHARS);
+        return {
+          ...row,
+          ...(bounded.result as { tools?: unknown }),
+          ...(bounded.truncated ? { truncated: bounded.truncated } : {}),
+          ...(notFound.length ? { notFound } : {}),
+          ...(canCall ? {} : { note: INSPECT_ONLY }),
+        };
+      }
       if (app.kind === "connector") {
         // Held-app list already carries grant-filtered action names.
         // Do not open GET /connections/providers inside selected work.
@@ -187,18 +207,16 @@ export const appListCapability: CapabilityDefinition = {
           ...app,
           actions,
           note: canCall
-            ? `Call one with ${callName}: {app, tool: "<action>", args: {...}}.`
-            : "This connection can only inspect apps. It has no tool to run an action here; list what you need and ask a worker that can call the app, or connect with a key that includes the call tool.",
+            ? `Call one with ${callName}: {app, tool: "<action>", args: {...}}. ${INPUTS_FIRST}`
+            : `${INSPECT_ONLY} ${INPUTS_FIRST}`,
         };
       }
-      const wanted = (args["tools"] as unknown[] | undefined)?.filter(
-        (n): n is string => typeof n === "string" && n.length > 0,
-      );
       const rows = await gateway(env).listTools(app.app, app.grantId);
       const picked = wanted?.length ? rows.filter((t) => wanted.includes(t.name)) : rows;
       const tools = picked.map((t) => ({
         name: t.name,
         description: t.description ?? null,
+        ...(t.annotations ? { annotations: t.annotations } : {}),
         ...(wanted?.length ? { inputSchema: t.inputSchema ?? null } : {}),
       }));
       const bounded = boundMcpResult({ tools }, MAX_MCP_TOOLS_LIST_CHARS);

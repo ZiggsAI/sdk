@@ -15,6 +15,7 @@
  * defineTool's converter; the MCP adapter lowers them to zod v3.
  */
 import { decodeOperatorKeyClaims } from '../shared/operatorKey.js';
+import type { AppToolAnnotations } from '../http/ConnectionsClient.js';
 import type { Creds } from '../types.js';
 
 export type CapabilitySurface = 'sdk' | 'mcp';
@@ -70,7 +71,15 @@ export interface McpGatewayDoor {
   listTools(
     connectionId: string,
     grantId: string,
-  ): Promise<Array<{ name: string; description?: string | null; inputSchema?: unknown }>>;
+  ): Promise<
+    Array<{
+      name: string;
+      description?: string | null;
+      inputSchema?: unknown;
+      /** As the server declared them; absent when it declared none. */
+      annotations?: AppToolAnnotations;
+    }>
+  >;
   callTool(
     connectionId: string,
     grantId: string,

@@ -126,3 +126,86 @@ test('a list-only connection does not recommend a call tool it does not have', a
   assert.match(out.note, /only inspect/i);
   assert.doesNotMatch(out.note, /ziggs_app_call|app_call/);
 });
+
+const leadsCreate = {
+  name: 'leads.create',
+  description: null,
+  inputSchema: { type: 'object', properties: { phone: { type: 'string' } }, required: ['phone'] },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  unspecified: [],
+};
+
+test('naming actions of a built-in app says what they take, on every surface alike', async (t) => {
+  const urls = stub(t, {
+    '/connections/apps/con_r/actions': {
+      app: 'con_r',
+      grantId: 'cgr_con_r',
+      actions: [leadsCreate],
+      notFound: ['sales.create'],
+    },
+    '/connections/apps': {
+      apps: [app('con_r', 'roeto', 'connector', 'Dana', { actions: ['leads.create'] })],
+    },
+  });
+  const ask = { app: 'roeto', tools: ['leads.create', 'sales.create'] };
+  const sdk = (await appListCapability.handler(ask, env('sdk'))) as Record<string, unknown>;
+  assert.deepEqual(sdk['tools'], [leadsCreate]);
+  assert.deepEqual(sdk['notFound'], ['sales.create']);
+  assert.equal(sdk['actions'], undefined);
+  assert.deepEqual(await appListCapability.handler(ask, env('mcp')), sdk);
+  assert.ok(urls[1]!.endsWith('/connections/apps/con_r/actions?name=leads.create&name=sales.create'));
+
+  const listOnly = (await appListCapability.handler(ask, {
+    ...env('mcp'),
+    appCallAvailable: false,
+  })) as { note: string; tools: unknown[] };
+  assert.deepEqual(listOnly.tools, [leadsCreate]);
+  assert.match(listOnly.note, /only inspect/);
+  assert.doesNotMatch(listOnly.note, /app_call/);
+});
+
+test('the first list and a named app ask for no inputs', async (t) => {
+  const urls = stub(t, {
+    '/connections/apps': {
+      apps: [app('con_r', 'roeto', 'connector', 'Dana', { actions: ['leads.create'] })],
+    },
+  });
+  await appListCapability.handler({}, env('sdk'));
+  const named = (await appListCapability.handler({ app: 'roeto' }, env('sdk'))) as { note: string };
+  assert.match(named.note, /Pass tools:\["<action>"\]/);
+  assert.equal(urls.filter((u) => u.includes('/actions')).length, 0);
+});
+
+test('two accounts with one name: the inputs are not read from a guess', async (t) => {
+  const urls = stub(t, {
+    '/connections/apps': {
+      apps: [app('con_a', 'roeto', 'connector', 'Dana'), app('con_b', 'roeto', 'connector', 'Sam')],
+    },
+  });
+  await assert.rejects(
+    appListCapability.handler({ app: 'roeto', tools: ['leads.create'] }, env('sdk')),
+    /Name one by its id: con_a .*con_b/,
+  );
+  assert.equal(urls.filter((u) => u.includes('/actions')).length, 0);
+});
+
+test('an MCP tool keeps the hints its server declared, and none it did not', async (t) => {
+  stub(t, { '/connections/apps': { apps: [app('con_m', 'linear', 'mcp', 'Dana')] } });
+  const out = (await appListCapability.handler(
+    { app: 'linear' },
+    {
+      ...env('sdk'),
+      mcpGateway: {
+        listTools: async () => [
+          { name: 'list_issues', annotations: { readOnlyHint: true } },
+          { name: 'create_issue' },
+        ],
+        callTool: async () => assert.fail('listing calls no tool'),
+      },
+    },
+  )) as { tools: unknown[] };
+  assert.deepEqual(out.tools, [
+    { name: 'list_issues', description: null, annotations: { readOnlyHint: true } },
+    { name: 'create_issue', description: null },
+  ]);
+});
