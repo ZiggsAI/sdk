@@ -90,6 +90,40 @@ export interface ConnectionApp {
   actions?: string[] | null;
 }
 
+/**
+ * What a tool does, in MCP's own words, as the app itself declared it. A hint
+ * left out is unknown. None of them grants anything, and none makes it safe
+ * to send a call again by itself.
+ */
+export interface AppToolAnnotations {
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
+  [key: string]: unknown;
+}
+
+/** What one action of a built-in app takes and does. */
+export interface AppActionDetail {
+  name: string;
+  description: string | null;
+  /** The action's arguments, as JSON Schema. */
+  inputSchema: Record<string, unknown>;
+  /** Null when nothing is known about what it does. */
+  annotations: AppToolAnnotations | null;
+  /** Inputs whose type or meaning is not known. */
+  unspecified: string[];
+}
+
+/** From GET /connections/apps/:app/actions. */
+export interface AppActionDetails {
+  app: string;
+  grantId: string;
+  actions: AppActionDetail[];
+  /** Names asked for that this caller cannot call. */
+  notFound: string[];
+}
+
 /** A provider the backend can connect, with its actions (GET /connections/providers). */
 export interface ConnectionProviderDescriptor {
   provider: string;
@@ -267,6 +301,23 @@ export class ConnectionsClient {
     const apps = res.apps ?? [];
     assertNoLeakedConnectionSecret(JSON.stringify(apps));
     return apps;
+  }
+
+  /**
+   * What the named actions of one built-in app take. Works inside selected
+   * work, and describes only what this caller could call there. The access is
+   * checked again when an action is called.
+   */
+  async describeAppActions(app: string, names: string[]): Promise<AppActionDetails> {
+    if (!app) throw new Error("describeAppActions: app is required");
+    const query = names.map((name) => `name=${encodeURIComponent(name)}`).join("&");
+    const res = (await this._request(
+      "GET",
+      `/connections/apps/${encodeURIComponent(app)}/actions?${query}`,
+      undefined,
+    )) as AppActionDetails;
+    assertNoLeakedConnectionSecret(JSON.stringify(res));
+    return res;
   }
 
   /** The providers the backend can connect, with each one's actions. */

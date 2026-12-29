@@ -61,7 +61,7 @@ describe('the MCP gateway door', () => {
       const fake = {
         listTools: async () => ({
           tools: [
-            { name: 'list_issues', description: 'list', inputSchema: { type: 'object' } },
+            { name: 'list_issues', description: 'list', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true } },
             { name: 'bare' },
           ],
         }),
@@ -77,7 +77,7 @@ describe('the MCP gateway door', () => {
     assert.match(saw!.url, /\/connections\/con_1\/mcp$/);
     assert.equal(saw!.grantId, 'cgr_1');
     assert.deepEqual(tools, [
-      { name: 'list_issues', description: 'list', inputSchema: { type: 'object' } },
+      { name: 'list_issues', description: 'list', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true } },
       { name: 'bare', description: null, inputSchema: null },
     ]);
   });

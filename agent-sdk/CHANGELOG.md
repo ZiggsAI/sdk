@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `app_list` with `tools` says what the named actions of a built-in app take, and keeps the hints an MCP app declares about its tools.
+
 ## 0.49.42
 
 - Pins `@ziggs-ai/api-client` 0.43.31 so list-only `app_list` notes stay in sync.

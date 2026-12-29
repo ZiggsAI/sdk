@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `ziggs_app_list` with `tools` says what the named actions of a built-in app take, and keeps the hints an MCP app declares about its tools.
+
 ## 0.44.43
 
 - On a list-only connection, `ziggs_app_list` says this connection can only inspect apps and does not name `ziggs_app_call`.

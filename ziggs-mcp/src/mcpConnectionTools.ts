@@ -92,6 +92,7 @@ export function mcpGatewayDoor(creds: Creds): McpGatewayDoor {
           name: tool.name,
           description: tool.description ?? null,
           inputSchema: tool.inputSchema ?? null,
+          ...(tool.annotations ? { annotations: tool.annotations } : {}),
         })),
       ),
     callTool: (connectionId, grantId, name, args) =>
