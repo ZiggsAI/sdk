@@ -1,3 +1,4 @@
+import { ToolOutcomeUnknownError } from './ToolOutcomeUnknownError.js';
 import AjvModule from 'ajv';
 import { ToolProvider } from './ToolProvider.js';
 import { toolName, type ToolDefinition } from './defineTool.js';
@@ -96,6 +97,9 @@ export class ToolManager extends ToolProvider {
     try {
       return await tool.handler(cleanedArgs, context);
     } catch (error) {
+      // Not a failure: the agent must not read it as one and send it again.
+      if (error instanceof ToolOutcomeUnknownError)
+        throw makeError(error.message, 'tool_outcome_unknown', { cause: error });
       throw makeError(`Tool "${name}" failed: ${(error as Error).message}`, 'tool_error', { cause: error });
     }
   }

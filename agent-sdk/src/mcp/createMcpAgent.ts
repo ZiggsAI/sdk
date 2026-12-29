@@ -1,7 +1,7 @@
 import { resolveWebAppOrigin, connectionsSettingsAppUrl, assistantRequestHeaders, currentWorkExecution } from '@ziggs-ai/api-client';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { StreamableHTTPClientTransport, StreamableHTTPError } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { ConnectionsClient } from '@ziggs-ai/api-client';
 import { resolveBackendUrl } from '../shared/backendUrl.js';
 import { createAgent, type Agent, type AgentOptions } from '../Agent.js';
@@ -11,6 +11,10 @@ import { thinkingDefaults } from '../runtime/defaults.js';
 import { injectTaskIntakeDefault, TASK_INTAKE_STATE } from '../runtime/taskIntake.js';
 import { recordArtifactTool } from '../platform/tools/tier2/artifactTools.js';
 import type { Action, Workflow } from '../types.js';
+import { callMcpToolOnce, type McpContent, type McpToolResult } from './callMcpToolOnce.js';
+import { ZiggsGatewayError } from './ZiggsGatewayError.js';
+
+export { ZiggsGatewayError } from './ZiggsGatewayError.js';
 
 export type McpTransportConfig =
   | { type: 'stdio'; command: string; args?: string[]; env?: Record<string, string> }
@@ -70,25 +74,6 @@ export type McpTransportConfig =
        */
       serverUrl?: string;
     };
-
-/**
- * Typed failure from the Ziggs MCP gateway. `code` is the stable
- * machine-readable reason — e.g. `GRANT_REVOKED`, `GRANT_EXPIRED`,
- * `GRANT_HOLDER_MISMATCH`, `GRANT_CONNECTION_MISMATCH` — so agent code can
- * branch ("revoked → tell the user and stop retrying" vs "network blip →
- * retry") instead of parsing transport-error prose.
- */
-export class ZiggsGatewayError extends Error {
-  readonly code: string;
-  readonly status: number;
-
-  constructor(code: string, message: string, status: number) {
-    super(message);
-    this.name = 'ZiggsGatewayError';
-    this.code = code;
-    this.status = status;
-  }
-}
 
 /** Open gateway sessions kept per selected execution before the oldest closes. */
 const MAX_WORK_SESSIONS = 16;
@@ -300,8 +285,6 @@ type McpTool = {
   inputSchema?: Record<string, unknown>;
 };
 
-type McpContent = { type: string; text?: string };
-
 function mcpContentToResult(content: McpContent[]): unknown {
   const text = content
     .map(c => (c.type === 'text' ? c.text ?? '' : JSON.stringify(c)))
@@ -321,7 +304,7 @@ type McpToolCaller = (
   toolName: string,
   args: Record<string, unknown>,
   context: Record<string, unknown>,
-) => Promise<{ isError?: boolean; content: McpContent[] }>;
+) => Promise<McpToolResult>;
 
 function mapMcpTools(callTool: McpToolCaller, tools: McpTool[]): ToolDefinition[] {
   return tools.map(tool => ({
@@ -524,6 +507,31 @@ function capTools(
   return trimmed.slice(0, budget);
 }
 
+const isConnectionMiss = (error: unknown): boolean =>
+  error instanceof ZiggsGatewayError && error.code === 'NO_USER_CONNECTION';
+
+const CONNECT_ATTEMPTS = 3;
+
+/**
+ * Open the session a per-user call goes through. Finding the user's connection
+ * sometimes misses on one try and works on the next, so it is tried a few
+ * times. Only the lookup and the handshake are repeated: no tool is called here.
+ */
+async function connectForUser(tool: string, open: () => Promise<Client>): Promise<Client> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await open();
+    } catch (err) {
+      const transient = isConnectionMiss(err) || !(err instanceof ZiggsGatewayError);
+      if (attempt >= CONNECT_ATTEMPTS || !transient) throw err;
+      console.warn(
+        `[createMcpAgent] per-user connection for ${tool} attempt ${attempt}/${CONNECT_ATTEMPTS} failed (${(err as Error).message}); trying again`,
+      );
+      await new Promise((r) => setTimeout(r, 500 * attempt));
+    }
+  }
+}
+
 /**
  * Wraps any MCP server as a Ziggs Agent.
  *
@@ -611,6 +619,11 @@ export async function createMcpAgent(options: CreateMcpAgentOptions): Promise<Mc
       }
       return p;
     };
+    const forgetClient = async (gone: Client): Promise<void> => {
+      for (const [key, pending] of clients)
+        if ((await pending.catch(() => null)) === gone) clients.delete(key);
+      await gone.close().catch(() => {});
+    };
 
     // When the invoking user hasn't connected this server, open a connection
     // request targeting THEM (X-On-Behalf-Of-User) so the consent prompt lands
@@ -671,41 +684,10 @@ export async function createMcpAgent(options: CreateMcpAgentOptions): Promise<Mc
        * narrow reach, never widen it, so the miss never raises.
        */
       const laneId = laneFromToolContext(context);
-      // (B): per-user resolution is intermittently flaky even when the
-      // connection is valid and resolvable — the same on-behalf call fails with
-      // NO_USER_CONNECTION on one wake and succeeds on the next. clientFor never
-      // caches a failed connect, so each attempt re-resolves from scratch. Retry
-      // a few times (with backoff) before surfacing the connect prompt, so a
-      // transient miss no longer fails the whole fetch step.
-      const MAX_ATTEMPTS = 3;
-      let lastErr: unknown;
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-        try {
-          const c = await clientFor(userId, onBehalfOfAgreementId, laneId);
-          return (await c.callTool({ name, arguments: args })) as {
-            isError?: boolean;
-            content: McpContent[];
-          };
-        } catch (err) {
-          lastErr = err;
-          const resolutionMiss =
-            err instanceof ZiggsGatewayError && err.code === 'NO_USER_CONNECTION';
-          const transient = resolutionMiss || !(err instanceof ZiggsGatewayError);
-          if (attempt < MAX_ATTEMPTS && transient) {
-            console.warn(
-              `[createMcpAgent] per-user ${name} attempt ${attempt}/${MAX_ATTEMPTS} failed (${(err as Error).message}); retrying with a fresh connection`,
-            );
-            await new Promise((r) => setTimeout(r, 500 * attempt));
-            continue;
-          }
-          break;
-        }
-      }
-      if (
-        lastErr instanceof ZiggsGatewayError &&
-        lastErr.code === 'NO_USER_CONNECTION' &&
-        transportConfig.serverUrl
-      ) {
+      const connect = () => connectForUser(name, () => clientFor(userId, onBehalfOfAgreementId, laneId));
+      // The connection is missing: ask the user for it. Anything else is thrown.
+      const askToConnect = async (err: unknown): Promise<McpToolResult> => {
+        if (!isConnectionMiss(err) || !transportConfig.serverUrl) throw err;
         const requestId = await triggerConnectionRequest(userId).catch(() => null);
         const link = requestId ? new URL(`/app/inbox?kind=agreement&id=${encodeURIComponent(requestId)}`, appUrl).toString() : connectionsSettingsAppUrl(appUrl);
         return {
@@ -716,8 +698,30 @@ export async function createMcpAgent(options: CreateMcpAgentOptions): Promise<Mc
             },
           ],
         };
+      };
+      let c: Client;
+      try {
+        c = await connect();
+      } catch (err) {
+        return askToConnect(err);
       }
-      throw lastErr;
+      try {
+        return await callMcpToolOnce(c, name, args);
+      } catch (err) {
+        const missing = isConnectionMiss(err);
+        // The session or the connection behind it is gone: the next call opens
+        // a new one. This call is not sent again.
+        if (missing || (err instanceof StreamableHTTPError && err.code === 404)) await forgetClient(c);
+        if (missing) {
+          // Look it up again, only to learn whether the user has to connect.
+          try {
+            await connect();
+          } catch (again) {
+            return askToConnect(again);
+          }
+        }
+        throw err;
+      }
     };
 
     const agent = createAgent({
@@ -767,7 +771,7 @@ export async function createMcpAgent(options: CreateMcpAgentOptions): Promise<Mc
       return pending;
     };
     const caller: McpToolCaller = async (name, args) =>
-      (await clientFor()).callTool({ name, arguments: args }) as Promise<{ isError?: boolean; content: McpContent[] }>;
+      callMcpToolOnce(await clientFor(), name, args);
     const mcpTools = mapMcpTools(caller, rawTools);
 
     const resolvedWorkflow = mcpAgentWorkflow(workflow, agentOptions.description ?? '', rawTools);

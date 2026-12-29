@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An app call from an MCP agent is sent once. When no clear answer came back, the agent for a user's own app used to send the same call up to three times, so one change could be made more than once. The agent is now told that the outcome is unknown and to check in the app first. Looking up the user's connection is still tried a few times.
+- When an app has ended the session, the agent's next call opens a new one. It used to fail until the agent restarted.
+
 ## 0.49.38
 
 ## 0.49.37
