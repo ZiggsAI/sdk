@@ -6,7 +6,7 @@ import { installWorkspaceRouting } from './workspaceRouting.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createRequire } from 'node:module';
-import { AssistantConnectionClient, decodeOperatorKeyClaims, InboxClient, type Creds } from '@ziggs-ai/api-client';
+import { AssistantConnectionClient, decodeOperatorKeyClaims, InboxClient, type Creds, type WorkExecutionContext } from '@ziggs-ai/api-client';
 import { loadConfig } from './config.js';
 import type { ZiggsMcpConfig } from './config.js';
 export type { ZiggsMcpConfig };
@@ -96,10 +96,12 @@ export function installStdioInboxHostRelease(
   };
 }
 
-export async function startStdioServer(): Promise<void> {
+/** `run`: the run this process was started for. Its calls belong to it unless they name other work. */
+export async function startStdioServer(run?: WorkExecutionContext): Promise<void> {
   const cfg = loadConfig();
   const creds = credsFromConfig(cfg);
   const server = createZiggsMcpServer(creds, cfg);
+  if (run) setConnectionExecution(server, run);
   installStdioInboxHostRelease(creds);
 
   const transport = new StdioServerTransport();

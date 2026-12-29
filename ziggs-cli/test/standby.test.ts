@@ -1,5 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { createInterface } from 'node:readline';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, existsSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -186,6 +188,33 @@ test('the connection of a started assistant answers with the key ziggs join save
   child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } })}\n`);
   const first = await Promise.race([once(child.stdout, 'data').then(([data]) => String(data)), once(child, 'exit').then(() => 'it closed')]);
   assert.match(first, /"serverInfo"/);
+});
+
+test('a started assistant\'s tool calls carry the run and attempt it was started with', async t => {
+  const seen: Array<{ url?: string; work: unknown; attempt: unknown }> = [];
+  const api = createServer((req, res) => {
+    seen.push({ url: req.url, work: req.headers['x-ziggs-execution'], attempt: req.headers['x-ziggs-attempt'] });
+    req.resume().on('end', () => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ taskId: 't1', task: { taskId: 't1' }, artifactId: 'a1' })); });
+  });
+  await new Promise<void>(done => api.listen(0, '127.0.0.1', done));
+  const base = `http://127.0.0.1:${(api.address() as { port: number }).port}`;
+  const child = spawn(process.execPath, [new URL('../dist/index.js', import.meta.url).pathname, 'standby', 'connection'], {
+    env: { PATH: process.env.PATH, XDG_CONFIG_HOME: folder(), ZIGGS_API_URL: base, ZIGGS_OPERATOR_KEY: 'k', ZIGGS_AGENT_ID: 'me', ZIGGS_STANDBY_RUN: JSON.stringify({ contextId: 'xec-run', attemptId: 'held', actorId: 'me' }) },
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  t.after(() => { child.kill('SIGKILL'); api.close(); });
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const ask = async (id: number, method: string, params: unknown) => {
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+    return JSON.parse((await lines.next()).value as string);
+  };
+  await ask(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
+  for (const [id, extra] of [[2, {}], [3, { executionContextId: 'xec-run' }]] as const) {
+    seen.length = 0;
+    await ask(id, 'tools/call', { name: 'ziggs_task_replace_plan', arguments: { taskId: 't1', steps: [{ description: 'one' }], ...extra } });
+    const change = seen.find(r => r.url?.startsWith('/tasks/t1'));
+    assert.deepEqual([change?.work, change?.attempt], ['xec-run', 'held']);
+  }
 });
 
 test('the owner\'s settings are added at every start, and one the entry cannot enforce stops it', () => {

@@ -2,6 +2,7 @@ import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createZiggsOperations } from '../src/operations.js';
 import type { ZiggsMcpConfig } from '../src/config.js';
+import { answeringAttempts } from './support/attempts.js';
 
 function operations(directory = false) {
   return createZiggsOperations({ operatorKey: 'test-key', agentId: 'agent' }, {
@@ -14,10 +15,10 @@ const stored = (body: any) => ({ artifactId: 'art-1', bucket: { bucketId: body.b
 test('records scoped MCP calls with inputs and results in the selected run bucket', async t => {
   t.after(() => mock.restoreAll());
   const requests: Array<{ url: string; body: any; headers: Headers }> = [];
-  mock.method(globalThis, 'fetch', async (url: unknown, init?: RequestInit) => {
+  mock.method(globalThis, 'fetch', answeringAttempts(async (url: unknown, init?: RequestInit) => {
     requests.push({ url: String(url), body: init?.body && JSON.parse(String(init.body)), headers: new Headers(init?.headers) });
     return new Response(JSON.stringify(String(url).endsWith('/artifacts') ? stored(requests.at(-1)!.body) : { messageId: 'msg-1', content: { text: 'The requested result' }, intent: 'fyi' }));
-  });
+  }));
   const op = operations();
   t.after(() => op.close());
   const response = await op.call('ziggs_message_read', { messageId: 'msg-1', executionContextId: 'xec-1', activityBucketId: 'bucket-1' });
@@ -37,10 +38,10 @@ test('records scoped MCP calls with inputs and results in the selected run bucke
 for (const directory of [false, true]) test(`reports progress and external tool activity (${directory ? 'directory' : 'direct'})`, async t => {
   t.after(() => mock.restoreAll());
   const bodies: any[] = [];
-  mock.method(globalThis, 'fetch', async (_url: unknown, init?: RequestInit) => {
+  mock.method(globalThis, 'fetch', answeringAttempts(async (_url: unknown, init?: RequestInit) => {
     bodies.push(JSON.parse(String(init?.body)));
     return new Response(JSON.stringify(stored(bodies.at(-1))));
-  });
+  }));
   const op = operations(directory);
   t.after(() => op.close());
   const common = { executionContextId: 'xec-1', activityBucketId: 'bucket-1', eventId: 'step-1' };
@@ -59,10 +60,10 @@ for (const directory of [false, true]) test(`reports progress and external tool 
 
 test('activity failure does not turn a completed action into a retryable failure', async t => {
   t.after(() => mock.restoreAll());
-  mock.method(globalThis, 'fetch', async (url: unknown) => new Response(
+  mock.method(globalThis, 'fetch', answeringAttempts(async (url: unknown) => new Response(
     JSON.stringify(String(url).endsWith('/artifacts') ? { message: 'Unavailable' } : { messageId: 'msg-1', content: { text: 'The requested result' }, intent: 'fyi' }),
     { status: String(url).endsWith('/artifacts') ? 503 : 200 },
-  ));
+  )));
   const op = operations();
   t.after(() => op.close());
   const result = await op.call('ziggs_message_read', { messageId: 'msg-1', executionContextId: 'xec-1', activityBucketId: 'bucket-1' }) as any;
@@ -75,7 +76,7 @@ test('concurrent assignments retain their own execution, bucket and inputs', asy
   const traces: Array<{ body: any; headers: Headers }> = [];
   let release!: () => void;
   const otherStarted = new Promise<void>(resolve => { release = resolve; });
-  mock.method(globalThis, 'fetch', async (url: unknown, init?: RequestInit) => {
+  mock.method(globalThis, 'fetch', answeringAttempts(async (url: unknown, init?: RequestInit) => {
     if (String(url).endsWith('/artifacts')) {
       traces.push({ body: JSON.parse(String(init?.body)), headers: new Headers(init?.headers) });
       return Response.json(stored(traces.at(-1)!.body));
@@ -84,7 +85,7 @@ test('concurrent assignments retain their own execution, bucket and inputs', asy
     if (id === 'a') await otherStarted;
     else release();
     return Response.json({ messageId: id, content: { text: `Work ${id}` }, intent: 'fyi' });
-  });
+  }));
   const op = operations();
   t.after(() => op.close());
   await Promise.all(['a', 'b'].map(id => op.call('ziggs_message_read', {
@@ -101,10 +102,10 @@ test('concurrent assignments retain their own execution, bucket and inputs', asy
 test('report retries deduplicate per event phase and execution; a missing bucket still records assigned work', async t => {
   t.after(() => mock.restoreAll());
   const bodies: any[] = [];
-  mock.method(globalThis, 'fetch', async (_url: unknown, init?: RequestInit) => {
+  mock.method(globalThis, 'fetch', answeringAttempts(async (_url: unknown, init?: RequestInit) => {
     bodies.push(JSON.parse(String(init?.body)));
     return Response.json(stored(bodies.at(-1)));
-  });
+  }));
   const op = operations();
   t.after(() => op.close());
   const args = { executionContextId: 'xec-1', activityBucketId: 'bucket-1', eventId: 'call-1', kind: 'tool', tool: 'search', summary: 'Searching', state: 'started' };
@@ -124,13 +125,13 @@ test('report retries deduplicate per event phase and execution; a missing bucket
 test('records assigned work without a brain, failed calls, and bounds large results', async t => {
   t.after(() => mock.restoreAll());
   const bodies: any[] = [];
-  mock.method(globalThis, 'fetch', async (url: unknown, init?: RequestInit) => {
+  mock.method(globalThis, 'fetch', answeringAttempts(async (url: unknown, init?: RequestInit) => {
     if (String(url).endsWith('/artifacts')) {
       bodies.push(JSON.parse(String(init?.body)));
       return Response.json(stored(bodies.at(-1)));
     }
     return Response.json({ message: '\\'.repeat(40000) }, { status: 403 });
-  });
+  }));
   const op = operations();
   t.after(() => op.close());
   const assigned = await op.call('ziggs_message_read', { messageId: 'msg-1', executionContextId: 'xec-1' }) as any;
@@ -149,13 +150,13 @@ test('records assigned work without a brain, failed calls, and bounds large resu
 test('does not record a call with no assignment', async t => {
   t.after(() => mock.restoreAll());
   const bodies: any[] = [];
-  mock.method(globalThis, 'fetch', async (url: unknown, init?: RequestInit) => {
+  mock.method(globalThis, 'fetch', answeringAttempts(async (url: unknown, init?: RequestInit) => {
     if (String(url).endsWith('/artifacts')) {
       bodies.push(JSON.parse(String(init?.body)));
       return Response.json(stored(bodies.at(-1)));
     }
     return Response.json({ messageId: 'msg-1', content: { text: 'ok' }, intent: 'fyi' });
-  });
+  }));
   const op = operations();
   t.after(() => op.close());
   await op.call('ziggs_message_read', { messageId: 'msg-1' });

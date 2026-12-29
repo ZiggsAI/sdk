@@ -1,15 +1,23 @@
-const defaultExecutions = new WeakMap<object, string>();
-export function setConnectionExecution(server: object, id?: string) { if (id) defaultExecutions.set(server, id); }
+type ConnectionExecution = { contextId: string; run?: WorkExecutionContext };
+/**
+ * The work this whole connection belongs to. Kept on the server object: a tool
+ * call arrives on its own later callback, where nothing from startup is left.
+ */
+const defaultExecutions = new WeakMap<object, ConnectionExecution>();
+export function setConnectionExecution(server: object, work?: string | WorkExecutionContext) {
+  if (typeof work === 'string') { if (work) defaultExecutions.set(server, { contextId: work }); }
+  else if (work) defaultExecutions.set(server, { contextId: work.contextId, run: work });
+}
 import { DIRECTORY_TOOLS, directoryAnnotations, isDirectorySurface } from './directorySurface.js';
 import { appendConnectionNotices, readConnectionNotices } from './connectionNotices.js';
 import { markIntroductionStrings } from './introductionNotice.js';
 import { workspaceRouter } from './workspaceRouting.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { mcpDescription, withWorkExecutionId } from '@ziggs-ai/api-client';
+import { mcpDescription, withWorkExecution, withWorkExecutionId, type WorkExecutionContext } from '@ziggs-ai/api-client';
 import { z, type ZodRawShape, type ZodObject } from 'zod';
 import type { TitledAnnotations } from './toolAnnotations.js';
 import { recordCatalogEntry } from './toolCatalog.js';
-import { activityBucket, activityExecution, recordMcpCall, withActivityExecution } from './activityRecording.js';
+import { activityBucket, activityExecution, recordMcpCall, underSelectedWork, withActivityExecution } from './activityRecording.js';
 
 /**
  * registering a tool with a plain `ZodRawShape` lets the MCP SDK
@@ -101,7 +109,8 @@ export function registerStrictTool<S extends ZodRawShape>(
   const router = workspaceRouter(server);
   const nativeOrgId = !!shape.orgId;
   const handler = cb;
-  cb = (async (...args: Parameters<typeof handler>) => recordMcpCall(server, name, args[0], async () => handler(...args))) as typeof cb;
+  cb = (async (...args: Parameters<typeof handler>) => underSelectedWork(server, name, annotations.readOnlyHint === true, args[0],
+    () => recordMcpCall(server, name, args[0], async () => handler(...args)))) as typeof cb;
   if (router) {
     // Said once per tool and kept short: it rides on most of the surface. Which
     // workspace to use is taught where it matters — the refusal for a call that
@@ -114,7 +123,8 @@ export function registerStrictTool<S extends ZodRawShape>(
   cb = (async (...args: Parameters<typeof routed>) => {
     const input = args[0] as Record<string, unknown>;
     const selected = typeof input.executionContextId === 'string' ? input.executionContextId : undefined;
-    const executionContextId = selected ?? activityExecution() ?? defaultExecutions.get(server);
+    const connection = defaultExecutions.get(server);
+    const executionContextId = selected ?? activityExecution() ?? connection?.contextId;
     const activityBucketId = typeof input.activityBucketId === 'string' ? input.activityBucketId : activityBucket();
     // Account-level notices and their cache belong outside shared execution state.
     const notices = executionContextId ? [] : await readConnectionNotices(server, name === 'ziggs_auth_status' || name === 'ziggs_inbox');
@@ -122,7 +132,10 @@ export function registerStrictTool<S extends ZodRawShape>(
     delete clean.executionContextId;
     delete clean.activityBucketId;
     const forwarded = [clean, ...args.slice(1)] as unknown as Parameters<typeof routed>;
-    return withWorkExecutionId(executionContextId, () => withActivityExecution(executionContextId, activityBucketId, async () => appendConnectionNotices(server, name, markIntroductionStrings(name, clean, await routed(...forwarded)), notices)));
+    // The attempt this connection was started with goes only with its own work.
+    const inWork: typeof withWorkExecutionId = connection?.run && connection.contextId === executionContextId
+      ? (_id, run) => withWorkExecution(connection.run, run) : withWorkExecutionId;
+    return inWork(executionContextId, () => withActivityExecution(executionContextId, activityBucketId, async () => appendConnectionNotices(server, name, markIntroductionStrings(name, clean, await routed(...forwarded)), notices)));
   }) as typeof cb;
   const params = strictParams(name, shape);
   // One shape for every description, rendered from the tool's

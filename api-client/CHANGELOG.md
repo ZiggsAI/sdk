@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `withWorkAttempt` runs one call for work selected by its execution id: it takes an attempt, renews it while the call runs, and gives it back. `withWorkExecutionId` no longer carries an attempt that belongs to other work.
+
 ## 0.43.32
 
 - `app_list` with `tools` says what the named actions of a built-in app take, as it already did for MCP apps: their inputs, which are required, what they mean, and what each action does where that is known. `ConnectionsClient.describeAppActions` reads it, and works inside selected work.
