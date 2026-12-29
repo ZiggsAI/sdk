@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `task_create` asks for the outcome taken on and when it ends in `description`; next steps go in the optional plan.
+
 ## 0.49.44
 
 ## 0.49.43

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `ziggs_task_create` asks for the outcome taken on and when it ends in `description`; next steps go in the optional plan.
+
 ## 0.44.45
 
 - A call that names `executionContextId` now takes the attempt that work needs, keeps it until the call is sent, and gives it back. Before, a change sent from an assistant's own MCP connection was always refused. When another run is on that work, the call is refused with `CONFLICT` and nothing is sent.
