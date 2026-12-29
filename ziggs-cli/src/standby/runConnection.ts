@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { withWorkExecution, type WorkExecutionContext } from '@ziggs-ai/api-client';
+import type { WorkExecutionContext } from '@ziggs-ai/api-client';
 import { startStdioServer } from '@ziggs-ai/ziggs-mcp/server';
 import { onWindows } from './processes.js';
 
@@ -64,5 +64,5 @@ export async function serveRunConnection(env: NodeJS.ProcessEnv = process.env): 
   if (!raw) throw new Error('This is started by `ziggs standby run` for the assistant it starts.');
   const run = JSON.parse(raw) as WorkExecutionContext;
   if (!run?.contextId || !run.attemptId) throw new Error('The run this connection belongs to is missing.');
-  await withWorkExecution(run, () => startStdioServer());
+  await startStdioServer(run);
 }

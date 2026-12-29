@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A call that names `executionContextId` now takes the attempt that work needs, keeps it until the call is sent, and gives it back. Before, a change sent from an assistant's own MCP connection was always refused. When another run is on that work, the call is refused with `CONFLICT` and nothing is sent.
+- A connection started for a run keeps that run's attempt on every tool call. An attempt never travels with other work.
+
 ## 0.44.44
 
 - `ziggs_app_list` with `tools` says what the named actions of a built-in app take, and keeps the hints an MCP app declares about its tools.

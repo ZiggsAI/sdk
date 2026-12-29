@@ -5,6 +5,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Creds } from '@ziggs-ai/api-client';
 import { createZiggsMcpServer } from '../src/server.js';
 import type { ZiggsMcpConfig } from '../src/config.js';
+import { answeringAttempts } from './support/attempts.js';
 import { callText, callZiggsTool, surfaceTools } from './support/surface.js';
 
 /**
@@ -69,10 +70,10 @@ describe('ziggs_session_hold', () => {
 
   it('reads executionContextId as the selected execution, like every other tool', async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
-    mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
-      calls.push({ url: String(url), init });
+    mock.method(globalThis, 'fetch', answeringAttempts(async (url, init) => {
+      calls.push({ url: String(url), init: init! });
       return new Response(JSON.stringify({ success: true, rootMessageId: MSG, sessionId: 'ses_1', sessions: [] }), { status: 200 });
-    });
+    }));
     const client = await connectedClient();
     try {
       await callZiggsTool(client, 'ziggs_session_hold', { messageId: MSG, executionContextId: XEC });

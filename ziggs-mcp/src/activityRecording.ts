@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import { ArtifactsClient, type Creds } from '@ziggs-ai/api-client';
+import { ArtifactsClient, withWorkAttempt, type Creds } from '@ziggs-ai/api-client';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { refusalError, toolError } from './toolError.js';
 
 const credentials = new WeakMap<object, Creds>();
 const execution = new AsyncLocalStorage<{ id?: string; bucketId?: string }>();
@@ -21,6 +22,33 @@ export function activityPreview(value: unknown): unknown {
   if (value === undefined) return undefined;
   const json = JSON.stringify(value);
   return json.length <= 8000 ? value : `${json.slice(0, 8000)}… [truncated]`;
+}
+
+/**
+ * Hold the attempt of the selected work until this call has been sent. Reads
+ * need none, except naming an app: its tools are asked from the app itself.
+ * A refused claim is the answer: the tool never ran.
+ */
+export async function underSelectedWork(
+  server: object,
+  name: string,
+  readOnly: boolean,
+  input: unknown,
+  run: () => Promise<CallToolResult>,
+): Promise<CallToolResult> {
+  const creds = credentials.get(server);
+  const contextId = activityExecution();
+  const asksAnApp = name === 'ziggs_app_list' && !!(input as { app?: unknown } | undefined)?.app;
+  if (!creds || !contextId || (readOnly && !asksAnApp)) return run();
+  let started = false;
+  try {
+    return await withWorkAttempt(contextId, creds.operatorKey, creds.agentId, () => { started = true; return run(); });
+  } catch (error) {
+    if (started) throw error;
+    return (error as { status?: number }).status === 409
+      ? refusalError({ code: 'CONFLICT', message: 'Another run is on this work right now, so this call was not sent and nothing changed. Call again once that run has ended, if it is still needed.' })
+      : toolError(error);
+  }
 }
 
 /** Called inside workspace routing and execution scope. No account-wide fan-out. */
@@ -56,7 +84,8 @@ export async function recordMcpCall(
 
   async function record(failed: boolean, output: unknown): Promise<void> {
     const phase = failed ? 'error' : 'completed';
-    await new ArtifactsClient(creds!.operatorKey, creds!.agentId).writeStrict({
+    // A read holds no attempt, and saving a step needs one.
+    await withWorkAttempt(activityExecution()!, creds!.operatorKey, creds!.agentId, () => new ArtifactsClient(creds!.operatorKey, creds!.agentId).writeStrict({
       contentType: 'operation', visibility: 'agent-private',
       ...(activityBucket() ? { bucketId: activityBucket() } : {}),
       idempotencyKey: `mcp-call:${randomUUID()}`,
@@ -65,6 +94,6 @@ export async function recordMcpCall(
         args: activityPreview(input),
         ...(failed ? { error: activityPreview(output) } : { result: activityPreview(output) }),
       })}`,
-    }, { signal: AbortSignal.timeout(2000) });
+    }, { signal: AbortSignal.timeout(2000) }));
   }
 }

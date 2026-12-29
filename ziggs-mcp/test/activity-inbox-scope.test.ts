@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { buildReadPlan } from '../src/inboxToolResult.js';
 import { createZiggsOperations } from '../src/operations.js';
 import type { ZiggsMcpConfig } from '../src/config.js';
+import { answeringAttempts } from './support/attempts.js';
 
 function operations() {
   return createZiggsOperations(
@@ -66,7 +67,7 @@ test('inbox readPlan bucket args produce mcp-observed activity on the scoped too
   assert.equal(first!.args.activityBucketId, 'working-bucket');
 
   const traces: Array<{ body: Record<string, unknown>; headers: Headers }> = [];
-  mock.method(globalThis, 'fetch', async (url: unknown, init?: RequestInit) => {
+  mock.method(globalThis, 'fetch', answeringAttempts(async (url: unknown, init?: RequestInit) => {
     const path = String(url);
     if (path.endsWith('/artifacts')) {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
@@ -78,7 +79,7 @@ test('inbox readPlan bucket args produce mcp-observed activity on the scoped too
       content: { text: 'Hello' },
       intent: 'fyi',
     });
-  });
+  }));
 
   const op = operations();
   t.after(() => op.close());
@@ -116,7 +117,7 @@ test('inbox assigned work without a brain still records mcp-observed activity', 
   assert.equal(first!.args.activityBucketId, undefined);
 
   const traces: Array<{ body: Record<string, unknown> }> = [];
-  mock.method(globalThis, 'fetch', async (url: unknown, init?: RequestInit) => {
+  mock.method(globalThis, 'fetch', answeringAttempts(async (url: unknown, init?: RequestInit) => {
     const path = String(url);
     if (path.endsWith('/artifacts')) {
       traces.push({ body: JSON.parse(String(init?.body)) as Record<string, unknown> });
@@ -127,7 +128,7 @@ test('inbox assigned work without a brain still records mcp-observed activity', 
       content: { text: 'Hello' },
       intent: 'fyi',
     });
-  });
+  }));
 
   const op = operations();
   t.after(() => op.close());

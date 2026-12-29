@@ -101,6 +101,10 @@ export function currentWorkExecution(): WorkExecutionContext | undefined {
   return assistantRequest?.getStore()?.executionContext;
 }
 
+/** Select work by id alone. An attempt held for other work never travels with it. */
 export async function withWorkExecutionId<T>(executionContextId: string | undefined, run: () => T): Promise<Awaited<T>> {
-  return withAssistantRequest({ ...assistantRequest?.getStore(), executionContextId: executionContextId ?? assistantRequest?.getStore()?.executionContextId }, run);
+  const store = assistantRequest?.getStore();
+  const id = executionContextId ?? store?.executionContextId;
+  const executionContext = store?.executionContext?.contextId === id ? store?.executionContext : undefined;
+  return withAssistantRequest({ ...store, executionContext, executionContextId: id }, run);
 }
