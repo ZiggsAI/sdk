@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.44.43
+
+- On a list-only connection, `ziggs_app_list` says this connection can only inspect apps and does not name `ziggs_app_call`.
+
 ## 0.44.42
 
 - `ziggs_app_call` reports a lost reply as `APP_CALL_UNKNOWN`: the change may have happened, and it was not sent again.

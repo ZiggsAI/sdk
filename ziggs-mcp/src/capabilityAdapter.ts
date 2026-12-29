@@ -78,6 +78,11 @@ export interface RegisterCapabilityOptions {
   webUrl?: string;
   /** Surface-local response decoration (e.g. the read-plan on ziggs_context_read). */
   transformResult?: (result: unknown, args: Record<string, unknown>) => unknown;
+  /**
+   * Whether this MCP connection registered the app-call tool. Directory
+   * (signed-in) surfaces pass false so app_list does not recommend a missing tool.
+   */
+  appCallAvailable?: boolean;
 }
 
 export function registerCapability(
@@ -104,6 +109,9 @@ export function registerCapability(
           webUrl: opts.webUrl,
           surface: 'mcp',
           mcpGateway: mcpGatewayDoor(creds),
+          ...(opts.appCallAvailable === undefined
+            ? {}
+            : { appCallAvailable: opts.appCallAvailable }),
         };
         const result = await cap.handler(args, env);
         return textResult(

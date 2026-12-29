@@ -119,7 +119,7 @@ describe('ziggs_app_list', () => {
       }),
     });
     const client = await connectedClient();
-    const out = callJson<{ app: string; grantId: string; actions: string[] }>(
+    const out = callJson<{ app: string; grantId: string; actions: string[]; note: string }>(
       await callZiggsTool(client, 'ziggs_app_list', { app: 'GitHub' }),
     );
     assert.deepEqual(
@@ -129,6 +129,27 @@ describe('ziggs_app_list', () => {
     assert.equal(out.app, 'conn-gh');
     assert.equal(out.grantId, 'grant-gh');
     assert.deepEqual(out.actions, ['repo:read', 'issue:create']);
+    assert.match(out.note, /ziggs_app_call/);
+    await client.close();
+  });
+
+  it('on a directory connection does not name ziggs_app_call', async () => {
+    backend({
+      '/connections/apps': json({
+        apps: [
+          app({
+            allowed: ['repo:read'],
+            actions: ['repo:read'],
+          }),
+        ],
+      }),
+    });
+    const client = await connectedClient({ directConnection: false });
+    const out = callJson<{ note: string }>(
+      await callZiggsTool(client, 'ziggs_app_list', { app: 'GitHub' }),
+    );
+    assert.match(out.note, /only inspect/i);
+    assert.doesNotMatch(out.note, /ziggs_app_call/);
     await client.close();
   });
 

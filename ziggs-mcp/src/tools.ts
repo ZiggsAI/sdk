@@ -377,10 +377,15 @@ function registerAppTools(
   // ZiggsMcpConfig.directConnection) the app rail is the read-only list and
   // nothing else, while a caller who configured this server with their own
   // operator key keeps it whole. An assistant already has its own connectors.
-  registerCapability(server, appListCapability, creds);
-  if (!cfg.directConnection) return;
+  const canCall = !!cfg.directConnection;
+  registerCapability(server, appListCapability, creds, {
+    appCallAvailable: canCall,
+  });
+  if (!canCall) return;
   registerCapability(server, appCallCapability, creds);
-  registerCapability(server, appRequestCapability, creds);
+  registerCapability(server, appRequestCapability, creds, {
+    appCallAvailable: true,
+  });
 }
 
 function inboxFor(creds: Creds): InboxClient {
