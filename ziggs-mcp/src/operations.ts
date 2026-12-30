@@ -4,6 +4,27 @@ import type { ZiggsMcpConfig } from './config.js';
 import { catalogFor, catalogEntry, catalogRow, describeEntry } from './toolCatalog.js';
 import { aliasMatches } from './toolAliases.js';
 
+/** Minimal valid args when a call is refused for shape, matching the live schema. */
+function exampleForMalformedCall(name: string): string {
+  if (
+    name === 'ziggs_agent_search' ||
+    name === 'ziggs_people' ||
+    name === 'ziggs_reach_search' ||
+    name === 'ziggs_artifact_find'
+  ) {
+    return ' Example: {"q":"meeting notes"}';
+  }
+  if (name === 'ziggs_message_send' || name === 'message_send') {
+    return (
+      ' Example: {"command":{"operationId":"send-1","content":{"text":"Hello"},' +
+      '"audience":{"kind":"explicit","principalIds":["person-id"]},' +
+      '"deliveries":{"kind":"explicit","principalIds":["person-id"]},' +
+      '"intent":"fyi"}}'
+    );
+  }
+  return '';
+}
+
 /**
  * The same validated, credential-filtered operations without an MCP transport.
  * Shell clients need no host MCP configuration, listener, or background process.
@@ -32,7 +53,12 @@ export function createZiggsOperations(creds: Creds, cfg: ZiggsMcpConfig) {
       }
       const parsed = entry.params.safeParse(args);
       if (!parsed.success) {
-        throw new Error(`${name} did not run: ${parsed.error.issues.map(i => `${i.path.join('.') || 'arguments'}: ${i.message}`).join('; ')}`);
+        const detail = parsed.error.issues
+          .map((i) => `${i.path.join('.') || 'arguments'}: ${i.message}`)
+          .join('; ');
+        throw new Error(
+          `${name} did not run: ${detail}.${exampleForMalformedCall(name)}`,
+        );
       }
       return withAssistantRequest({
         clientSessionId: creds.clientSessionId,

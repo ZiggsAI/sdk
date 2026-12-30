@@ -2,6 +2,7 @@ import { AgentSearchClient, type AgentProfile } from '../http/AgentSearchClient.
 import { getMyAgreements } from '../http/AgreementClient.js';
 import { activeHiresForAgent, type ActiveHire } from './activeHire.js';
 import { RESOURCE_HIDDEN_MESSAGE } from './context.js';
+import { pickSearchText, SEARCH_TEXT_PARAM } from './searchText.js';
 import { type CapabilityDefinition, type CapabilityEnv, fullCreds } from './types.js';
 
 export const agentSearchCapability: CapabilityDefinition = {
@@ -13,21 +14,20 @@ export const agentSearchCapability: CapabilityDefinition = {
   },
   annotation: 'read-only',
   params: {
-    query: {
-      type: 'string',
-      required: true,
+    q: {
+      ...SEARCH_TEXT_PARAM,
       description:
-        "Keyword/natural-language search (published store, your org's own agents, your own agents, and teammates by name) OR an exact agent id (resolves that agent when you can reach it)",
+        "Keyword/natural-language search (published store, your org's own agents, your own agents, and teammates by name) OR an exact agent id (resolves that agent when you can reach it). Prefer `q`; `query` and `name` are accepted the same way.",
     },
     limit: { type: 'number', description: 'Max results (default server-side)' },
     minScore: { type: 'number', description: 'Minimum match score filter' },
   },
   needsAgentId: true,
   handler: async (args, env) => {
-    if (!args['query']) throw new Error('query is required');
+    const query = pickSearchText(args);
     const creds = fullCreds(env);
     const client = new AgentSearchClient(creds.operatorKey, creds.agentId);
-    const result = await client.searchAgents(args['query'] as string, {
+    const result = await client.searchAgents(query, {
       limit: typeof args['limit'] === 'number' ? (args['limit'] as number) : undefined,
       minScore: typeof args['minScore'] === 'number' ? (args['minScore'] as number) : undefined,
     });
@@ -130,12 +130,14 @@ export const peopleCapability: CapabilityDefinition = {
   },
   annotation: 'read-only',
   params: {
-    name: { type: 'string', required: true, description: 'All or part of their name.' },
+    q: {
+      ...SEARCH_TEXT_PARAM,
+      description: 'All or part of their name. Prefer `q`; `name` and `query` are accepted the same way.',
+    },
   },
   needsAgentId: true,
   handler: async (args, env) => {
-    const name = typeof args['name'] === 'string' ? args['name'].trim() : '';
-    if (!name) throw new Error('name is required');
+    const name = pickSearchText(args);
     const creds = fullCreds(env);
     const result = await new AgentSearchClient(creds.operatorKey, creds.agentId).searchAgents(name, { limit: 1 });
     if (!result.success) throw new Error(result.error ?? result.message ?? 'search failed');

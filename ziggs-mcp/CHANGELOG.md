@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.44.47
+
+- The four search tools accept `q`, `query` and `name` the same way.
+- A malformed `ziggs_message_send` (and a missing search text) shows a minimal valid example in the refusal.
+
 ## 0.44.46
 
 - `ziggs_task_create` asks for the outcome taken on and when it ends in `description`; next steps go in the optional plan.

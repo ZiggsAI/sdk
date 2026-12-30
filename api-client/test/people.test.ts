@@ -30,7 +30,7 @@ describe('people', () => {
     const none = await peopleCapability.handler({ name: 'Bruno' }, env) as { people: unknown[]; note?: string };
     assert.deepEqual(none.people, []);
     assert.match(none.note ?? '', /No teammate's name matches "Bruno"/);
-    await assert.rejects(peopleCapability.handler({ name: ' ' }, env), /name is required/);
+    await assert.rejects(peopleCapability.handler({ name: ' ' }, env), /q is required/);
   });
 
   it('says on the tool that it finds teammates by name, and that it only reads', () => {

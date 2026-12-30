@@ -27,6 +27,7 @@ import {
   type AccessRequestScopeKind,
 } from '@ziggs-ai/contracts';
 import { fetchMyOrgs, resolveOrgSelector } from '../http/OrgsClient.js';
+import { pickSearchText, SEARCH_TEXT_PARAM } from './searchText.js';
 import { type CapabilityDefinition, type CapabilityEnv, fullCreds } from './types.js';
 
 // What an agent may give or pass on through these tools. The context rail
@@ -657,10 +658,9 @@ export const reachSearchCapability: CapabilityDefinition = {
   annotation: 'read-only',
   params: {
     q: {
-      type: 'string',
-      required: true,
+      ...SEARCH_TEXT_PARAM,
       description:
-        'What you are looking for, in your own words. Meaning search matches other wording and other languages when the server can; otherwise every word must appear.',
+        'What you are looking for, in your own words. Meaning search matches other wording and other languages when the server can; otherwise every word must appear. Prefer `q`; `query` and `name` are accepted the same way.',
     },
     limit: {
       type: 'number',
@@ -670,8 +670,7 @@ export const reachSearchCapability: CapabilityDefinition = {
   needsAgentId: true,
   handler: async (args, env) => {
     const creds = fullCreds(env);
-    const q = typeof args['q'] === 'string' ? args['q'] : '';
-    if (!q.trim()) throw new Error('q is required');
+    const q = pickSearchText(args);
     return new ReachSearchClient(creds.operatorKey, creds.agentId).search(q, {
       limit: typeof args['limit'] === 'number' ? (args['limit'] as number) : undefined,
     });

@@ -97,7 +97,10 @@ export const BUDGET = {
   // directory 102,000 -> 104,400, compact 106,100 -> 108,300: ziggs_store_publish and
   // ziggs_store_take_down (~2.3k chars). Without them an assistant can make a page and send it
   // to named people, but cannot publish it for everyone or take that ad down.
-  listChars: { directory: 104_400, compact: 108_300 } as Record<Door, number>,
+  // directory 104,400 -> 104,700, compact 108,300 -> 108,500: search tools say
+  // `query` / `name` are accepted as `q`, so a second search does not refuse the
+  // spelling the first one taught (~300 chars of param copy across four tools).
+  listChars: { directory: 104_700, compact: 108_500 } as Record<Door, number>,
 } as const;
 
 export function approxTokens(chars: number): number {

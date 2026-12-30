@@ -169,3 +169,10 @@ export { annotationForSdkTool } from './toolLane.js';
 export { presentResourceActions } from './resourceActions.js';
 
 export * from './messaging.js';
+export {
+  foldSearchTextArgs,
+  pickSearchText,
+  SEARCH_CAPABILITY_KEYS,
+  SEARCH_TEXT_ALIASES,
+  SEARCH_TEXT_PARAM,
+} from './searchText.js';
