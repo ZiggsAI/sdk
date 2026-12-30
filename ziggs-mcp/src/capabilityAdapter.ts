@@ -6,6 +6,10 @@ import type {
   CapabilityParam,
   Creds,
 } from '@ziggs-ai/api-client';
+import {
+  foldSearchTextArgs,
+  SEARCH_CAPABILITY_KEYS,
+} from '@ziggs-ai/api-client';
 import { readOnly, write, destructive } from './toolAnnotations.js';
 import { registerStrictTool } from './strictParams.js';
 import { toolError } from './toolError.js';
@@ -121,6 +125,8 @@ export function registerCapability(
         return toolError(e);
       }
     },
+    undefined,
+    SEARCH_CAPABILITY_KEYS.has(cap.key) ? foldSearchTextArgs : undefined,
   );
 }
 

@@ -9,6 +9,7 @@ import {
   ContextDiscoveryClient,
   type DiscoverableItem,
 } from '../http/ContextDiscoveryClient.js';
+import { pickSearchText, SEARCH_TEXT_PARAM } from './searchText.js';
 import { type CapabilityDefinition, type CapabilityEnv, type CapabilityParam, fullCreds } from './types.js';
 import { LIST_FIELDS_PARAM, listedFieldNote, parseListFields, pickListedRows } from './listedFields.js';
 import { nextCall, type NextCall } from './nextCall.js';
@@ -489,10 +490,9 @@ export const findArtifactsCapability: CapabilityDefinition = {
   annotation: 'read-only',
   params: {
     q: {
-      type: 'string',
-      required: true,
+      ...SEARCH_TEXT_PARAM,
       description:
-        'Words to match; every term must appear. This is a lexical match on name, filename and extracted text — not a semantic search.',
+        'Words to match; every term must appear. This is a lexical match on name, filename and extracted text — not a semantic search. Prefer `q`; `query` and `name` are accepted the same way.',
     },
     limit: { type: 'number', description: 'Page size (server default when omitted)' },
     before: {
@@ -514,7 +514,7 @@ export const findArtifactsCapability: CapabilityDefinition = {
     const found = await new ArtifactsClient(
       creds.operatorKey,
       creds.agentId,
-    ).find(args['q'] as string, {
+    ).find(pickSearchText(args), {
       limit: typeof args['limit'] === 'number' ? (args['limit'] as number) : undefined,
       before: args['before'] as string | undefined,
     });

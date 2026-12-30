@@ -40,6 +40,26 @@ export type StrictShape<S extends ZodRawShape> = ZodObject<
   z.ZodTypeAny
 >;
 
+function malformedCallExample(toolName: string): string {
+  if (
+    toolName === 'ziggs_agent_search' ||
+    toolName === 'ziggs_people' ||
+    toolName === 'ziggs_reach_search' ||
+    toolName === 'ziggs_artifact_find'
+  ) {
+    return ' Example: {"q":"meeting notes"}';
+  }
+  if (toolName === 'ziggs_message_send') {
+    return (
+      ' Example: {"command":{"operationId":"send-1","content":{"text":"Hello"},' +
+      '"audience":{"kind":"explicit","principalIds":["person-id"]},' +
+      '"deliveries":{"kind":"explicit","principalIds":["person-id"]},' +
+      '"intent":"fyi"}}'
+    );
+  }
+  return '';
+}
+
 export function strictParams<S extends ZodRawShape>(
   toolName: string,
   shape: S,
@@ -58,8 +78,13 @@ export function strictParams<S extends ZodRawShape>(
             message:
               `Unknown parameter(s) ${offenders} — ${toolName} did not run. ` +
               `Accepted params: ${menu}. Check for a typo and call again; ` +
-              `nothing was changed.`,
+              `nothing was changed.` +
+              malformedCallExample(toolName),
           };
+        }
+        const example = malformedCallExample(toolName);
+        if (example && issue.code === z.ZodIssueCode.invalid_type) {
+          return { message: `${ctx.defaultError}.${example}` };
         }
         return { message: ctx.defaultError };
       },
@@ -83,6 +108,23 @@ export function strictParams<S extends ZodRawShape>(
  * 2024-11-05 spec still look, and display precedence is title →
  * annotations.title → name, so a client reading either lands on the same copy.
  */
+/**
+ * Fold aliases onto the published shape before strict parse, without wrapping
+ * in `z.preprocess` — that loses `.shape`, so tools/list would drop
+ * `additionalProperties: false` and required fields.
+ */
+function withArgFold<S extends ZodRawShape>(
+  schema: StrictShape<S>,
+  fold: (args: unknown) => unknown,
+): StrictShape<S> {
+  const parse = schema._parse.bind(schema);
+  (schema as { _parse: typeof schema._parse })._parse = (input) => {
+    if (input.data !== undefined) input.data = fold(input.data);
+    return parse(input);
+  };
+  return schema;
+}
+
 export function registerStrictTool<S extends ZodRawShape>(
   server: McpServer,
   name: string,
@@ -94,6 +136,11 @@ export function registerStrictTool<S extends ZodRawShape>(
    * (`{ ui: { resourceUri } }`) that a host renders beside the result.
    */
   meta?: Record<string, unknown>,
+  /**
+   * Fold older argument spellings onto the published schema before strict
+   * validation (e.g. search `query` / `name` → `q`).
+   */
+  foldArgs?: (args: unknown) => unknown,
 ): void {
   const directory = isDirectorySurface(server);
   if (directory) {
@@ -137,7 +184,8 @@ export function registerStrictTool<S extends ZodRawShape>(
       ? (_id, run) => withWorkExecution(connection.run, run) : withWorkExecutionId;
     return inWork(executionContextId, () => withActivityExecution(executionContextId, activityBucketId, async () => appendConnectionNotices(server, name, markIntroductionStrings(name, clean, await routed(...forwarded)), notices)));
   }) as typeof cb;
-  const params = strictParams(name, shape);
+  const strict = strictParams(name, shape);
+  const params = foldArgs ? withArgFold(strict, foldArgs) : strict;
   // One shape for every description, rendered from the tool's
   // brief (api-client `mcpBriefs.ts`) and its annotation, for the door it is on.
   const description = mcpDescription(

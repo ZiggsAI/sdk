@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.34
+
+- Search text is one field across agent, people, reach and artifact find: prefer `q`; `query` and `name` still work the same way.
+
 ## 0.43.33
 
 - `withWorkAttempt` runs one call for work selected by its execution id: it takes an attempt, renews it while the call runs, and gives it back. `withWorkExecutionId` no longer carries an attempt that belongs to other work.
