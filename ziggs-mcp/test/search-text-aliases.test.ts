@@ -94,6 +94,57 @@ test('malformed message_send and search refusals show a minimal valid example', 
   );
 });
 
+test('MCP Client.callTool refusals show the same minimal example (both doors)', async (t) => {
+  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
+  const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
+  const { createZiggsMcpServer } = await import('../src/server.js');
+  const { callZiggsTool, callText } = await import('./support/surface.js');
+
+  const deviceKey = `header.${Buffer.from(JSON.stringify({ type: 'operator', keyId: 'key', ownerId: 'owner', boundAgentId: 'assistant', issuedVia: 'device_code' })).toString('base64url')}.test`;
+
+  for (const host of ['Claude', 'compact'] as const) {
+    t.after(() => mock.restoreAll());
+    mock.method(globalThis, 'fetch', async () => {
+      throw new Error('unexpected network');
+    });
+    const server = createZiggsMcpServer(
+      { operatorKey: host === 'compact' ? 'op' : deviceKey, agentId: 'assistant' },
+      {
+        directConnection: host === 'compact',
+        debugTools: false,
+      } as ZiggsMcpConfig,
+    );
+    const [ct, st] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: host, version: 'test' });
+    await Promise.all([server.connect(st), client.connect(ct)]);
+    t.after(async () => {
+      await client.close();
+      await server.close();
+    });
+
+    const emptySend = await callZiggsTool(client, 'ziggs_message_send', {});
+    assert.equal((emptySend as { isError?: boolean }).isError, true);
+    const sendText = callText(emptySend);
+    assert.match(sendText, /Example:/);
+    assert.match(sendText, /command/);
+    assert.match(sendText, /operationId/);
+    assert.match(sendText, /audience/);
+    assert.match(sendText, /deliveries/);
+    assert.match(sendText, /intent/);
+
+    const emptySearch = await callZiggsTool(client, 'ziggs_agent_search', {});
+    assert.equal((emptySearch as { isError?: boolean }).isError, true);
+    assert.match(callText(emptySearch), /Example:/);
+    assert.match(callText(emptySearch), /meeting notes/);
+
+    const aliasReach = await callZiggsTool(client, 'ziggs_reach_search', {
+      query: 'plan',
+    });
+    // Folded alias must not be refused as unknown; network mock means success shape or fetch error as tool error — never unknown key.
+    assert.doesNotMatch(callText(aliasReach), /Unknown parameter\(s\) "query"/);
+  }
+});
+
 test('a corrected message_send posts only to the named recipient', async (t) => {
   t.after(() => mock.restoreAll());
   const bodies: unknown[] = [];

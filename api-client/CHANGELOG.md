@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.35
+
+- Search text helpers unchanged; version bump with ziggs-mcp callTool refusal examples.
+
 ## 0.43.34
 
 - Search text is one field across agent, people, reach and artifact find: prefer `q`; `query` and `name` still work the same way.

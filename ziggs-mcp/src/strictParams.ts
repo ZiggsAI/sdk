@@ -40,7 +40,8 @@ export type StrictShape<S extends ZodRawShape> = ZodObject<
   z.ZodTypeAny
 >;
 
-function malformedCallExample(toolName: string): string {
+/** Minimal valid args when a call is refused for shape, matching the live schema. */
+export function malformedCallExample(toolName: string): string {
   if (
     toolName === 'ziggs_agent_search' ||
     toolName === 'ziggs_people' ||
@@ -49,7 +50,7 @@ function malformedCallExample(toolName: string): string {
   ) {
     return ' Example: {"q":"meeting notes"}';
   }
-  if (toolName === 'ziggs_message_send') {
+  if (toolName === 'ziggs_message_send' || toolName === 'message_send') {
     return (
       ' Example: {"command":{"operationId":"send-1","content":{"text":"Hello"},' +
       '"audience":{"kind":"explicit","principalIds":["person-id"]},' +
@@ -125,6 +126,44 @@ function withArgFold<S extends ZodRawShape>(
   return schema;
 }
 
+/**
+ * Nested Zod fields do not inherit the parent `errorMap`, so MCP Client.callTool
+ * still got a bare "Required" for `{}` on message_send. Patch safeParse* so the
+ * protocol path shows the same example as the operations helper.
+ */
+function withMalformedExampleOnFailure<S extends ZodRawShape>(
+  schema: StrictShape<S>,
+  toolName: string,
+): StrictShape<S> {
+  const example = malformedCallExample(toolName);
+  if (!example) return schema;
+
+  type ParseOut = z.SafeParseReturnType<
+    z.input<typeof schema>,
+    z.output<typeof schema>
+  >;
+  const attach = (result: ParseOut): ParseOut => {
+    if (result.success) return result;
+    if (result.error.issues.some((i) => i.message.includes('Example:'))) return result;
+    const [first, ...rest] = result.error.issues;
+    if (!first) return result;
+    return {
+      success: false as const,
+      error: new z.ZodError([{ ...first, message: `${first.message}.${example}` }, ...rest]),
+    };
+  };
+
+  const safeParse = schema.safeParse.bind(schema);
+  const safeParseAsync = schema.safeParseAsync.bind(schema);
+  (schema as { safeParse: typeof schema.safeParse }).safeParse = (data, params) =>
+    attach(safeParse(data, params));
+  (schema as { safeParseAsync: typeof schema.safeParseAsync }).safeParseAsync = async (
+    data,
+    params,
+  ) => attach(await safeParseAsync(data, params));
+  return schema;
+}
+
 export function registerStrictTool<S extends ZodRawShape>(
   server: McpServer,
   name: string,
@@ -185,7 +224,8 @@ export function registerStrictTool<S extends ZodRawShape>(
     return inWork(executionContextId, () => withActivityExecution(executionContextId, activityBucketId, async () => appendConnectionNotices(server, name, markIntroductionStrings(name, clean, await routed(...forwarded)), notices)));
   }) as typeof cb;
   const strict = strictParams(name, shape);
-  const params = foldArgs ? withArgFold(strict, foldArgs) : strict;
+  const folded = foldArgs ? withArgFold(strict, foldArgs) : strict;
+  const params = withMalformedExampleOnFailure(folded, name);
   // One shape for every description, rendered from the tool's
   // brief (api-client `mcpBriefs.ts`) and its annotation, for the door it is on.
   const description = mcpDescription(
