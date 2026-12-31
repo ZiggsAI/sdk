@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.44.49
+
 ## 0.44.48
 
 - A malformed tool call refused by MCP Client.callTool includes the same minimal valid example the operations helper already showed.
