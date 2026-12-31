@@ -4,7 +4,7 @@
 
 ## 0.43.37
 
-- MCP briefs for task create and plan updates name the 30-second server check on `nextCheckAt`.
+- Version bump with MCP / hosted `nextCheckAt` timing copy.
 
 ## 0.43.36
 
