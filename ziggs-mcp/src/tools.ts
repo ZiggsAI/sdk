@@ -1373,7 +1373,7 @@ registerStrictTool(
         .string()
         .optional()
         .describe(
-          'Start later, ISO 8601: nobody starts the task before this time, then its holder gets it once. Not after dueAt.',
+          'Earliest eligibility, ISO 8601 — holder starts once after. Server checks every 30s (not a host timer). Leave host start/verify time before a deadline; closed workers need a runner. Not after dueAt.',
         ),
       checkBack: z
         .object({
@@ -1599,7 +1599,7 @@ registerStrictTool(
         .nullable()
         .optional()
         .describe(
-          'When you look at this task again, ISO 8601, for work kept open on purpose. Until then nobody starts it and it is not stuck, so you may stop without a result; then you get it again (standby starts you if closed). Send it last: a run started for this task cannot write after it. Not after dueAt. null: workable now.',
+          'Earliest eligibility again, ISO 8601. Until then nobody starts it; stop and resume later (standby if closed). Server checks every 30s (not a host timer). Leave host start time before a deadline; closed workers need a runner. Send last — this run cannot write after. Not after dueAt. null: workable now.',
         ),
     },
     destructive('Update named task plan steps'),

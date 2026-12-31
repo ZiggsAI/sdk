@@ -261,10 +261,17 @@ export class TaskService {
    */
   async setWaitingOn(
     taskId: string,
-    waitingOn: { kind: 'user' | 'agent'; id: string } | null,
+    waitingOn?: { kind: 'user' | 'agent'; id: string } | null,
+    nextCheckAt?: string | null,
   ) {
     try {
-      return await updateTaskPlanSteps(taskId, [], this.creds, waitingOn);
+      return await updateTaskPlanSteps(
+        taskId,
+        [],
+        this.creds,
+        waitingOn,
+        nextCheckAt,
+      );
     } catch (error) {
       runtimeLog.error('TaskService', `Task waiting-on update failed: ${(error as Error).message}`);
       throw error;
@@ -278,9 +285,36 @@ export class TaskService {
     result?: unknown,
     waitingOn?: { kind: 'user' | 'agent'; id: string } | null,
     sources?: WriteSource[],
+    nextCheckAt?: string | null,
   ) {
     try {
-      const updated = await updateTaskPlanStep(taskId, stepId, status, result, this.creds, waitingOn, sources);
+      if (nextCheckAt !== undefined) {
+        const updated = await updateTaskPlanSteps(
+          taskId,
+          [
+            {
+              stepId,
+              status: status as 'pending' | 'in_progress' | 'completed' | 'skipped',
+              result,
+              sources,
+            },
+          ],
+          this.creds,
+          waitingOn,
+          nextCheckAt,
+        );
+        runtimeLog.info('TaskService', `Task plan step: ${taskId}/${stepId} → ${status}`);
+        return updated;
+      }
+      const updated = await updateTaskPlanStep(
+        taskId,
+        stepId,
+        status,
+        result,
+        this.creds,
+        waitingOn,
+        sources,
+      );
       runtimeLog.info('TaskService', `Task plan step: ${taskId}/${stepId} → ${status}`);
       return updated;
     } catch (error) {

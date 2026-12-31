@@ -54,6 +54,17 @@ const checkBackParam = {
   description:
     'Reminder rule: { everyMinutes, maxReminders }. Both are required together — a cadence with no budget is refused. When you hold a task with this set: wait at least everyMinutes between reminders to the same person (later is fine, sooner is not), send at most maxReminders reminders per person after your first ask, and then stop reminding and report. One reminder is one wake, so the budget is a cost limit as much as a courtesy.',
 } as const;
+/** Keep in lockstep with MCP ziggs_task_create / ziggs_task_update_steps nextCheckAt. */
+const nextCheckAtCreateParam = {
+  type: 'string',
+  description:
+    'Earliest eligibility, ISO 8601 — holder starts once after. Server checks every 30s (not a host timer). Leave host start/verify time before a deadline; closed workers need a runner. Not after dueAt.',
+} as const;
+const nextCheckAtUpdateParam = {
+  type: 'string',
+  description:
+    'Earliest eligibility again, ISO 8601. Until then nobody starts it; stop and resume later (standby if closed). Server checks every 30s (not a host timer). Leave host start time before a deadline; closed workers need a runner. Send last — this run cannot write after. Not after dueAt. null: workable now.',
+} as const;
 
 /**
  * The handler for a protocol verb, looked up by tool name in the registry
@@ -253,16 +264,17 @@ export const taskUpdatePlanStepTool: ToolDefinition = defineTool(
       description:
         "Who this task now waits on, because you just asked them: { kind: 'user' | 'agent', id } — both fields required. Send it when you ask, with the step you are ticking, or on its own when the ask is all that happened. Your person then sees the task as waiting on them rather than as running. It stays until a later write sends waitingOn again (a new person, or null). Progress that does not mention it leaves it. A terminal state clears it.",
     },
+    nextCheckAt: nextCheckAtUpdateParam,
   },
   handlerFor('task_update_plan_step'),
-  { description: "Update the status of a single step within a task's plan, and say who you are waiting on when you have just asked somebody. A task with no plan can still carry the waiting-on on its own." },
+  { description: "Update the status of a single step within a task's plan, and say who you are waiting on when you have just asked somebody. A task with no plan can still carry the waiting-on or a nextCheckAt on its own." },
 );
 
 export const taskCreateTool: ToolDefinition = defineTool(
   'task_create',
-  { agreementId: { type: 'string', description: 'Agreement the work is done under. Omit for a teammate or an agent your owner runs.' }, description: { type: 'string', required: true, description: 'Describe the outcome you took responsibility for and when it ends, keeping any next steps in the optional plan.' }, parentTaskId: 'string', assigneeId: { type: 'string', description: 'Who works it: your person, a teammate, an agent your owner runs, or under agreementId anyone it lets you give work. Required without agreementId.' }, inputArtifactIds: { type: 'array', items: { type: 'string' }, description: 'Prior-step output artifact handles, for structured input links.' }, plan: { type: 'object' }, planReviewTiming: planReviewTimingParam, requireMidWorkPlanAck: 'boolean', dueAt: dueAtParam, checkBack: checkBackParam, sources: SOURCES_PARAM, bucketId: { type: 'string', description: 'A brain (bucket) to make the task in. It goes in at once and everyone there can read it; nobody is asked. Refused, and the task cancelled, when you are not in it or someone there could not be given the task.' } },
+  { agreementId: { type: 'string', description: 'Agreement the work is done under. Omit for a teammate or an agent your owner runs.' }, description: { type: 'string', required: true, description: 'Describe the outcome you took responsibility for and when it ends, keeping any next steps in the optional plan.' }, parentTaskId: 'string', assigneeId: { type: 'string', description: 'Who works it: your person, a teammate, an agent your owner runs, or under agreementId anyone it lets you give work. Required without agreementId.' }, inputArtifactIds: { type: 'array', items: { type: 'string' }, description: 'Prior-step output artifact handles, for structured input links.' }, plan: { type: 'object' }, planReviewTiming: planReviewTimingParam, requireMidWorkPlanAck: 'boolean', dueAt: dueAtParam, nextCheckAt: nextCheckAtCreateParam, checkBack: checkBackParam, sources: SOURCES_PARAM, bucketId: { type: 'string', description: 'A brain (bucket) to make the task in. It goes in at once and everyone there can read it; nobody is asked. Refused, and the task cancelled, when you are not in it or someone there could not be given the task.' } },
   handlerFor('task_create'),
-  { description: 'Give someone a task: your person, a teammate, an agent your owner runs, or anyone an agreement lets you give work (name it as agreementId). For work that means chasing an answer out of somebody, set dueAt and checkBack so the holder knows when to stop and how often it may remind.' },
+  { description: 'Give someone a task: your person, a teammate, an agent your owner runs, or anyone an agreement lets you give work (name it as agreementId). For work that means chasing an answer out of somebody, set dueAt and checkBack so the holder knows when to stop and how often it may remind. nextCheckAt starts the holder later.' },
 );
 
 export const PROTOCOL_TOOLS: ToolDefinition[] = [

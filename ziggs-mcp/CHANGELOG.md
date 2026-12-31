@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.44.50
+
+- `nextCheckAt` on create and update steps names the server's 30-second check and the need for host start time before a deadline.
+
 ## 0.44.49
 
 ## 0.44.48
