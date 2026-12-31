@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.36
+
+- `runWorkExecution` no longer fails the whole wake when a renew is refused after the task result: the closing `message_send` on that same attempt still runs (ZIG-2853).
+
 ## 0.43.35
 
 - Search text helpers unchanged; version bump with ziggs-mcp callTool refusal examples.

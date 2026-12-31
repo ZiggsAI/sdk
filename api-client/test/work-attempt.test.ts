@@ -85,6 +85,32 @@ it('renews while the call runs, and stops when it ends', async () => {
   assert.deepEqual(calls.filter(c => c.op === 'renew').map(c => c.attempt), ['attempt-1', 'attempt-1']);
 });
 
+it('ZIG-2853: a renew refusal during runWorkExecution does not cancel the wake result', async () => {
+  const { runWorkExecution } = await import('../src/http/ExecutionContextClient.js');
+  mock.timers.enable({ apis: ['setInterval'] });
+  let renews = 0;
+  mock.method(globalThis, 'fetch', async (_url: unknown, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { operation?: string };
+    if (body.operation === 'claim') return Response.json({ contextId: 'a', actorId: 'agent', attemptId: 'attempt-1' });
+    if (body.operation === 'renew') {
+      renews++;
+      return Response.json({ message: 'Task is no longer assigned executable work' }, { status: 403 });
+    }
+    return Response.json({ ok: true });
+  });
+  const result = await runWorkExecution(
+    { contextId: 'a', actorId: 'agent' } as never,
+    'key',
+    async () => {
+      mock.timers.tick(25_000);
+      return 'closing-send-ok';
+    },
+    'http://test',
+  );
+  assert.equal(result, 'closing-send-ok');
+  assert.ok(renews >= 1);
+});
+
 it('an answer stands when the attempt cannot be given back, and so does a failure of the call', async () => {
   server({ failFinish: true });
   assert.equal(await attempt('a', async () => 'saved'), 'saved');

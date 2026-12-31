@@ -115,13 +115,13 @@ export async function withWorkAttempt<T>(contextId: string, operatorKey: string,
 export async function runWorkExecution<T>(context: WorkExecutionContext, operatorKey: string, run: (context: WorkExecutionContext) => Promise<T>, baseUrl = getBackendUrl()): Promise<T> {
   const worker = { operatorKey, agentId: context.actorId, baseUrl };
   const attempt = await claimAttempt(context, worker);
-  let lost: unknown;
-  const timer = setInterval(() => { void attemptCall('renew', attempt, worker).catch(error => { lost = error; }); }, RENEW_MS);
+  // ZIG-2853 — a renew refusal after task_set_result must not cancel a wake that
+  // already delivered its closing message_send. Ziggs checks the attempt on
+  // every write; a lost renew is logged by the host, not raised here.
+  const timer = setInterval(() => { void attemptCall('renew', attempt, worker).catch(() => undefined); }, RENEW_MS);
   timer.unref();
   try {
-    const result = await withWorkExecution(attempt, () => run(attempt));
-    if (lost) throw lost;
-    return result;
+    return await withWorkExecution(attempt, () => run(attempt));
   } finally {
     clearInterval(timer);
     // A stale worker never releases its replacement. Failure here keeps durable

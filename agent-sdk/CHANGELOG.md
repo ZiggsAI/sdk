@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.49.47
+
+- After task_set_result closes this wake's task, message_send still runs as conversation so the closing reply can leave (ZIG-2853).
+
+
 ## 0.49.46
 
 ## 0.49.45
