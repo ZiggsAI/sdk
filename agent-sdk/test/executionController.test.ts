@@ -165,6 +165,19 @@ test('setting the result closes the binding; the next work call needs a task aga
   await assert.rejects(f.controller.beforeTool(research, { q: 'a' }), /TASK_NOT_RUNNABLE/);
 });
 
+test('message_send still runs after this wake closed its task (closing send is conversation)', async () => {
+  const f = fixture();
+  await f.controller.beforeTool(research, { q: 'a', taskId: 'task-a' });
+  f.controller.observeTool('task_set_result', { task: { taskId: 'task-a', state: 'completed' } });
+  f.setTask('task-a', { state: 'completed' });
+  const send = defineTool('message_send', {}, async () => ({ ok: true }));
+  const r = await f.controller.beforeTool(send, {
+    command: { operationId: 'op-1', content: { text: 'done' }, audience: { kind: 'explicit', principalIds: ['buyer'] }, deliveries: { kind: 'explicit', principalIds: ['buyer'] }, intent: 'fyi' },
+  });
+  assert.equal(r.binding, undefined);
+  assert.deepEqual(f.reads, { tasks: 1 });
+});
+
 test('an aborted wake cannot start tools', async () => {
   const f = fixture();
   f.abort.abort();
