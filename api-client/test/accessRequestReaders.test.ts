@@ -145,14 +145,23 @@ describe('access_request for a send grant (contact)', () => {
     const out = (await accessRequestCapability.handler(
       { scopeKind: 'contact', scopeId: 'agent-b', recipientId: 'bea', reason: 'Send a weekly status' },
       env,
-    )) as { outcome: string; resumeAfterApproval: { tool: string; args: { audience: string[] } } };
+    )) as {
+      outcome: string;
+      resumeAfterApproval: {
+        tool: string;
+        args: { command: { audience: { principalIds: string[] } } };
+      };
+    };
     assert.equal(sent.scopeKind, 'contact');
     assert.equal(sent.scopeId, 'agent-b');
     assert.equal('permission' in sent, false);
     assert.equal(out.outcome, 'pending');
-    // The suggested bucket is optional organization after contact approval.
-    assert.equal(out.resumeAfterApproval.tool, 'ziggs_bucket_create');
-    assert.deepEqual(out.resumeAfterApproval.args.audience, ['agent-b']);
+    // After a send grant is approved, send to that destination.
+    assert.equal(out.resumeAfterApproval.tool, 'ziggs_message_send');
+    assert.deepEqual(
+      out.resumeAfterApproval.args.command.audience.principalIds,
+      ['agent-b'],
+    );
   });
 
   it('leaves a named permission on a contact request for the server to answer, and refuses more than one holder', async () => {

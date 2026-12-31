@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.43.38
+
+- `access_explain` accepts optional `destinationId` with a task or agreement ref: contact write vs work audience vs pending/revoked send permission, read-only.
+- After a contact (`scopeKind: contact`) approval, `resumeAfterApproval` suggests `message_send` to that destination (not `bucket_create`).
+
 ## 0.43.37
 
 - Version bump with MCP / hosted `nextCheckAt` timing copy.
