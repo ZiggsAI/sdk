@@ -43,3 +43,6 @@ scripts/mcp-brokered-fleet.json
 # sweeps stale ones on the next run; this stops `git add agents/` staging one
 # as a publishable agent in the window where a killed run left it behind.
 agents/discovery-probe-*/
+
+.worktrees/
+.claude/worktrees/

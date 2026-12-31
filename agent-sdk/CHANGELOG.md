@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.49.48
+
+- Hosted `task_create` and `task_update_plan_step` expose `nextCheckAt` with the same 30-second server-check timing as MCP.
+
 ## 0.49.47
 
 - After task_set_result closes this wake's task, message_send still runs as conversation so the closing reply can leave.

@@ -219,6 +219,9 @@ export async function dispatchProtocolOp(
           ...(typeof payload.dueAt === 'string' && payload.dueAt
             ? { dueAt: payload.dueAt }
             : {}),
+          ...(typeof payload.nextCheckAt === 'string' && payload.nextCheckAt
+            ? { nextCheckAt: payload.nextCheckAt }
+            : {}),
           ...(payload.checkBack && typeof payload.checkBack === 'object'
             ? { checkBack: payload.checkBack as CreateTaskCheckBackData }
             : {}),
@@ -327,11 +330,22 @@ export async function dispatchProtocolOp(
         | { kind: 'user' | 'agent'; id: string }
         | null
         | undefined;
+      const nextCheckAt =
+        payload.nextCheckAt === null
+          ? null
+          : typeof payload.nextCheckAt === 'string'
+            ? payload.nextCheckAt
+            : undefined;
       // The ask that produced nothing else. A worker subtask usually has no
       // plan at all, so requiring a step to tick would have meant inventing
-      // one just to say "I asked my person and I am waiting".
-      if (!payload.stepId && waitingOn !== undefined) {
-        return taskService.setWaitingOn(payload.taskId, waitingOn ?? null);
+      // one just to say "I asked my person and I am waiting". A bare next
+      // check is the same: hold the task until then with no other progress.
+      if (!payload.stepId && (waitingOn !== undefined || nextCheckAt !== undefined)) {
+        return taskService.setWaitingOn(
+          payload.taskId,
+          waitingOn === undefined ? undefined : waitingOn ?? null,
+          nextCheckAt,
+        );
       }
       if (!payload.stepId) throw new Error('task-update-plan-step requires `stepId`');
       if (!payload.status) throw new Error('task-update-plan-step requires `status`');
@@ -347,6 +361,7 @@ export async function dispatchProtocolOp(
           payload.result,
           waitingOn,
           sourcesOf(payload).sources,
+          nextCheckAt,
         );
       } catch {
         return { ok: false, skipped: 'plan-step-not-updatable', stepId: payload.stepId };

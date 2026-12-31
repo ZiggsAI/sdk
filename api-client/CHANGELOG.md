@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.37
+
+- Version bump with MCP / hosted `nextCheckAt` timing copy.
+
 ## 0.43.36
 
 - `runWorkExecution` no longer fails the whole wake when a renew is refused after the task result: the closing `message_send` on that same attempt still runs.
