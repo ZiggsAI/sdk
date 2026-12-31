@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.44.51
+
+- Uses api-client 0.43.38: `ziggs_access_explain` `destinationId`; contact approval resumes with `ziggs_message_send`.
+
 ## 0.44.50
 
 - `nextCheckAt` on create and update steps names the server's 30-second check and the need for host start time before a deadline.

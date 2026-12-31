@@ -332,15 +332,30 @@ const OPEN_REF_PARAMS = {
     type: 'string' as const,
     description: 'What to open: a handle such as T7K2QXD (T task, A agreement, F artifact) in any case, a Ziggs web URL holding one, or an id from a prior response.',
   },
+  destinationId: {
+    type: 'string' as const,
+    description:
+      'Optional. With a task or agreement ref on access_explain: the person, agent or inbox to send to. Returns whether contact write permission, a pending/revoked decision, or this work’s audience blocks message_send. Read-only; does not request or grant.',
+  },
 };
 
 
 function resumeResource(kind: string, id: string, env: CapabilityEnv) {
   // After a send grant is approved there is nothing to read: send to the destination.
-  // Offer an optional shared bucket with the newly reachable destination.
   // After a yes to give tasks: give the task again.
   if (kind === 'work') return { tool: env.surface === 'mcp' ? 'ziggs_task_create' : 'task_create', args: { assigneeId: id } };
-  if (kind === 'contact') return { tool: env.surface === 'mcp' ? 'ziggs_bucket_create' : 'bucket_create', args: { name: 'Conversation', audience: [id] } };
+  if (kind === 'contact') {
+    return {
+      tool: env.surface === 'mcp' ? 'ziggs_message_send' : 'message_send',
+      args: {
+        command: {
+          audience: { kind: 'explicit', principalIds: [id] },
+          deliveries: { kind: 'explicit', principalIds: [id] },
+        },
+      },
+      required: ['command.content', 'command.intent', 'command.operationId'],
+    };
+  }
   const tool = kind === 'message' ? 'message_read' : 'open';
   return {
     tool: env.surface === 'mcp' ? `ziggs_${tool}` : tool,
@@ -478,7 +493,7 @@ export const accessExplainCapability: CapabilityDefinition = {
   names: { sdk: 'access_explain', mcp: 'ziggs_access_explain' },
   title: 'Explain access to a resource',
   descriptions: {
-    sdk: 'Read-only access explanation for a returned resource. Same ref as open. Returns scoped action states, required inputs and recovery calls. Does not return content and does not request or approve anything.',
+    sdk: 'Read-only access explanation for a returned resource. Same ref as open. Returns scoped action states, required inputs and recovery calls. With destinationId on a task or agreement, also explains whether message_send to that destination is blocked by contact permission or by this work’s audience (and whether a contact request is already pending or was revoked). Does not return content and does not request or approve anything.',
   },
   annotation: 'read-only',
   params: OPEN_REF_PARAMS,

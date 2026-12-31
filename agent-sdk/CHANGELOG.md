@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.49.49
+
+- Uses api-client 0.43.38: `access_explain` destination contact facts; contact approval resumes with `message_send`.
+
 ## 0.49.48
 
 - Hosted `task_create` and `task_update_plan_step` expose `nextCheckAt` with the same 30-second server-check timing as MCP.
