@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.44.48
+
+- A malformed tool call refused by MCP Client.callTool includes the same minimal valid example the operations helper already showed.
+
 ## 0.44.47
 
 - The four search tools accept `q`, `query` and `name` the same way.
