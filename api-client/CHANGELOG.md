@@ -4,7 +4,7 @@
 
 ## 0.43.36
 
-- `runWorkExecution` no longer fails the whole wake when a renew is refused after the task result: the closing `message_send` on that same attempt still runs (ZIG-2853).
+- `runWorkExecution` no longer fails the whole wake when a renew is refused after the task result: the closing `message_send` on that same attempt still runs.
 
 ## 0.43.35
 

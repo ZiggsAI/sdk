@@ -85,7 +85,7 @@ it('renews while the call runs, and stops when it ends', async () => {
   assert.deepEqual(calls.filter(c => c.op === 'renew').map(c => c.attempt), ['attempt-1', 'attempt-1']);
 });
 
-it('ZIG-2853: a renew refusal during runWorkExecution does not cancel the wake result', async () => {
+it('a renew refusal during runWorkExecution does not cancel the wake result', async () => {
   const { runWorkExecution } = await import('../src/http/ExecutionContextClient.js');
   mock.timers.enable({ apis: ['setInterval'] });
   let renews = 0;

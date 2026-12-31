@@ -165,7 +165,7 @@ test('setting the result closes the binding; the next work call needs a task aga
   await assert.rejects(f.controller.beforeTool(research, { q: 'a' }), /TASK_NOT_RUNNABLE/);
 });
 
-test('ZIG-2853: message_send still runs after this wake closed its task (closing send is conversation)', async () => {
+test('message_send still runs after this wake closed its task (closing send is conversation)', async () => {
   const f = fixture();
   await f.controller.beforeTool(research, { q: 'a', taskId: 'task-a' });
   f.controller.observeTool('task_set_result', { task: { taskId: 'task-a', state: 'completed' } });

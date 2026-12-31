@@ -115,9 +115,9 @@ export async function withWorkAttempt<T>(contextId: string, operatorKey: string,
 export async function runWorkExecution<T>(context: WorkExecutionContext, operatorKey: string, run: (context: WorkExecutionContext) => Promise<T>, baseUrl = getBackendUrl()): Promise<T> {
   const worker = { operatorKey, agentId: context.actorId, baseUrl };
   const attempt = await claimAttempt(context, worker);
-  // ZIG-2853 — a renew refusal after task_set_result must not cancel a wake that
-  // already delivered its closing message_send. Ziggs checks the attempt on
-  // every write; a lost renew is logged by the host, not raised here.
+  // A renew refusal after task_set_result must not cancel a wake that already
+  // delivered its closing message_send. Ziggs checks the attempt on every write;
+  // a lost renew is ignored here rather than failing the whole wake.
   const timer = setInterval(() => { void attemptCall('renew', attempt, worker).catch(() => undefined); }, RENEW_MS);
   timer.unref();
   try {
